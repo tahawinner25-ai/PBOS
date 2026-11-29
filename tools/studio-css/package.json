@@ -1,0 +1,10 @@
+{
+  "name": "studio-css",
+  "private": true,
+  "description": "Compiles the OpenCut editor's Tailwind 4 stylesheet. Kept apart because PBOS itself is on Tailwind 3.",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.1.18",
+    "tailwindcss": "^4.1.18",
+    "tailwindcss-animate": "^1.0.7"
+  }
+}

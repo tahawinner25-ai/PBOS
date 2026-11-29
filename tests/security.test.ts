@@ -116,13 +116,16 @@ describe('Content-Security-Policy', () => {
     assert.match(directive(prod, 'script-src'), /https:\/\/challenges\.cloudflare\.com/);
     assert.match(directive(prod, 'script-src'), /https:\/\/plausible\.io/);
     assert.match(directive(prod, 'connect-src'), /https:\/\/clerk\.example\.com/);
+    // the Studio editor's WebAssembly core needs this, and only this, relaxation
+    assert.match(directive(prod, 'script-src'), /'wasm-unsafe-eval'/);
+    assert.doesNotMatch(directive(prod, 'script-src'), /'unsafe-eval'/);
     assert.match(directive(prod, 'frame-src'), /https:\/\/challenges\.cloudflare\.com/);
     assert.match(directive(prod, 'img-src'), /https:\/\/img\.clerk\.com/);
     assert.match(directive(prod, 'img-src'), /https:\/\/abc\.supabase\.co/);
   });
 
   it('is locked down in production', () => {
-    assert.ok(!prod.includes('unsafe-eval'));
+    assert.ok(!/(?<!wasm-)unsafe-eval/.test(prod), 'string eval stays forbidden; only WebAssembly compilation is allowed');
     assert.ok(!prod.includes('ws:'));
     assert.ok(prod.includes('upgrade-insecure-requests'));
     assert.equal(directive(prod, 'object-src'), "object-src 'none'");

@@ -1,0 +1,53 @@
+// What the Studio agents need from the editor. OpenCut implements it in host.ts; tests use a fake.
+// Keeping this surface small is what lets both agents (PBOS's planner and the chat editor) work on the same timeline.
+
+export interface HostAsset {
+	/** OpenCut media id. */
+	id: string;
+	name: string;
+	kind: "video" | "image" | "audio";
+	duration: number;
+	width?: number;
+	height?: number;
+	file: File;
+}
+
+export type Aspect = "9:16" | "1:1" | "16:9";
+
+export interface HostClip {
+	assetId: string;
+	/** Source in/out, seconds. */
+	start: number;
+	end: number;
+	/** 0 mutes, 1 is the original level. */
+	volume?: number;
+}
+
+export interface HostText {
+	text: string;
+	/** Timeline seconds. */
+	start: number;
+	end: number;
+	position: "top" | "middle" | "bottom";
+	size: "small" | "medium" | "large";
+	color: "white" | "yellow" | "black";
+	box: boolean;
+}
+
+export interface StudioHost {
+	importFile(file: File): Promise<HostAsset | null>;
+	assets(): HostAsset[];
+	/** Replace everything on the timeline with these clips, laid end to end. Returns the timeline length in seconds. */
+	buildSequence(clips: HostClip[]): Promise<number>;
+	addTexts(texts: HostText[]): Promise<void>;
+	setAspect(aspect: Aspect): void;
+	timelineSeconds(): number;
+	/** Everything done inside `run` undoes as one step. */
+	group<T>(run: () => Promise<T>): Promise<T>;
+	seek(seconds: number): void;
+	play(): void;
+	pause(): void;
+	undo(): void;
+	redo(): void;
+	exportVideo(): void;
+}

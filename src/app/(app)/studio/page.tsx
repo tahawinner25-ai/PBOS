@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
-import { StudioEditor } from '@/components/studio-editor';
+import { StudioApp } from '@/components/studio-app';
 import { requireCreator } from '@/lib/auth';
 import { loadEditPlan } from '@/lib/server/agent-plans';
 import type { LibraryVideo, StudioPlan } from '@/lib/studio/types';
@@ -41,14 +41,15 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
+      {/* The editor's own styles (Tailwind 4, compiled separately from PBOS's Tailwind 3). */}
+      <link rel="stylesheet" href="/studio/opencut.css" precedence="default" />
       <PageHeader
         title="Studio"
-        description="Cut, join and caption short videos in your browser. Your footage stays on your device while you edit. Only a finished video you choose to save is uploaded."
+        description="Import your videos and tell the assistant what you want, or edit by hand on the timeline. Your footage stays in this browser while you edit."
       />
-      <div className="mb-6 rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
-        <p><strong className="font-medium text-foreground">What to expect.</strong> Your edit is not saved between visits, so export before you leave. Export is recorded at normal speed: a 30-second video takes about 30 seconds, and the tab must stay open. It does not add music, filters or automatic captions.</p>
+      <div className="h-[calc(100dvh-13rem)] min-h-[560px]">
+        <StudioApp library={library} plan={plan} planRequested={Boolean(planId)} />
       </div>
-      <StudioEditor owner={profile.id} library={library} initialPlan={plan} planRequested={Boolean(planId)} />
     </>
   );
 }

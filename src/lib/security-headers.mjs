@@ -52,12 +52,14 @@ export function buildCsp({ production, clerkPublishableKey, supabaseUrl, plausib
 
   const directives = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", "'unsafe-inline'", ...(production ? [] : ["'unsafe-eval'"]), ...clerk, turnstile, protect, ...plausible],
+    // 'wasm-unsafe-eval' lets the Studio editor (OpenCut) run its WebAssembly video core. It allows compiling WebAssembly only, not eval() of strings.
+    'script-src': ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...(production ? [] : ["'unsafe-eval'"]), ...clerk, turnstile, protect, ...plausible],
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', 'https://img.clerk.com', ...(supabase ? [supabase] : [])],
     'font-src': ["'self'", 'data:'],
     // connect-src includes the Supabase origin: the browser uploads media straight to private storage through a one-time signed URL.
-    'connect-src': ["'self'", ...clerk, turnstile, `${protect}:*`, ...plausible, ...posthog, ...(supabase ? [supabase] : []), ...(production ? [] : ['ws:', 'wss:'])],
+    // The Studio downloads its speech model from Hugging Face when a creator asks for automatic captions.
+    'connect-src': ["'self'", 'https://huggingface.co', 'https://*.huggingface.co', 'https://*.hf.co', ...clerk, turnstile, `${protect}:*`, ...plausible, ...posthog, ...(supabase ? [supabase] : []), ...(production ? [] : ['ws:', 'wss:'])],
     'media-src': ["'self'", 'blob:', ...(supabase ? [supabase] : [])],
     'frame-src': ["'self'", turnstile, protect],
     'worker-src': ["'self'", 'blob:'],

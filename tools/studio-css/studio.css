@@ -1,0 +1,104 @@
+/*
+ * Tailwind 4 stylesheet for the OpenCut editor inside PBOS. PBOS itself is on Tailwind 3, so this file is compiled on its
+ * own (npm run build:studio-css -> public/studio/opencut.css) and loaded only on /studio.
+ *   - no preflight: PBOS's own base styles already reset the page
+ *   - colours come from PBOS's design tokens (channel triplets like `230 42% 5%`), so the editor follows PBOS's theme
+ *   - everything OpenCut-specific is scoped under .opencut-root
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../../src/opencut";
+@plugin "tailwindcss-animate";
+
+/* PBOS is dark by default and light only inside .theme-paper */
+@custom-variant dark (&:not(.theme-paper *));
+
+@theme inline {
+  --breakpoint-xs: 30rem;
+  --text-xs: 0.72rem;
+  --text-sm: 0.79rem;
+  --text-base: 0.92rem;
+  --radius-lg: 0.82rem;
+  --radius-md: 0.65rem;
+  --radius-sm: 0.35rem;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-hover: hsl(var(--popover-hover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-border: hsl(var(--secondary-border));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-constructive: hsl(var(--constructive));
+  --color-constructive-foreground: hsl(var(--constructive-foreground));
+  --color-caution: hsl(var(--caution));
+  --color-caution-foreground: hsl(var(--caution-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+  @keyframes accordion-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
+  @keyframes accordion-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
+}
+
+/* Tokens OpenCut uses that PBOS does not have, derived from PBOS's own */
+.opencut-root {
+  --popover-hover: var(--secondary);
+  --secondary-border: var(--border);
+  --constructive: var(--success);
+  --constructive-foreground: var(--success-foreground);
+  --caution: var(--warning);
+  --caution-foreground: var(--warning-foreground);
+  --chart-1: 220 70% 60%;
+  --chart-2: 160 60% 50%;
+  --chart-3: 30 80% 58%;
+  --chart-4: 280 65% 64%;
+  --chart-5: 340 75% 60%;
+  --sidebar-background: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  color: hsl(var(--foreground));
+  font-family: inherit;
+}
+.opencut-root *, .opencut-root ::after, .opencut-root ::before { border-color: hsl(var(--border)); }
+
+@utility scrollbar-hidden { -ms-overflow-style: none; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+@utility scrollbar-x-hidden { -ms-overflow-style: none; scrollbar-width: none; &::-webkit-scrollbar:horizontal { display: none; } }
+@utility scrollbar-y-hidden { -ms-overflow-style: none; scrollbar-width: none; &::-webkit-scrollbar:vertical { display: none; } }
+@utility scrollbar-thin {
+  &::-webkit-scrollbar { width: 7px; height: 7px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 4px; }
+  &::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+}
