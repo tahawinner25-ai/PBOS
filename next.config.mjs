@@ -35,7 +35,9 @@ const nextConfig = {
   // The Studio editor (OpenCut) compiles video with a WebAssembly module (opencut-wasm).
   webpack(config, { isServer }) {
     config.experiments = { ...config.experiments, asyncWebAssembly: true, layers: true };
-    config.module.rules.push({ test: /\.wasm$/, type: 'webassembly/async' });
+    // Only opencut-wasm is compiled by webpack; onnxruntime-web's .wasm is fetched at runtime as a plain file.
+    config.module.rules.push({ test: /\.wasm$/, include: /node_modules[\\/]opencut-wasm/, type: 'webassembly/async' });
+    config.module.rules.push({ test: /\.wasm$/, include: /node_modules[\\/]onnxruntime-web/, type: 'asset/resource' });
     config.output.webassemblyModuleFilename = isServer ? '../static/wasm/[modulehash].wasm' : 'static/wasm/[modulehash].wasm';
     return config;
   },
