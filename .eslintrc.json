@@ -3,6 +3,7 @@
   "ignorePatterns": [
     "tools/**",
     ".next/**",
-    "supabase/**"
+    "supabase/**",
+    "src/opencut/**"
   ]
 }
