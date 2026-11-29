@@ -21,6 +21,9 @@ export interface HostClip {
 	end: number;
 	/** 0 mutes, 1 is the original level. */
 	volume?: number;
+	/** Seconds to fade in from / out to black at the clip's edges (an opacity fade). */
+	fadeIn?: number;
+	fadeOut?: number;
 }
 
 export interface HostText {
@@ -40,7 +43,7 @@ export interface StudioHost {
 	/** Replace everything on the timeline with these clips, laid end to end. Returns the timeline length in seconds. */
 	buildSequence(clips: HostClip[]): Promise<number>;
 	addTexts(texts: HostText[]): Promise<void>;
-	setAspect(aspect: Aspect): void;
+	setAspect(aspect: Aspect): void | Promise<void>;
 	timelineSeconds(): number;
 	/** Everything done inside `run` undoes as one step. */
 	group<T>(run: () => Promise<T>): Promise<T>;
@@ -49,5 +52,6 @@ export interface StudioHost {
 	pause(): void;
 	undo(): void;
 	redo(): void;
-	exportVideo(): void;
+	/** False when the export control could not be opened. */
+	exportVideo(): boolean;
 }

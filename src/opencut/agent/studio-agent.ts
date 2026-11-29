@@ -1,7 +1,7 @@
 // The chat agent: the creator imports video and talks; the agent analyses the footage, plans the cut and builds it
 // on the timeline by itself. It only depends on StudioHost, so the same agent drives OpenCut in the app and a fake in tests.
 
-import { describePlan, fmt, HELP, makeBrief, parseIntent, planCuts, revise, type Analysis, type Brief, type Source } from "./brain";
+import { describePlan, fadesFor, fmt, HELP, makeBrief, parseIntent, planCuts, revise, tagsOf, type Analysis, type Brief, type Source } from "./brain";
 import type { HostAsset, StudioHost } from "./host-types";
 
 export type Analyze = (asset: HostAsset, onProgress?: (p: number) => void) => Promise<Analysis>;
@@ -21,7 +21,19 @@ export function createStudioAgent(host: StudioHost, analyze: Analyze): StudioAge
 	const analyses = new Map<string, Analysis>();
 
 	const sources = (): Source[] =>
-		host.assets().map((a) => ({ id: a.id, name: a.name, kind: a.kind, duration: a.duration, analysis: analyses.get(a.id) }));
+		host.assets().map((a) => {
+			const source: Source = { id: a.id, name: a.name, kind: a.kind, duration: a.duration, analysis: analyses.get(a.id) };
+			return { ...source, tags: tagsOf(source) };
+		});
+
+	async function describeClips(progress?: (s: string) => void): Promise<string> {
+		const media = host.assets();
+		if (!media.length) return NO_FOOTAGE;
+		await ensureAnalysed(progress);
+		return sources()
+			.map((s) => `• ${s.name} (${fmt(s.duration)}): ${(s.tags ?? []).filter((t) => t !== s.kind).join(", ") || s.kind}`)
+			.join("\n");
+	}
 
 	async function ensureAnalysed(progress?: (s: string) => void) {
 		const todo = host.assets().filter((a) => a.kind === "video" && !analyses.has(a.id));
@@ -43,15 +55,20 @@ export function createStudioAgent(host: StudioHost, analyze: Analyze): StudioAge
 		const cuts = planCuts(sources(), next);
 		if (!cuts.length) return "I could not find usable moments in that footage.";
 		const length = await host.group(async () => {
-			const total = await host.buildSequence(cuts.map((c) => ({ assetId: c.sourceId, start: c.start, end: c.end, volume: 1 })));
+			const fades = fadesFor(cuts, next.pace);
+			const total = await host.buildSequence(cuts.map((c, i) => ({ assetId: c.sourceId, start: c.start, end: c.end, volume: 1, ...fades[i] })));
 			host.seek(0);
 			return total;
 		});
 		brief = next;
+		const dark = sources().filter((s) => s.tags?.includes("dark")).map((s) => s.name);
+		const onBeat = next.mode === "peaks" && sources().some((s) => (s.analysis?.peaks.length ?? 0) > 0);
+		const softEdges = next.pace === "smooth" ? "Added a dip through black between cuts" : "Added a fade in and out at the start and end";
 		return (
-			`Done. Your video is ${fmt(length)} long, ${cuts.length} cuts, ${next.pace} pace.\n\nWhat I did:\n• Picked the best moments: ${describePlan(cuts)}\n\n` +
-			`Tell me what to change ("shorter", "more energetic", "calmer"), or press play. ` +
-			`I do not colour-grade or add transitions: this editor has no filters for me to drive yet.`
+			`Done. Your video is ${fmt(length)} long, ${cuts.length} cuts, ${next.pace} pace.\n\nWhat I did:\n• ${onBeat ? "Cut around the loud hits in the audio" : "Picked the best moments"}: ${describePlan(cuts)}\n• ${softEdges}.\n\n` +
+			`Tell me what to change ("shorter", "more energetic", "calmer", "cut on the beat"), or press play.\n` +
+			`Not yet: colour correction and style filters. This editor only has blur, so I do not touch colour.` +
+			(dark.length ? ` ${dark.length === 1 ? `"${dark[0]}" looks dark` : `${dark.length} clips look dark`}; you can brighten ${dark.length === 1 ? "it" : "them"} by hand.` : "")
 		);
 	}
 
@@ -71,7 +88,14 @@ export function createStudioAgent(host: StudioHost, analyze: Analyze): StudioAge
 				case "redo": host.redo(); return "Redone.";
 				case "play": host.play(); return "Playing.";
 				case "pause": host.pause(); return "Paused.";
-				case "export": host.exportVideo(); return "Exporting. The tab has to stay open until the download starts.";
+				case "tags": {
+					const found = await describeClips(progress);
+					return found === NO_FOOTAGE ? found : `Here is what I found in your footage:\n${found}`;
+				}
+				case "export":
+					return host.exportVideo()
+						? "Exporting. Pick the quality, and keep the tab open until the download starts."
+						: "I could not open the export panel. Use the Export button at the top right.";
 				case "revise": {
 					if (!brief) return NO_FOOTAGE;
 					return edit(revise(brief, intent.change), progress);

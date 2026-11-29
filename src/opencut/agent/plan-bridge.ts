@@ -34,7 +34,6 @@ export async function applyStudioPlan(
 	}
 
 	return host.group(async () => {
-		host.setAspect(plan.aspect);
 		const clips = plan.clips.flatMap((c) => {
 			const asset = imported.get(c.video.id);
 			if (!asset) return [];
@@ -43,6 +42,8 @@ export async function applyStudioPlan(
 			return end > c.start ? [{ assetId: asset.id, start: c.start, end, volume: c.volume }] : [];
 		});
 		const length = await host.buildSequence(clips);
+		// After the clips: OpenCut resets the canvas to the first clip's size when it inserts into an empty timeline.
+		await host.setAspect(plan.aspect);
 		// A caption that starts after the real end of the edit is left out rather than forced in.
 		const texts = plan.texts.filter((t) => t.start < length).map((t) => ({ ...t, end: Math.min(t.end, length) }));
 		if (texts.length) await host.addTexts(texts);

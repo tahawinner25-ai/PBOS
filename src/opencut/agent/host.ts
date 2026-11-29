@@ -46,6 +46,21 @@ export function createOpenCutHost(): StudioHost {
 		if (elements.length) editor().timeline.deleteElements({ elements });
 	}
 
+	const allElements = () => {
+		const tracks = editor().scenes.getActiveScene().tracks;
+		return [tracks.main, ...tracks.overlay, ...tracks.audio].flatMap((t) => t.elements.map((e) => ({ id: e.id, trackId: t.id })));
+	};
+
+	/** Opacity keyframes: 0 -> 1 over `fadeIn`, and 1 -> 0 over the last `fadeOut` seconds (times are relative to the clip). */
+	function fade(trackId: string, elementId: string, length: number, fadeIn: number, fadeOut: number) {
+		const key = (time: number, value: number) => ({ trackId, elementId, propertyPath: "opacity" as const, time: secs(time), value, interpolation: "linear" as const });
+		const keyframes = [
+			...(fadeIn > 0 ? [key(0, 0), key(fadeIn, 1)] : []),
+			...(fadeOut > 0 ? [key(Math.max(fadeIn, length - fadeOut), 1), key(length, 0)] : []),
+		];
+		if (keyframes.length) editor().timeline.upsertKeyframes({ keyframes });
+	}
+
 	return {
 		async importFile(file) {
 			const projectId = editor().project.getActive().metadata.id;
@@ -80,7 +95,12 @@ export function createOpenCutHost(): StudioHost {
 					if (c.volume <= 0) (element as { isSourceAudioEnabled: boolean }).isSourceAudioEnabled = false;
 					else (element as { params: Record<string, unknown> }).params = { ...element.params, volume: volumeToDb(c.volume) };
 				}
+				const before = new Set(allElements().map((e) => e.id));
 				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
+				if (c.fadeIn || c.fadeOut) {
+					const inserted = allElements().find((e) => !before.has(e.id));
+					if (inserted) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
+				}
 				at += end - start;
 			}
 			return at;
@@ -109,8 +129,8 @@ export function createOpenCutHost(): StudioHost {
 			}
 		},
 
-		setAspect(aspect) {
-			void editor().project.updateSettings({ settings: { canvasSize: CANVAS[aspect], canvasSizeMode: "preset" }, pushHistory: false });
+		async setAspect(aspect) {
+			await editor().project.updateSettings({ settings: { canvasSize: CANVAS[aspect], canvasSizeMode: "preset" }, pushHistory: false });
 		},
 
 		timelineSeconds() {
@@ -127,7 +147,9 @@ export function createOpenCutHost(): StudioHost {
 		redo: () => editor().command.redo(),
 		exportVideo() {
 			// Opens OpenCut's own export popover so the creator picks format and quality.
-			document.querySelector<HTMLButtonElement>("[data-studio-export] button")?.click();
+			const button = document.querySelector<HTMLButtonElement>("[data-studio-export] button");
+			button?.click();
+			return Boolean(button);
 		},
 	};
 }

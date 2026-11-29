@@ -24,8 +24,11 @@ async function downloadLibraryVideo(video: LibraryVideo): Promise<File | null> {
 	try {
 		const signed = await signedVideoUrl(video.id);
 		if (!signed.ok || !signed.data) return null;
-		const res = await fetch(signed.data.url);
+		// Refuse oversized files before downloading them into the tab's memory.
+		if (typeof signed.data.bytes === "number" && signed.data.bytes > LOCAL_FILE_MAX_BYTES) return null;
+		const res = await fetch(signed.data.url, { signal: AbortSignal.timeout(120_000) });
 		if (!res.ok) return null;
+		if (Number(res.headers.get("content-length") ?? 0) > LOCAL_FILE_MAX_BYTES) return null;
 		const blob = await res.blob();
 		if (blob.size > LOCAL_FILE_MAX_BYTES) return null;
 		const name = `${(video.label || "Library video").replace(/[^\w .-]+/g, "_")}.mp4`;
@@ -123,6 +126,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			const result = await applyStudioPlan(host, plan, downloadLibraryVideo, (done, total) => setBusy(`Downloading your videos (${done}/${total})…`));
 			push({ role: "assistant", text: result.message });
 			if (result.ok) setPlanLoaded(true);
+		} catch (e) {
+			push({ role: "assistant", text: `I could not load that edit: ${e instanceof Error ? e.message : "unknown error"}. Nothing was exported.` });
 		} finally {
 			setBusy(null);
 		}
@@ -130,6 +135,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 
 	return (
 		<section aria-label="Assistant" className="bg-background flex h-full min-h-0 flex-col">
+			<header className="border-b px-3 py-2.5">
+				<h2 className="text-sm font-semibold tracking-tight">Edit assistant</h2>
+				<p className="text-muted-foreground text-xs">Import footage and tell me what to make. I cut it, you fine-tune it.</p>
+			</header>
 			{plan && !planLoaded ? (
 				<div className="border-b bg-accent/40 p-3 text-xs">
 					<p className="font-medium">Your PBOS agent planned an edit</p>

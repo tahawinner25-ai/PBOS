@@ -2,7 +2,7 @@
 // understand what the creator asked for, and choose which moments of which footage make the cut.
 // agent/host.ts turns the resulting plan into timeline operations.
 
-import { planAutoClips } from "./analysis-core";
+import { planAutoClips, smartTags } from "./analysis-core";
 
 export interface Analysis {
 	cuts: { t: number; strength?: number }[];
@@ -22,11 +22,14 @@ export interface Source {
 }
 
 export type Pace = "punchy" | "balanced" | "smooth";
+/** How moments are found: scene by scene, or around the loud hits in the audio. */
+export type CutMode = "scenes" | "peaks";
 export interface Brief {
 	text: string;
 	/** Wanted length in seconds. */
 	target: number;
 	pace: Pace;
+	mode?: CutMode;
 }
 
 export interface PlannedCut {
@@ -44,6 +47,7 @@ export type Intent =
 	| { kind: "revise"; change: "shorter" | "longer" | "faster" | "calmer" }
 	| { kind: "undo" }
 	| { kind: "redo" }
+	| { kind: "tags" }
 	| { kind: "export" }
 	| { kind: "play" }
 	| { kind: "pause" }
@@ -51,6 +55,10 @@ export type Intent =
 	| { kind: "unknown" };
 
 export const MAX_PLAN_SECONDS = 600;
+
+export function modeOf(text: string): CutMode {
+	return /\b(beat|beats|music|rhythm|on the beat|to the beat|drop)\b/i.test(text) ? "peaks" : "scenes";
+}
 
 export function paceOf(text: string): Pace {
 	const g = text.toLowerCase();
@@ -79,7 +87,7 @@ export function inferTarget(sources: Source[], text: string): number {
 }
 
 export function makeBrief(sources: Source[], text: string, target?: number): Brief {
-	return { text, target: Math.round(target ?? inferTarget(sources, text)), pace: paceOf(text) };
+	return { text, target: Math.round(target ?? inferTarget(sources, text)), pace: paceOf(text), mode: modeOf(text) };
 }
 
 export function parseIntent(raw: string, sources: Source[], current: Brief | null): Intent {
@@ -95,8 +103,10 @@ export function parseIntent(raw: string, sources: Source[], current: Brief | nul
 		if (/\b(calmer|more relaxed|slower[- ]paced|smoother|chill|more mellow|slower)\b/.test(t)) return { kind: "revise", change: "calmer" };
 	}
 	if (/\b(export|render|download|save (?:the )?video)\b/.test(t)) return { kind: "export" };
-	if (/^(play|start)\b/.test(t)) return { kind: "play" };
-	if (/^(pause|stop)\b/.test(t)) return { kind: "pause" };
+	if (/^(tag|tags|tag my clips|organi[sz]e|what(?:'s| is) in (?:my|the) (?:clips|footage|videos?))\b/.test(t)) return { kind: "tags" };
+	// Only the bare command: "start with a calm intro" is a brief, not "play".
+	if (/^(play|start)\s*[.!]?$/.test(t)) return { kind: "play" };
+	if (/^(pause|stop)\s*[.!]?$/.test(t)) return { kind: "pause" };
 	// Everything else is a creative brief for a whole edit.
 	return { kind: "edit", brief: makeBrief(sources, raw) };
 }
@@ -107,7 +117,7 @@ export function revise(prev: Brief, change: "shorter" | "longer" | "faster" | "c
 	else if (change === "longer") target = Math.min(MAX_PLAN_SECONDS, Math.round(target * 1.4));
 	else if (change === "faster") text = `${text} fast energetic punchy`;
 	else text = `${text} calm smooth`;
-	return { text, target, pace: change === "faster" ? "punchy" : change === "calmer" ? "smooth" : paceOf(text) };
+	return { text, target, pace: change === "faster" ? "punchy" : change === "calmer" ? "smooth" : paceOf(text), mode: prev.mode };
 }
 
 const avgMotion = (an: Analysis | undefined, a: number, b: number) => {
@@ -132,7 +142,10 @@ export function planCuts(sources: Source[], brief: Brief): PlannedCut[] {
 			continue;
 		}
 		const an = s.analysis;
-		let ranges: { in: number; out: number }[] = an ? planAutoClips(an, s.duration, { mode: "scenes", minLen: 1, maxLen }) : [];
+		// Cutting on the beat needs audio peaks; without them the scenes are used instead.
+		const mode = brief.mode === "peaks" && (an?.peaks.length ?? 0) > 0 ? "peaks" : "scenes";
+		let ranges: { in: number; out: number }[] = an ? planAutoClips(an, s.duration, { mode, minLen: 1, maxLen }) : [];
+		ranges = ranges.map((r) => ({ in: r.in, out: Math.min(r.out, r.in + maxLen) }));
 		if (!ranges.length) ranges = [{ in: 0, out: Math.min(s.duration, maxLen) }];
 		for (const r of ranges) {
 			const m = avgMotion(an, r.in, r.out);
@@ -176,6 +189,38 @@ export function planCuts(sources: Source[], brief: Brief): PlannedCut[] {
 		const role: PlannedCut["role"] = i === 0 ? "Opener" : i === ordered.length - 1 ? "Closer" : i >= ordered.length - 2 ? "Climax" : "Build";
 		return { sourceId: c.sourceId, name: c.name, start: c.start, end: c.start + len, role, motion: c.motion };
 	});
+}
+
+export interface Fade {
+	fadeIn: number;
+	fadeOut: number;
+}
+
+/**
+ * Soft starts and ends, and (for a smooth pace) a dip through black at every cut. OpenCut has no transition effect,
+ * so these are opacity fades on each clip. A fade never takes more than a quarter of its clip.
+ */
+export function fadesFor(cuts: PlannedCut[], pace: Pace): Fade[] {
+	const edge = pace === "punchy" ? 0.2 : 0.5;
+	const between = pace === "smooth" ? 0.35 : 0;
+	return cuts.map((c, i) => {
+		const cap = Math.max(0, (c.end - c.start) * 0.25);
+		const first = i === 0;
+		const last = i === cuts.length - 1;
+		const fadeIn = Math.min(cap, first ? edge : between);
+		const fadeOut = Math.min(cap, last ? edge : between);
+		return { fadeIn: Math.floor(fadeIn * 100) / 100, fadeOut: Math.floor(fadeOut * 100) / 100 };
+	});
+}
+
+/** Smart tags for one clip from what was measured: dark, bright, action, static, beat-heavy, loud, face... */
+export function tagsOf(s: Source): string[] {
+	const an = s.analysis;
+	if (!an) return [s.kind];
+	const motionAvg = an.motion.length ? an.motion.reduce((n, m) => n + m.motion, 0) / an.motion.length : 0;
+	// analysis-core is untyped JavaScript-style code, so give the call an explicit shape.
+	const tag = smartTags as unknown as (input: Record<string, unknown>) => string[];
+	return tag({ stats: an.stats, motionAvg, cuts: an.cuts, duration: s.duration, peaks: an.peaks, faces: an.faces, kind: s.kind });
 }
 
 export const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

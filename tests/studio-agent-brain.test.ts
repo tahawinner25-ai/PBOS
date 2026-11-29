@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  describePlan, durationFrom, inferTarget, makeBrief, paceOf, parseIntent, planCuts, revise,
+  describePlan, durationFrom, fadesFor, inferTarget, makeBrief, modeOf, paceOf, parseIntent, planCuts, revise, tagsOf,
   type Analysis, type Source,
 } from '../src/opencut/agent/brain';
 
@@ -92,4 +92,44 @@ test('the plan is described one line per cut', () => {
   const text = describePlan(planCuts(s, makeBrief(s, 'edit it', 14)));
   assert.match(text, /^\d+:\d\d from \d+ moments:/);
   assert.ok(text.split('\n').length >= 4);
+});
+
+test('"cut on the beat" selects peaks mode, and cuts land around the audio peaks', () => {
+  assert.equal(modeOf('cut it on the beat'), 'peaks');
+  assert.equal(modeOf('a calm film'), 'scenes');
+  const peaky: Source = { id: 's', name: 'band', kind: 'video', duration: 30, analysis: { ...an([], 0.05), peaks: [{ t: 5, level: 0.9 }, { t: 15, level: 0.8 }, { t: 25, level: 0.7 }] } };
+  const cuts = planCuts([peaky], { text: 'on the beat', target: 12, pace: 'balanced', mode: 'peaks' });
+  assert.ok(cuts.length >= 2);
+  for (const c of cuts) assert.ok([5, 15, 25].some((p) => c.start <= p + 0.01 && c.end >= p - 1), `cut ${c.start}-${c.end} is around a peak`);
+});
+
+test('peaks mode without audio peaks falls back to scenes', () => {
+  const quiet: Source = { id: 's', name: 'q', kind: 'video', duration: 20, analysis: an([8], 0.05) };
+  assert.ok(planCuts([quiet], { text: 'on the beat', target: 10, pace: 'balanced', mode: 'peaks' }).length >= 1);
+});
+
+test('fadesFor: edges only for punchy, dips for smooth, never more than a quarter of a clip', () => {
+  const cuts = [0, 1, 2, 3].map((i) => ({ sourceId: 's', name: 'n', start: 0, end: 0.5 + i * 2, role: 'Clip' as const, motion: 0 }));
+  const punchy = fadesFor(cuts, 'punchy');
+  assert.ok(punchy[0].fadeIn > 0 && punchy[0].fadeOut === 0);
+  assert.deepEqual(punchy.slice(1, -1), [{ fadeIn: 0, fadeOut: 0 }, { fadeIn: 0, fadeOut: 0 }]);
+  assert.ok(punchy[3].fadeOut > 0);
+  const smooth = fadesFor(cuts, 'smooth');
+  assert.ok(smooth[1].fadeIn > 0 && smooth[1].fadeOut > 0);
+  smooth.forEach((f, i) => assert.ok(f.fadeIn <= (cuts[i].end) * 0.25 + 1e-9 && f.fadeOut <= cuts[i].end * 0.25 + 1e-9));
+});
+
+test('play/pause only for the bare command; briefs that start with those words are edits', () => {
+  assert.equal(parseIntent('play', [], null).kind, 'play');
+  assert.equal(parseIntent('Stop.', [], null).kind, 'pause');
+  assert.equal(parseIntent('start with a calm intro', [], null).kind, 'edit');
+  assert.equal(parseIntent('stop motion style', [], null).kind, 'edit');
+  assert.equal(parseIntent('what is in my clips', [], null).kind, 'tags');
+});
+
+test('tagsOf: dark and static footage is tagged, and a clip with no analysis only gets its kind', () => {
+  const dark: Source = { id: 'd', name: 'd', kind: 'video', duration: 10, analysis: { ...an([], 0.005), stats: { luma: 0.1 } as never } };
+  const tags = tagsOf(dark);
+  assert.ok(tags.includes('dark') && tags.includes('static'), tags.join(','));
+  assert.deepEqual(tagsOf({ id: 'x', name: 'x', kind: 'image', duration: 0 }), ['image']);
 });
