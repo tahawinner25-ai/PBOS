@@ -110,7 +110,7 @@ export async function proposeEdit({ request, snapshot: rawSnapshot, llm }: { req
 
   // The model does not know the revision; the server stamps it. The browser checks it again against the live timeline.
   const body = last.json;
-  const candidate = body && typeof body === 'object' && !Array.isArray(body) ? { ...(body as Record<string, unknown>), revision } : null;
+  const candidate: Record<string, unknown> | null = body && typeof body === 'object' && !Array.isArray(body) ? { ...(body as Record<string, unknown>), revision } : null;
   if (!candidate) return fail('bad_response', 'The AI answered in a form Studio could not use. Nothing was changed. Try again, or rephrase the request.');
   if (candidate.version === undefined) candidate.version = PROPOSAL_VERSION;
 
