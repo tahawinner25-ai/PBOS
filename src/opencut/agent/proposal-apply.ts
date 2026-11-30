@@ -1,0 +1,76 @@
+// Applies a validated AI edit proposal to the Studio timeline through StudioHost, the same door the chat editor uses.
+// Order of events: read the live timeline, validate the proposal against it (this also rejects a stale proposal),
+// work out the whole result in memory, and only then touch the timeline, as ONE undo step. If anything is wrong before
+// that point nothing is changed; if the editor fails half way, the single step is undone.
+
+import { snapshotRevision, validateProposal, type EditProposal, type EditSnapshot } from "@/lib/studio/edit-proposal";
+import type { HostClip, HostText, StudioHost } from "./host-types";
+
+/** The numbers the model may see (no file names), plus what the browser needs to find the source files again. */
+export interface TimelineView {
+	snapshot: EditSnapshot;
+	/** Display names for the creator's own screen. Never sent to the model. */
+	names: string[];
+	assetByClip: Map<string, string>;
+}
+
+export function readTimelineView(host: StudioHost): TimelineView {
+	const t = host.readTimeline();
+	return {
+		snapshot: {
+			aspect: t.aspect,
+			complex: t.complex,
+			clips: t.clips.map((c) => ({ id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume })),
+			texts: t.texts,
+		},
+		names: t.clips.map((c) => c.name),
+		assetByClip: new Map(t.clips.map((c) => [c.id, c.assetId])),
+	};
+}
+
+export type ApplyResult = { ok: true; message: string } | { ok: false; error: string; stale?: boolean };
+
+export async function applyProposal(host: StudioHost, proposal: EditProposal): Promise<ApplyResult> {
+	const view = readTimelineView(host);
+	if (proposal.revision !== snapshotRevision(view.snapshot)) {
+		return { ok: false, stale: true, error: "The timeline changed after this proposal was made, so it was not applied. Ask again to get a proposal for your current edit." };
+	}
+	const checked = validateProposal(proposal, view.snapshot);
+	if (!checked.ok) return { ok: false, error: checked.error };
+	const { edit } = checked;
+	if (proposal.operations.length === 0) return { ok: false, error: "This proposal changes nothing." };
+
+	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text");
+	const hostClips: HostClip[] = [];
+	for (const c of edit.clips) {
+		const assetId = view.assetByClip.get(c.origin);
+		if (!assetId) return { ok: false, error: "One of the clips is no longer available, so nothing was changed. Ask again." };
+		hostClips.push({ assetId, start: c.start, end: c.end, volume: c.volume });
+	}
+	const texts: HostText[] = edit.texts.map((t) => ({ text: t.text, start: t.start, end: t.end, position: t.position, size: t.size, color: t.color, box: t.box }));
+	const aspect = edit.aspect ?? view.snapshot.aspect;
+
+	let touched = false;
+	try {
+		await host.group(async () => {
+			if (changesClips) {
+				touched = true;
+				await host.replaceClips(hostClips);
+			}
+			// Rebuilding the clips resets the frame to the first clip's size, so the frame is always set afterwards.
+			if (aspect && (changesClips || aspect !== view.snapshot.aspect)) {
+				touched = true;
+				await host.setAspect(aspect);
+			}
+			if (texts.length) {
+				touched = true;
+				await host.addTexts(texts);
+			}
+			host.seek(0);
+		});
+	} catch {
+		if (touched) host.undo();
+		return { ok: false, error: "The editor could not apply the proposal, so it was undone. Your timeline is as it was." };
+	}
+	return { ok: true, message: `Applied: ${edit.lines.length} change${edit.lines.length === 1 ? "" : "s"}. Press undo to take them back. Nothing was exported or saved.` };
+}

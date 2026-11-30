@@ -19,6 +19,11 @@ function fakeHost() {
   const host: StudioHost = {
     async importFile(file) { const a: HostAsset = { id: `m${assets.length}`, name: file.name, kind: 'video', duration: 9, file }; assets.push(a); return a; },
     assets: () => assets,
+    readTimeline() {
+      const clips = state.sequence.map((c, i) => ({ id: `c${i}`, assetId: c.assetId, name: c.assetId, sourceDuration: 9, start: c.start, end: c.end, volume: c.volume ?? 1 }));
+      return { aspect: state.aspect, clips, texts: state.texts.map((t) => ({ text: t.text, start: t.start, end: t.end })), complex: false };
+    },
+    async replaceClips(clips) { push(); state.sequence = clips; state.aspect = '16:9'; return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async buildSequence(clips) { push(); state.sequence = clips; state.aspect = '16:9'; /* like OpenCut: the first clip resets the canvas */ return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async addTexts(t) { push(); state.texts = t; },
     setAspect(a) { state.aspect = a; },

@@ -1,0 +1,322 @@
+/**
+ * Studio AI edit proposals. The model never edits anything: it returns a small JSON proposal, and this module is the
+ * only thing that decides whether the proposal is acceptable. It has no imports and no DOM or server code, so the same
+ * checks run on the server (before a proposal is returned) and again in the browser (before it is applied).
+ *
+ * Rules enforced here:
+ *  - a fixed allowlist of operations; unknown names are rejected;
+ *  - every clip id is checked against the current edit (model-supplied ids are never trusted);
+ *  - every time is a finite number inside the clip it refers to;
+ *  - limits on operation count, text length and number of added captions;
+ *  - the proposal carries the revision of the timeline it was written for, so it cannot be applied to a changed edit.
+ */
+
+export const PROPOSAL_VERSION = 1;
+export const MAX_OPERATIONS = 24;
+export const MAX_CLIPS = 40;
+export const MAX_TEXT_CHARS = 120;
+export const MAX_NEW_TEXTS = 8;
+export const MAX_EXISTING_TEXTS = 20;
+export const MAX_REQUEST_CHARS = 600;
+export const MIN_CLIP_SECONDS = 0.1;
+export const MAX_VOLUME = 2;
+const EPS = 1e-6;
+
+export type Aspect = '9:16' | '1:1' | '16:9';
+export const ASPECTS: readonly Aspect[] = ['9:16', '1:1', '16:9'];
+export const TEXT_POSITIONS = ['top', 'middle', 'bottom'] as const;
+export const TEXT_SIZES = ['small', 'medium', 'large'] as const;
+export const TEXT_COLORS = ['white', 'yellow', 'black'] as const;
+
+/** One clip on the main track, as the model is allowed to see it: an id and numbers. No file name, no media. */
+export interface SnapshotClip {
+  id: string;
+  /** Length of the whole source file, seconds. */
+  sourceDuration: number;
+  /** In and out points inside the source, seconds. */
+  start: number;
+  end: number;
+  /** 0 mutes, 1 is the original level. */
+  volume: number;
+}
+
+export interface SnapshotText {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/** The current edit, reduced to what a proposal may refer to. */
+export interface EditSnapshot {
+  aspect: Aspect | null;
+  clips: SnapshotClip[];
+  texts: SnapshotText[];
+  /** True when the timeline has something the assistant cannot rebuild safely (overlay clips, speed changes). */
+  complex: boolean;
+}
+
+export type EditOperation =
+  | { op: 'trim_clip'; clipId: string; start: number; end: number }
+  | { op: 'split_clip'; clipId: string; at: number }
+  | { op: 'remove_clip'; clipId: string }
+  | { op: 'reorder_clips'; order: string[] }
+  | { op: 'set_volume'; clipId: string; volume: number }
+  | { op: 'set_aspect'; aspect: Aspect }
+  | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
+
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'add_text'] as const;
+
+export interface EditProposal {
+  version: typeof PROPOSAL_VERSION;
+  /** Revision of the snapshot this proposal was written for. */
+  revision: string;
+  summary: string;
+  operations: EditOperation[];
+  /** Something the assistant could not do or needs from the creator (for example: it cannot watch the video). */
+  note?: string;
+}
+
+/** A clip after the operations ran. `origin` is the id of the clip it came from, so the editor can find the source file. */
+export interface PlannedClip extends SnapshotClip {
+  origin: string;
+}
+
+export interface PlannedText {
+  text: string;
+  start: number;
+  end: number;
+  position: 'top' | 'middle' | 'bottom';
+  size: 'small' | 'medium' | 'large';
+  color: 'white' | 'yellow' | 'black';
+  box: boolean;
+}
+
+export interface PlannedEdit {
+  clips: PlannedClip[];
+  aspect: Aspect | null;
+  texts: PlannedText[];
+  /** Plain-language line for each operation, in order. */
+  lines: string[];
+  seconds: number;
+}
+
+export type Checked<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+/* ----------------------------- helpers ----------------------------- */
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** Seconds as m:ss.s, for the plain-language lines. */
+export function formatSeconds(s: number): string {
+  const t = Math.max(0, s);
+  const m = Math.floor(t / 60);
+  const rest = (t - m * 60).toFixed(1).padStart(4, '0');
+  return `${m}:${rest}`;
+}
+
+/** Removes control characters and collapses whitespace. Captions are plain text only. */
+export function cleanText(raw: string): string {
+  return raw.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** FNV-1a over the parts of the edit a proposal depends on. Any change to the timeline changes the revision. */
+export function snapshotRevision(s: EditSnapshot): string {
+  const body = JSON.stringify({
+    a: s.aspect,
+    c: s.clips.map((c) => [c.id, round3(c.sourceDuration), round3(c.start), round3(c.end), round3(c.volume)]),
+    t: s.texts.map((t) => [t.text, round3(t.start), round3(t.end)]),
+  });
+  let h = 0x811c9dc5;
+  for (let i = 0; i < body.length; i++) {
+    h ^= body.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * Checks an untrusted snapshot (it arrives from the browser) and returns a clean copy.
+ * Used by the server before it builds a prompt, so nothing unexpected reaches the model.
+ */
+export function parseSnapshot(raw: unknown): Checked<{ snapshot: EditSnapshot }> {
+  if (!isRecord(raw)) return { ok: false, error: 'The timeline description is missing.' };
+  if (!Array.isArray(raw.clips) || raw.clips.length > MAX_CLIPS) return { ok: false, error: `The assistant works on up to ${MAX_CLIPS} clips at a time.` };
+  const aspect = raw.aspect === null || raw.aspect === undefined ? null : ASPECTS.includes(raw.aspect as Aspect) ? (raw.aspect as Aspect) : undefined;
+  if (aspect === undefined) return { ok: false, error: 'The timeline has an unsupported aspect ratio.' };
+  const clips: SnapshotClip[] = [];
+  const ids = new Set<string>();
+  for (const c of raw.clips) {
+    if (!isRecord(c) || typeof c.id !== 'string' || !/^[\w.:-]{1,80}$/.test(c.id) || ids.has(c.id)) return { ok: false, error: 'A clip in the timeline description is not valid.' };
+    if (!isNum(c.sourceDuration) || !isNum(c.start) || !isNum(c.end) || !isNum(c.volume)) return { ok: false, error: 'A clip in the timeline description has an invalid time.' };
+    if (c.start < 0 || c.end <= c.start || c.end > c.sourceDuration + EPS || c.sourceDuration > 86_400 || c.volume < 0 || c.volume > 100) return { ok: false, error: 'A clip in the timeline description is out of range.' };
+    ids.add(c.id);
+    clips.push({ id: c.id, sourceDuration: round3(c.sourceDuration), start: round3(c.start), end: round3(c.end), volume: round3(c.volume) });
+  }
+  const textsRaw = Array.isArray(raw.texts) ? raw.texts.slice(0, MAX_EXISTING_TEXTS) : [];
+  const texts: SnapshotText[] = [];
+  for (const t of textsRaw) {
+    if (!isRecord(t) || typeof t.text !== 'string' || !isNum(t.start) || !isNum(t.end) || t.start < 0 || t.end < t.start) continue;
+    texts.push({ text: cleanText(t.text).slice(0, MAX_TEXT_CHARS), start: round3(t.start), end: round3(t.end) });
+  }
+  return { ok: true, snapshot: { aspect, clips, texts, complex: raw.complex === true } };
+}
+
+/* ----------------------------- simulation ----------------------------- */
+
+interface Working {
+  clips: PlannedClip[];
+  aspect: Aspect | null;
+  texts: PlannedText[];
+  lines: string[];
+}
+
+const length = (clips: SnapshotClip[]) => clips.reduce((n, c) => n + (c.end - c.start), 0);
+
+function clipIndex(w: Working, id: unknown): number {
+  return typeof id === 'string' ? w.clips.findIndex((c) => c.id === id) : -1;
+}
+
+/** "clip 2" for the plain-language lines: position in the order at the time of the operation. */
+const label = (i: number) => `clip ${i + 1}`;
+
+/**
+ * Runs the operations against a copy of the snapshot. Nothing outside this function is mutated, so a rejected
+ * proposal leaves the real timeline exactly as it was. Returns the planned edit or the first problem found.
+ */
+export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{ edit: PlannedEdit; operations: EditOperation[] }> {
+  if (snapshot.complex) return { ok: false, error: 'This timeline has overlay clips, speed changes, gaps or a custom frame size. The assistant only edits a single row of clips, so edit this one by hand.' };
+  if (snapshot.clips.length === 0) return { ok: false, error: 'There are no clips on the timeline yet. Import a video first.' };
+  if (!Array.isArray(operations)) return { ok: false, error: 'The proposal has no list of operations.' };
+  if (operations.length > MAX_OPERATIONS) return { ok: false, error: `The proposal has more than ${MAX_OPERATIONS} operations.` };
+
+  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], lines: [] };
+  const clean: EditOperation[] = [];
+  const bad = (i: number, why: string): { ok: false; error: string } => ({ ok: false, error: `Operation ${i + 1}: ${why}` });
+
+  for (let i = 0; i < operations.length; i++) {
+    const raw = operations[i];
+    if (!isRecord(raw) || typeof raw.op !== 'string') return bad(i, 'it is not a valid operation.');
+    switch (raw.op) {
+      case 'trim_clip': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        const c = w.clips[k];
+        if (!isNum(raw.start) || !isNum(raw.end)) return bad(i, 'the trim times must be numbers.');
+        if (raw.start < 0 || raw.end > c.sourceDuration + EPS) return bad(i, `the trim is outside the ${formatSeconds(c.sourceDuration)} the video has.`);
+        if (raw.end - raw.start < MIN_CLIP_SECONDS) return bad(i, `a clip must stay at least ${MIN_CLIP_SECONDS} seconds long.`);
+        const before = `${formatSeconds(c.start)}–${formatSeconds(c.end)}`;
+        c.start = round3(raw.start);
+        c.end = round3(Math.min(raw.end, c.sourceDuration));
+        w.lines.push(`Trim ${label(k)} (${before} of the source) to ${formatSeconds(c.start)}–${formatSeconds(c.end)}.`);
+        clean.push({ op: 'trim_clip', clipId: c.id, start: c.start, end: c.end });
+        break;
+      }
+      case 'split_clip': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        const c = w.clips[k];
+        if (!isNum(raw.at)) return bad(i, 'the split time must be a number.');
+        if (raw.at < c.start + MIN_CLIP_SECONDS || raw.at > c.end - MIN_CLIP_SECONDS) return bad(i, `the split point must be inside the clip, at least ${MIN_CLIP_SECONDS} seconds from either end.`);
+        if (w.clips.length >= MAX_CLIPS) return bad(i, `the timeline would have more than ${MAX_CLIPS} clips.`);
+        let n = 2;
+        while (w.clips.some((x) => x.id === `${c.id}.${n}`)) n += 1;
+        const second: PlannedClip = { ...c, id: `${c.id}.${n}`, start: round3(raw.at), origin: c.origin };
+        const at = round3(raw.at);
+        w.clips[k] = { ...c, end: at };
+        w.clips.splice(k + 1, 0, second);
+        w.lines.push(`Split ${label(k)} at ${formatSeconds(at)} of the source into two clips.`);
+        clean.push({ op: 'split_clip', clipId: c.id, at });
+        break;
+      }
+      case 'remove_clip': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        if (w.clips.length === 1) return bad(i, 'it would remove the last clip.');
+        const [gone] = w.clips.splice(k, 1);
+        w.lines.push(`Remove ${label(k)} (${formatSeconds(gone.end - gone.start)} long).`);
+        clean.push({ op: 'remove_clip', clipId: gone.id });
+        break;
+      }
+      case 'reorder_clips': {
+        const order = raw.order;
+        if (!Array.isArray(order) || order.length !== w.clips.length || order.some((x) => typeof x !== 'string')) return bad(i, 'the new order must list every clip exactly once.');
+        const ids = order as string[];
+        if (new Set(ids).size !== ids.length || ids.some((id) => !w.clips.some((c) => c.id === id))) return bad(i, 'the new order must list every clip exactly once.');
+        const was = w.clips.map((c) => c.id);
+        w.clips = ids.map((id) => w.clips.find((c) => c.id === id) as PlannedClip);
+        w.lines.push(`Reorder the clips: ${ids.map((id) => `clip ${was.indexOf(id) + 1}`).join(', ')}.`);
+        clean.push({ op: 'reorder_clips', order: ids });
+        break;
+      }
+      case 'set_volume': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        if (!isNum(raw.volume) || raw.volume < 0 || raw.volume > MAX_VOLUME) return bad(i, `the volume must be between 0 and ${MAX_VOLUME}.`);
+        w.clips[k].volume = round3(raw.volume);
+        w.lines.push(raw.volume === 0 ? `Mute ${label(k)}.` : `Set the volume of ${label(k)} to ${Math.round(raw.volume * 100)}%.`);
+        clean.push({ op: 'set_volume', clipId: w.clips[k].id, volume: w.clips[k].volume });
+        break;
+      }
+      case 'set_aspect': {
+        if (!ASPECTS.includes(raw.aspect as Aspect)) return bad(i, 'that aspect ratio is not supported (use 9:16, 1:1 or 16:9).');
+        w.aspect = raw.aspect as Aspect;
+        w.lines.push(`Change the frame to ${raw.aspect}.`);
+        clean.push({ op: 'set_aspect', aspect: w.aspect });
+        break;
+      }
+      case 'add_text': {
+        if (typeof raw.text !== 'string') return bad(i, 'the caption text is missing.');
+        const text = cleanText(raw.text);
+        if (!text) return bad(i, 'the caption text is empty.');
+        if (text.length > MAX_TEXT_CHARS) return bad(i, `the caption is longer than ${MAX_TEXT_CHARS} characters.`);
+        if (!isNum(raw.start) || !isNum(raw.end)) return bad(i, 'the caption times must be numbers.');
+        const total = length(w.clips);
+        if (raw.start < 0 || raw.end <= raw.start || raw.start >= total + EPS) return bad(i, `the caption must start inside the ${formatSeconds(total)} edit and end after it starts.`);
+        if (w.texts.length >= MAX_NEW_TEXTS) return bad(i, `at most ${MAX_NEW_TEXTS} captions can be added at once.`);
+        const position = raw.position === undefined ? 'bottom' : raw.position;
+        const size = raw.size === undefined ? 'medium' : raw.size;
+        const color = raw.color === undefined ? 'white' : raw.color;
+        if (!TEXT_POSITIONS.includes(position as never) || !TEXT_SIZES.includes(size as never) || !TEXT_COLORS.includes(color as never)) return bad(i, 'the caption style is not supported.');
+        if (raw.box !== undefined && typeof raw.box !== 'boolean') return bad(i, 'the caption box setting must be true or false.');
+        const planned: PlannedText = { text, start: round3(raw.start), end: round3(Math.min(raw.end, total)), position: position as PlannedText['position'], size: size as PlannedText['size'], color: color as PlannedText['color'], box: raw.box === true };
+        w.texts.push(planned);
+        w.lines.push(`Add the caption “${text}” from ${formatSeconds(planned.start)} to ${formatSeconds(planned.end)} (${planned.position}).`);
+        clean.push({ op: 'add_text', ...planned });
+        break;
+      }
+      default:
+        return bad(i, `“${raw.op.slice(0, 40)}” is not an operation the Studio can do.`);
+    }
+  }
+
+  const seconds = length(w.clips);
+  // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
+  const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));
+  return { ok: true, operations: clean, edit: { clips: w.clips, aspect: w.aspect, texts, lines: w.lines, seconds: round3(seconds) } };
+}
+
+/* ----------------------------- proposal ----------------------------- */
+
+/**
+ * Validates a proposal the model produced (or one held in the browser) against the CURRENT snapshot.
+ * Anything unknown is rejected; extra fields are dropped; the revision must match the timeline.
+ */
+export function validateProposal(raw: unknown, snapshot: EditSnapshot): Checked<{ proposal: EditProposal; edit: PlannedEdit }> {
+  if (!isRecord(raw)) return { ok: false, error: 'The proposal is not a JSON object.' };
+  if (raw.version !== PROPOSAL_VERSION) return { ok: false, error: 'The proposal uses a format this version of Studio does not understand.' };
+  const revision = snapshotRevision(snapshot);
+  if (raw.revision !== revision) return { ok: false, error: 'The timeline changed after this proposal was made. Ask again so it is based on your current edit.' };
+  if (typeof raw.summary !== 'string') return { ok: false, error: 'The proposal has no summary.' };
+  const summary = cleanText(raw.summary);
+  if (summary.length > 400) return { ok: false, error: 'The proposal summary is too long.' };
+  let note: string | undefined;
+  if (raw.note !== undefined && raw.note !== null) {
+    if (typeof raw.note !== 'string') return { ok: false, error: 'The proposal note is not text.' };
+    note = cleanText(raw.note).slice(0, 400) || undefined;
+  }
+  const sim = simulate(snapshot, raw.operations);
+  if (!sim.ok) return sim;
+  return { ok: true, proposal: { version: PROPOSAL_VERSION, revision, summary, operations: sim.operations, ...(note ? { note } : {}) }, edit: sim.edit };
+}

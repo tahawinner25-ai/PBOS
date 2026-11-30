@@ -143,6 +143,9 @@ your data: an invented figure is replaced with a plain account of what was actua
 
 ## Studio (video editing)
 
+
+AI edit proposals (DeepSeek, opt-in, server-only key, no media sent) are documented in [docs/STUDIO-AI.md](docs/STUDIO-AI.md).
+
 `/studio` cuts, joins, trims, captions and re-shapes short videos in the browser (Reels, Shorts, feed). Your footage stays
 on your device while you edit. Limits to know: export is **real time** (a 60-second video takes about 60 seconds),
 **MP4 (H.264)** is produced only by browsers that can record it (otherwise WebM, which Instagram will not take), library

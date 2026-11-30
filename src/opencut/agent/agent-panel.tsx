@@ -14,6 +14,7 @@ import { createOpenCutHost } from "./host";
 import type { HostAsset } from "./host-types";
 import { applyStudioPlan } from "./plan-bridge";
 import { createStudioAgent } from "./studio-agent";
+import { ProposalPanel } from "./proposal-panel";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; actions?: { label: string; say: string }[] };
 
@@ -166,6 +167,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				{busy ? <p className="text-muted-foreground text-xs" role="status">{busy}</p> : null}
 				<div ref={endRef} />
 			</div>
+
+			<ProposalPanel host={host} />
 
 			{library.length > 0 ? (
 				<details className="border-t px-3 py-2 text-xs">

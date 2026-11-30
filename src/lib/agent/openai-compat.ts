@@ -8,7 +8,7 @@ import { failureDetail } from './ai-errors';
 import { extractJson, type LlmCall } from './llm';
 import type { Block, TextBlock, ToolLlm, ToolMessage, ToolSchema, ToolUseBlock } from './tool-llm';
 
-export type CompatConfig = { apiKey?: string; model?: string; baseUrl?: string; fetchImpl?: typeof fetch };
+export type CompatConfig = { apiKey?: string; model?: string; baseUrl?: string; fetchImpl?: typeof fetch; /** Ask the provider for a JSON object (response_format json_object). Off by default. */ jsonMode?: boolean };
 
 export const COMPAT_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
 export const COMPAT_DEFAULT_MODEL = 'gemini-flash-latest';
@@ -226,7 +226,7 @@ export function createCompatToolLlm(cfg: CompatConfig): ToolLlm {
 export function createCompatLlmCaller(cfg: CompatConfig & { timeoutMs?: number }): LlmCall {
   return async ({ staticSystem, user, maxTokens = 1500 }) => {
     if (!cfg.apiKey) return { ok: false, reason: 'not_configured' };
-    const r = await post(cfg, { max_tokens: maxTokens, messages: [{ role: 'system', content: staticSystem }, { role: 'user', content: user }] }, cfg.timeoutMs ?? 30_000);
+    const r = await post(cfg, { max_tokens: maxTokens, ...(cfg.jsonMode ? { response_format: { type: 'json_object' } } : {}), messages: [{ role: 'system', content: staticSystem }, { role: 'user', content: user }] }, cfg.timeoutMs ?? 30_000);
     if (!r.ok) return r;
     const text = String(((r.json.choices as Choice[] | undefined) ?? [])[0]?.message?.content ?? '').trim();
     if (!text) return { ok: false, reason: 'empty' };

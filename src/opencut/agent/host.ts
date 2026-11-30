@@ -7,7 +7,7 @@ import { processMediaAssets } from "@/opencut/media/processing";
 import { buildElementFromMedia, buildTextElement } from "@/opencut/timeline/element-utils";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
-import type { Aspect, HostAsset, HostClip, HostText, StudioHost } from "./host-types";
+import type { Aspect, HostAsset, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
 
 const CANVAS: Record<Aspect, { width: number; height: number }> = {
 	"9:16": { width: 1080, height: 1920 },
@@ -24,7 +24,14 @@ export function volumeToDb(volume: number): number {
 	return Math.max(VOLUME_DB_MIN, 20 * Math.log10(volume));
 }
 
+/** OpenCut's decibel volume back to a level multiplier (0 at the floor, 1 at 0 dB). */
+export function dbToVolume(db: number): number {
+	if (!Number.isFinite(db) || db <= VOLUME_DB_MIN) return 0;
+	return Math.round(10 ** (db / 20) * 1000) / 1000;
+}
+
 const secs = (seconds: number) => mediaTimeFromSeconds({ seconds });
+const toSeconds = (time: Parameters<typeof mediaTimeToSeconds>[0]["time"]) => mediaTimeToSeconds({ time });
 
 export function createOpenCutHost(): StudioHost {
 	const editor = () => EditorCore.getInstance();
@@ -61,6 +68,39 @@ export function createOpenCutHost(): StudioHost {
 		if (keyframes.length) editor().timeline.upsertKeyframes({ keyframes });
 	}
 
+	/** Lays clips end to end from the start of the timeline. Returns the length in seconds. */
+	async function layClips(clips: HostClip[]): Promise<number> {
+		let at = 0;
+		for (const c of clips) {
+			const asset = editor().media.getAssets().find((a) => a.id === c.assetId);
+			if (!asset) continue;
+			const full = asset.duration ?? c.end;
+			const start = Math.max(0, Math.min(c.start, full));
+			const end = Math.max(start, Math.min(c.end, full));
+			if (end - start < 0.05) continue;
+			const base = buildElementFromMedia({
+				mediaId: asset.id,
+				mediaType: asset.type,
+				name: asset.name,
+				duration: secs(end - start),
+				startTime: secs(at),
+			});
+			const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full) } as typeof base;
+			if (element.type === "video" && c.volume !== undefined) {
+				if (c.volume <= 0) (element as { isSourceAudioEnabled: boolean }).isSourceAudioEnabled = false;
+				else (element as { params: Record<string, unknown> }).params = { ...element.params, volume: volumeToDb(c.volume) };
+			}
+			const before = new Set(allElements().map((e) => e.id));
+			editor().timeline.insertElement({ element, placement: { mode: "auto" } });
+			if (c.fadeIn || c.fadeOut) {
+				const inserted = allElements().find((e) => !before.has(e.id));
+				if (inserted) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
+			}
+			at += end - start;
+		}
+		return at;
+	}
+
 	return {
 		async importFile(file) {
 			const projectId = editor().project.getActive().metadata.id;
@@ -75,35 +115,50 @@ export function createOpenCutHost(): StudioHost {
 
 		async buildSequence(clips: HostClip[]) {
 			clearTimeline();
-			let at = 0;
-			for (const c of clips) {
-				const asset = editor().media.getAssets().find((a) => a.id === c.assetId);
-				if (!asset) continue;
-				const full = asset.duration ?? c.end;
-				const start = Math.max(0, Math.min(c.start, full));
-				const end = Math.max(start, Math.min(c.end, full));
-				if (end - start < 0.05) continue;
-				const base = buildElementFromMedia({
-					mediaId: asset.id,
-					mediaType: asset.type,
-					name: asset.name,
-					duration: secs(end - start),
-					startTime: secs(at),
+			return layClips(clips);
+		},
+
+		readTimeline(): HostTimeline {
+			const tracks = editor().scenes.getActiveScene().tracks;
+			const size = editor().project.getActive().settings.canvasSize;
+			const preset = (Object.keys(CANVAS) as Aspect[]).find((k) => CANVAS[k].width === size.width && CANVAS[k].height === size.height) ?? null;
+			let complex = preset === null;
+			const clips: HostTimelineClip[] = [];
+			let expectedStart = 0;
+			for (const el of tracks.main.elements) {
+				if (el.type !== "video" && el.type !== "image") { complex = true; continue; }
+				if (el.type === "video" && el.retime && el.retime.rate !== 1) complex = true;
+				const start = toSeconds(el.trimStart);
+				const length = toSeconds(el.duration);
+				const at = toSeconds(el.startTime);
+				if (Math.abs(at - expectedStart) > 0.01) complex = true;
+				expectedStart = at + length;
+				const volume = el.type === "video" ? (el.isSourceAudioEnabled === false ? 0 : dbToVolume(typeof el.params.volume === "number" ? el.params.volume : 0)) : 1;
+				clips.push({
+					id: el.id,
+					assetId: el.mediaId,
+					name: el.name,
+					sourceDuration: el.sourceDuration ? toSeconds(el.sourceDuration) : start + length + toSeconds(el.trimEnd),
+					start,
+					end: start + length,
+					volume,
 				});
-				const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full) } as typeof base;
-				if (element.type === "video" && c.volume !== undefined) {
-					if (c.volume <= 0) (element as { isSourceAudioEnabled: boolean }).isSourceAudioEnabled = false;
-					else (element as { params: Record<string, unknown> }).params = { ...element.params, volume: volumeToDb(c.volume) };
-				}
-				const before = new Set(allElements().map((e) => e.id));
-				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
-				if (c.fadeIn || c.fadeOut) {
-					const inserted = allElements().find((e) => !before.has(e.id));
-					if (inserted) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
-				}
-				at += end - start;
 			}
-			return at;
+			// Overlay clips would be re-laid on the main row by a rebuild, so the assistant leaves such timelines alone.
+			if (tracks.overlay.some((t) => t.elements.some((el) => el.type === "video" || el.type === "image"))) complex = true;
+			const texts = tracks.overlay.flatMap((t) =>
+				t.elements.flatMap((el) => (el.type === "text" ? [{ text: String(el.params.content ?? ""), start: toSeconds(el.startTime), end: toSeconds(el.startTime) + toSeconds(el.duration) }] : [])),
+			);
+			return { aspect: preset, clips, texts, complex };
+		},
+
+		async replaceClips(clips: HostClip[]) {
+			const tracks = editor().scenes.getActiveScene().tracks;
+			const targets = [tracks.main, ...tracks.overlay].flatMap((t) =>
+				t.elements.filter((el) => el.type === "video" || el.type === "image").map((el) => ({ trackId: t.id, elementId: el.id })),
+			);
+			if (targets.length) editor().timeline.deleteElements({ elements: targets });
+			return layClips(clips);
 		},
 
 		async addTexts(texts: HostText[]) {

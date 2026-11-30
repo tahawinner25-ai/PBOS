@@ -37,11 +37,39 @@ export interface HostText {
 	box: boolean;
 }
 
+/** One video or image clip on the main row, as the editor has it right now. */
+export interface HostTimelineClip {
+	/** The timeline element's id. It changes whenever the editor rebuilds the clip. */
+	id: string;
+	assetId: string;
+	name: string;
+	/** Length of the whole source file, seconds. */
+	sourceDuration: number;
+	/** In and out points inside the source, seconds. */
+	start: number;
+	end: number;
+	/** 0 mutes, 1 is the original level. */
+	volume: number;
+}
+
+export interface HostTimeline {
+	/** Null when the frame is a custom size that is not one of the three presets. */
+	aspect: Aspect | null;
+	clips: HostTimelineClip[];
+	texts: Array<{ text: string; start: number; end: number }>;
+	/** True when the timeline has overlay clips, speed changes, gaps or a custom frame that a rebuild would lose. */
+	complex: boolean;
+}
+
 export interface StudioHost {
 	importFile(file: File): Promise<HostAsset | null>;
 	assets(): HostAsset[];
 	/** Replace everything on the timeline with these clips, laid end to end. Returns the timeline length in seconds. */
 	buildSequence(clips: HostClip[]): Promise<number>;
+	/** What the main row looks like right now. Read-only. */
+	readTimeline(): HostTimeline;
+	/** Replace only the video and image clips with these, laid end to end. Captions, audio and everything else stay. Returns the new length. */
+	replaceClips(clips: HostClip[]): Promise<number>;
 	addTexts(texts: HostText[]): Promise<void>;
 	setAspect(aspect: Aspect): void | Promise<void>;
 	timelineSeconds(): number;
