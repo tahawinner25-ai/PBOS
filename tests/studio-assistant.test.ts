@@ -40,6 +40,8 @@ test('privacy: only the request and timeline numbers reach the model, never file
   assert.ok(!/data:|blob:|base64|thumbnail|transcript/i.test(calls[0].user));
   assert.match(calls[0].user, /make it square/);
   assert.match(calls[0].staticSystem, /cannot see the video or hear the audio/);
+  assert.match(calls[0].staticSystem, /OpenCut/);
+  assert.match(calls[0].staticSystem, /never claim to have watched, listened to or transcribed/i);
   assert.match(ASSISTANT_SYSTEM, /json/i, 'DeepSeek json mode needs the word json in the prompt');
   assert.deepEqual(Object.keys(JSON.parse(buildUserMessage('x', { aspect: null, complex: false, clips: [], texts: [] }).split('Timeline (json):\n')[1])).sort(), ['aspect', 'captions', 'clips', 'lengthSeconds']);
 });
