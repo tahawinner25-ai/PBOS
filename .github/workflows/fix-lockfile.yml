@@ -1,0 +1,24 @@
+# Temporary: regenerates package-lock.json on this branch, then the file is removed before merging.
+name: fix-lockfile
+on:
+  push:
+    branches: [fix/lockfile]
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: npm audit fix --ignore-scripts || true
+      - run: npm audit --audit-level=high || true
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add package-lock.json package.json
+          git diff --cached --quiet || git commit -m "Regenerate package-lock.json for the OpenCut dependencies and apply audit fixes"
+          git push origin HEAD:fix/lockfile
