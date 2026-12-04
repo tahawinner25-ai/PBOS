@@ -32,3 +32,27 @@ export function isSpeechCaptionRequest(text: string): boolean {
   if (/\b(says?|saying|reads?|reading|that says|with the (words|text))\b/i.test(text) && /["“”']/.test(text)) return false;
   return /\b(auto[- ]?(captions?|subtitles?)|subtitles?|transcri(be|bing|ption)|captions? (from|for) (the |my )?(speech|audio|voice|talking|video)|speech (to|into) (text|captions?)|add (the )?captions?\s*[.!]?$|caption (it|this|the video)|generate captions?)\b/i.test(text);
 }
+
+/** "balance the audio", "even out the volume", "normalize the sound". */
+export function isBalanceRequest(text: string): boolean {
+  return /\b(balance|level out|even out|normali[sz]e|equali[sz]e|match)\b/i.test(text) && /\b(audio|volume|sound|loudness|levels?)\b/i.test(text);
+}
+
+/** "add fades", "fade in", "fade it out". Null when the message is not about fades. */
+export function detectFade(text: string): { fadeIn: boolean; fadeOut: boolean } | null {
+  if (!/\bfad(e|es|ing)\b/i.test(text)) return null;
+  const hasIn = /\bin\b/i.test(text);
+  const hasOut = /\bout\b/i.test(text);
+  const inOnly = hasIn && !hasOut;
+  const outOnly = hasOut && !hasIn;
+  return { fadeIn: !outOnly, fadeOut: !inOnly };
+}
+
+/** "slow zoom", "punch in", "add a push-in". Returns the end scale, or null when the message is not about zooming in. */
+export function detectZoom(text: string): number | null {
+  if (!/\b(zoom(ing)? in|slow zoom|zoom|punch[- ]?in|push[- ]?in|ken burns)\b/i.test(text)) return null;
+  if (/\bzoom(ing)? out\b/i.test(text)) return null;
+  if (/\b(subtle|slight|gentle|small)\b/i.test(text)) return 1.08;
+  if (/\b(strong|big|dramatic|heavy|more)\b/i.test(text)) return 1.3;
+  return 1.15;
+}

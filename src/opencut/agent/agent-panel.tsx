@@ -17,11 +17,12 @@ import { createStudioAgent } from "./studio-agent";
 import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
-import { silenceRangesFor } from "./analyze";
-import { detectLook, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { audioLevelFor, silenceRangesFor } from "./analyze";
+import { detectFade, detectLook, detectZoom, isBalanceRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
-import { formatSeconds } from "@/lib/studio/edit-proposal";
+import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
 
 type Message = {
 	id: number;
@@ -39,7 +40,7 @@ const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
 const START_CHIPS = ["Edit it for me", "Fast 15s reel", "Calm cinematic film"];
 const REFINE_CHIPS = ["Shorter", "More energetic", "Calmer", "Longer", "Undo"];
-const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Cinematic look", "Black and white"];
+const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Balance the audio", "Fade in and out", "Slow zoom in", "Cinematic look", "Black and white"];
 
 async function downloadLibraryVideo(video: LibraryVideo): Promise<File | null> {
 	try {
@@ -140,6 +141,31 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					await proposeSilenceCuts();
 					return;
 				}
+				if (isBalanceRequest(t)) {
+					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can balance the audio." }); return; }
+					await proposeBalance();
+					return;
+				}
+				const fade = detectFade(t);
+				const zoom = detectZoom(t);
+				if ((fade || zoom) && hasClips && (aiReady === false || t.split(/\s+/).length <= 7)) {
+					const clips = view.snapshot.clips;
+					const ops: EditOperation[] = [];
+					if (fade) {
+						const first = clips[0].id;
+						const last = clips[clips.length - 1].id;
+						if (first === last) ops.push({ op: "fade_clip", clipId: first, fadeIn: fade.fadeIn ? 0.5 : 0, fadeOut: fade.fadeOut ? 0.5 : 0 });
+						else {
+							if (fade.fadeIn) ops.push({ op: "fade_clip", clipId: first, fadeIn: 0.5, fadeOut: 0 });
+							if (fade.fadeOut) ops.push({ op: "fade_clip", clipId: last, fadeIn: 0, fadeOut: 0.5 });
+						}
+					}
+					if (zoom) for (const c of clips.slice(0, 20)) ops.push({ op: "zoom_clip", clipId: c.id, scale: zoom });
+					const answer = proposalFromOperations(host, [fade ? "Fade the video in and out" : "", zoom ? "add a slow push-in to each clip" : ""].filter(Boolean).join(" and ") + ".", ops);
+					if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+					else push({ role: "assistant", text: answer.error });
+					return;
+				}
 				const look = detectLook(t);
 				if (look && hasClips && (aiReady === false || t.split(/\s+/).length <= 6)) {
 					const answer = proposalFromOperations(host, look === "none" ? "Remove the colour look." : `Give the whole video the ${LOOKS[look].name} colour look.`, [{ op: "set_look", look }]);
@@ -185,6 +211,25 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		} catch (e) {
 			push({ role: "assistant", text: `Could not make captions: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
 		}
+	}
+
+	async function proposeBalance() {
+		setBusy("Measuring the audio…");
+		const view = readTimelineView(host);
+		const levels: Record<string, number> = {};
+		for (const clip of view.snapshot.clips) {
+			const asset = host.assets().find((a) => a.id === view.assetByClip.get(clip.id));
+			const level = asset ? await audioLevelFor(asset) : null;
+			if (level !== null) levels[clip.id] = level;
+		}
+		const plan: BalancePlan = balanceOperations(view.snapshot.clips, levels);
+		if (plan.operations.length === 0) {
+			push({ role: "assistant", text: plan.skipped === view.snapshot.clips.length ? "I could not read any audio in these clips, so I cannot balance it." : "The clips are already close in loudness, so nothing needs changing." });
+			return;
+		}
+		const answer = proposalFromOperations(host, `Even out the loudness of ${plan.adjusted} clip${plan.adjusted === 1 ? "" : "s"} so the volume stays steady.`, plan.operations, "Measured from your audio and changed through each clip's volume. Play it back to check.");
+		if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+		else push({ role: "assistant", text: answer.error });
 	}
 
 	async function proposeSilenceCuts() {

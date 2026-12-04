@@ -2,6 +2,7 @@
 // algorithms in analysis-core. Everything runs in this tab; footage is never uploaded.
 
 import { colorStats, detectCuts, detectPeaks, downsample, motionSeries, rmsEnvelope } from "./analysis-core";
+import { loudnessOf } from "@/lib/studio/audio-balance";
 import { findSilences, type Range } from "@/lib/studio/silence";
 import type { Analysis } from "./brain";
 import type { HostAsset } from "./host-types";
@@ -95,13 +96,22 @@ export async function analyzeAsset(asset: HostAsset, onProgress?: (p: number) =>
 	}
 }
 
-const silenceCache = new Map<string, Range[] | null>();
+type Envelope = Awaited<ReturnType<typeof audioEnvelope>>;
+const envelopeCache = new Map<string, Envelope>();
+
+async function envelopeFor(asset: HostAsset) {
+	if (!envelopeCache.has(asset.id)) envelopeCache.set(asset.id, await audioEnvelope(asset.file));
+	return envelopeCache.get(asset.id) ?? null;
+}
 
 /** Silent stretches of the audio in a file, from its own loudness, in the browser. null when it has no readable audio. */
 export async function silenceRangesFor(asset: HostAsset): Promise<Range[] | null> {
-	if (silenceCache.has(asset.id)) return silenceCache.get(asset.id) ?? null;
-	const audio = await audioEnvelope(asset.file);
-	const ranges = audio ? findSilences(audio.env, audio.hop) : null;
-	silenceCache.set(asset.id, ranges);
-	return ranges;
+	const audio = await envelopeFor(asset);
+	return audio ? findSilences(audio.env, audio.hop) : null;
+}
+
+/** Speech loudness of the audio in a file (0 to 1), measured in the browser. null when it has no readable audio. */
+export async function audioLevelFor(asset: HostAsset): Promise<number | null> {
+	const audio = await envelopeFor(asset);
+	return audio ? loudnessOf(audio.env) : null;
 }
