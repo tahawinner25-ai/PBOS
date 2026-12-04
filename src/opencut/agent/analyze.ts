@@ -2,6 +2,7 @@
 // algorithms in analysis-core. Everything runs in this tab; footage is never uploaded.
 
 import { colorStats, detectCuts, detectPeaks, downsample, motionSeries, rmsEnvelope } from "./analysis-core";
+import { findSilences, type Range } from "@/lib/studio/silence";
 import type { Analysis } from "./brain";
 import type { HostAsset } from "./host-types";
 
@@ -92,4 +93,15 @@ export async function analyzeAsset(asset: HostAsset, onProgress?: (p: number) =>
 	} finally {
 		URL.revokeObjectURL(url);
 	}
+}
+
+const silenceCache = new Map<string, Range[] | null>();
+
+/** Silent stretches of the audio in a file, from its own loudness, in the browser. null when it has no readable audio. */
+export async function silenceRangesFor(asset: HostAsset): Promise<Range[] | null> {
+	if (silenceCache.has(asset.id)) return silenceCache.get(asset.id) ?? null;
+	const audio = await audioEnvelope(asset.file);
+	const ranges = audio ? findSilences(audio.env, audio.hop) : null;
+	silenceCache.set(asset.id, ranges);
+	return ranges;
 }

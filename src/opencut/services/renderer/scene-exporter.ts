@@ -19,6 +19,7 @@ import { frameRateToFloat } from "@/opencut/fps/utils";
 import type { RootNode } from "./nodes/root-node";
 import type { ExportFormat, ExportQuality } from "@/opencut/export";
 import { CanvasRenderer } from "./canvas-renderer";
+import { currentLookFilter } from "@/opencut/look/look-store";
 
 type ExportParams = {
 	width: number;
@@ -99,7 +100,15 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			target: new BufferTarget(),
 		});
 
-		const videoSource = new CanvasSource(this.renderer.getOutputCanvas(), {
+		// With a colour look, frames are copied through a filtered canvas so the look is baked into the export.
+		const lookFilter = currentLookFilter();
+		const graded =
+			lookFilter !== "none"
+				? new OffscreenCanvas(this.renderer.width, this.renderer.height)
+				: null;
+		const gradedContext = graded?.getContext("2d") ?? null;
+
+		const videoSource = new CanvasSource(graded ?? this.renderer.getOutputCanvas(), {
 			codec: this.format === "webm" ? "vp9" : "avc",
 			bitrate: qualityMap[this.quality],
 		});
@@ -144,6 +153,11 @@ export class SceneExporter extends EventEmitter<SceneExporterEvents> {
 			const timeTicks = i * ticksPerFrame;
 			const timeSeconds = mediaTimeToSeconds({ time: timeTicks });
 			await this.renderer.render({ node: rootNode, time: timeTicks });
+			if (graded && gradedContext) {
+				gradedContext.filter = lookFilter;
+				gradedContext.clearRect(0, 0, graded.width, graded.height);
+				gradedContext.drawImage(this.renderer.getOutputCanvas(), 0, 0, graded.width, graded.height);
+			}
 			await videoSource.add(timeSeconds, 1 / fpsFloat);
 
 			this.emit("progress", i / frameCount);

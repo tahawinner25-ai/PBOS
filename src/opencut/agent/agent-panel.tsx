@@ -15,11 +15,31 @@ import type { HostAsset } from "./host-types";
 import { applyStudioPlan } from "./plan-bridge";
 import { createStudioAgent } from "./studio-agent";
 import { ProposalPanel } from "./proposal-panel";
+import { applyProposal, readTimelineView } from "./proposal-apply";
+import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
+import { silenceRangesFor } from "./analyze";
+import { detectLook, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { LOOKS } from "@/lib/studio/looks";
+import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { formatSeconds } from "@/lib/studio/edit-proposal";
 
-type Message = { id: number; role: "user" | "assistant"; text: string; actions?: { label: string; say: string }[] };
+type Message = {
+	id: number;
+	role: "user" | "assistant";
+	text: string;
+	actions?: { label: string; say: string }[];
+	/** An AI proposal waiting for the creator. Nothing is applied until they press Apply. */
+	proposal?: ShownProposal;
+	proposalState?: "open" | "applied" | "discarded";
+};
+
+/** Words the built-in editor handles itself (undo, playback), never sent to the AI. */
+const SPEECH_CAPTIONS_ACTION = "Generate captions from speech";
+const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
 const START_CHIPS = ["Edit it for me", "Fast 15s reel", "Calm cinematic film"];
 const REFINE_CHIPS = ["Shorter", "More energetic", "Calmer", "Longer", "Undo"];
+const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Cinematic look", "Black and white"];
 
 async function downloadLibraryVideo(video: LibraryVideo): Promise<File | null> {
 	try {
@@ -48,7 +68,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			role: "assistant",
 			text: planRequested && !plan
 				? "I could not find the edit your agent planned, or none of its videos are in your library any more. Import a video and tell me what you want instead."
-				: "Hi! Import your videos and tell me what you want. I will watch the footage, pick the best moments, and build the edit on the timeline. You can still change anything by hand.",
+				: "Hi! Import your videos and tell me what you want. I build a first cut on the timeline, then you can ask the AI planner for changes in plain words (trims, order, captions, volume, vertical or square). It shows a plan first and changes nothing until you press Apply. It cannot watch or hear your video, so give it exact times and words.",
 		},
 	]);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -56,6 +76,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [planLoaded, setPlanLoaded] = useState(false);
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
+	const [aiReady, setAiReady] = useState<boolean | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const nextId = useRef(1);
 	const endRef = useRef<HTMLDivElement>(null);
@@ -90,18 +111,120 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		afterImport(imported);
 	}
 
-	async function say(text: string) {
+	/** `local` sends the message straight to the built-in editor (chips, undo, building the first cut). */
+	async function say(text: string, local = false) {
 		const t = text.trim();
 		if (!t || busy) return;
 		push({ role: "user", text: t });
 		setDraft("");
 		setBusy("Working…");
 		try {
+			const view = readTimelineView(host);
+			const hasClips = view.snapshot.clips.length > 0;
+
+			if (t === SPEECH_CAPTIONS_ACTION) { await runSpeechCaptions(); return; }
+
+			if (!local) {
+				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
+				if (isSpeechCaptionRequest(t)) {
+					if (!hasClips && host.assets().length === 0) { push({ role: "assistant", text: "Import a video first, then I can write captions from what is said." }); return; }
+					push({
+						role: "assistant",
+						text: "I can write captions from the speech in your video. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.",
+						actions: [{ label: SPEECH_CAPTIONS_ACTION, say: SPEECH_CAPTIONS_ACTION }],
+					});
+					return;
+				}
+				if (isSilenceRequest(t)) {
+					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can remove the silences." }); return; }
+					await proposeSilenceCuts();
+					return;
+				}
+				const look = detectLook(t);
+				if (look && hasClips && (aiReady === false || t.split(/\s+/).length <= 6)) {
+					const answer = proposalFromOperations(host, look === "none" ? "Remove the colour look." : `Give the whole video the ${LOOKS[look].name} colour look.`, [{ op: "set_look", look }]);
+					if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+					else push({ role: "assistant", text: answer.error });
+					return;
+				}
+			}
+
+			// With clips on the timeline, typed requests go to the AI (DeepSeek). It only PROPOSES; the creator applies.
+			if (!local && hasClips && aiReady !== false && !LOCAL_WORDS.test(t)) {
+				setBusy("Asking the AI to plan the edit. Your timeline is not touched…");
+				const answer = await requestProposal(host, t);
+				if (answer.ok) {
+					push({ role: "assistant", text: answer.shown.proposal.summary || "Here is my plan.", proposal: answer.shown, proposalState: "open" });
+					return;
+				}
+				if (answer.code === "ai_unavailable") {
+					setAiReady(false);
+					push({ role: "assistant", text: "The AI planner is not set up on this server yet (no DeepSeek key), so I will use the built-in editor, which follows simple instructions like “shorter”, “15 seconds” or “calmer”." });
+				} else {
+					push({ role: "assistant", text: answer.error });
+					return;
+				}
+				setBusy("Working…");
+			}
 			const reply = await agent.say(t, (progress) => setBusy(progress));
 			setEdited(agent.hasEdit());
 			push({ role: "assistant", text: reply });
 		} catch (e) {
 			push({ role: "assistant", text: `Something went wrong: ${e instanceof Error ? e.message : "unknown error"}. Nothing was lost; you can undo or try again.` });
+		} finally {
+			setBusy(null);
+		}
+	}
+
+	async function runSpeechCaptions() {
+		setBusy("Starting…");
+		try {
+			const added = await host.speechCaptions((step) => setBusy(step));
+			setEdited(true);
+			push({ role: "assistant", text: added > 0 ? `Added ${added} caption${added === 1 ? "" : "s"} from the speech, on their own track. Undo removes them, and you can restyle or edit each one on the timeline.` : "I could not hear any speech to caption. Nothing was changed." });
+		} catch (e) {
+			push({ role: "assistant", text: `Could not make captions: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
+		}
+	}
+
+	async function proposeSilenceCuts() {
+		setBusy("Listening for silences…");
+		const view = readTimelineView(host);
+		const silences: Record<string, Range[]> = {};
+		let unreadable = 0;
+		for (const clip of view.snapshot.clips) {
+			const asset = host.assets().find((a) => a.id === view.assetByClip.get(clip.id));
+			const ranges = asset ? await silenceRangesFor(asset) : null;
+			if (ranges) silences[clip.id] = ranges;
+			else unreadable += 1;
+		}
+		const plan = silenceOperations(view.snapshot.clips, silences);
+		if (plan.operations.length === 0) {
+			push({ role: "assistant", text: unreadable === view.snapshot.clips.length ? "I could not read any audio in these clips, so I cannot find silences." : "I did not find silences longer than 0.8 seconds, so there is nothing to cut." });
+			return;
+		}
+		const more = plan.handled < plan.found ? ` ${plan.found - plan.handled} more were left alone to keep the change small; ask again after applying to get them.` : "";
+		const answer = proposalFromOperations(
+			host,
+			`Cut ${plan.handled} silence${plan.handled === 1 ? "" : "s"} longer than 0.8 seconds, about ${plan.secondsRemoved.toFixed(1)} seconds in total.`,
+			plan.operations,
+			`Found from the loudness of your audio, with a short breath of quiet kept at each cut. Check it by playing it back.${more}`,
+		);
+		if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+		else push({ role: "assistant", text: answer.error });
+	}
+
+	function setProposalState(id: number, proposalState: "applied" | "discarded") {
+		setMessages((cur) => cur.map((m) => (m.id === id ? { ...m, proposalState } : m)));
+	}
+
+	async function applyShown(m: Message) {
+		if (!m.proposal || busy) return;
+		setBusy("Applying to the timeline…");
+		try {
+			const result = await applyProposal(host, m.proposal.proposal);
+			if (result.ok) { setProposalState(m.id, "applied"); setEdited(true); push({ role: "assistant", text: result.message }); }
+			else { if (result.stale) setProposalState(m.id, "discarded"); push({ role: "assistant", text: result.error }); }
 		} finally {
 			setBusy(null);
 		}
@@ -138,7 +261,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		<section aria-label="Assistant" className="bg-background flex h-full min-h-0 flex-col">
 			<header className="border-b px-3 py-2.5">
 				<h2 className="text-sm font-semibold tracking-tight">Edit assistant</h2>
-				<p className="text-muted-foreground text-xs">Import footage and tell me what to make. I cut it, you fine-tune it.</p>
+				<p className="text-muted-foreground text-xs">Import footage, tell me what to make, and approve each change.</p>
 			</header>
 			{plan && !planLoaded ? (
 				<div className="border-b bg-accent/40 p-3 text-xs">
@@ -155,10 +278,27 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				{messages.map((m) => (
 					<div key={m.id} className={cn("max-w-[92%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm", m.role === "user" ? "bg-primary text-primary-foreground ml-auto" : "bg-accent")}>
 						{m.text}
+						{m.proposal ? (
+							<div className="mt-2 space-y-1.5">
+								{m.proposal.lines.length ? (
+									<ol className="list-decimal space-y-0.5 pl-5">{m.proposal.lines.map((l, i) => <li key={i}>{l}</li>)}</ol>
+								) : (
+									<p className="text-muted-foreground">No timeline changes.</p>
+								)}
+								{m.proposal.lines.length ? <p className="text-muted-foreground text-xs">The edit would be {formatSeconds(m.proposal.seconds)} long. Applying is one undo step. Nothing is exported or saved.</p> : null}
+								{m.proposal.proposal.note ? <p className="text-xs"><strong>Note:</strong> {m.proposal.proposal.note}</p> : null}
+								{m.proposalState === "open" && m.proposal.lines.length ? (
+									<div className="flex gap-1.5 pt-0.5">
+										<Button size="sm" disabled={Boolean(busy)} onClick={() => void applyShown(m)}>Apply edits</Button>
+										<Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setProposalState(m.id, "discarded")}>Discard</Button>
+									</div>
+								) : m.proposalState === "applied" ? <p className="text-xs font-medium">Applied.</p> : m.proposalState === "discarded" ? <p className="text-muted-foreground text-xs">Discarded. Nothing changed.</p> : null}
+							</div>
+						) : null}
 						{m.actions?.length ? (
 							<div className="mt-2 flex flex-wrap gap-1.5">
 								{m.actions.map((a) => (
-									<Button key={a.label} size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void say(a.say)}>{a.label}</Button>
+									<Button key={a.label} size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void say(a.say, true)}>{a.label}</Button>
 								))}
 							</div>
 						) : null}
@@ -187,7 +327,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			<div className="space-y-2 border-t p-3">
 				<div className="flex flex-wrap gap-1.5">
 					{(edited ? REFINE_CHIPS : []).map((c) => (
-						<Button key={c} size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void say(c)}>{c}</Button>
+						<Button key={c} size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void say(c, true)}>{c}</Button>
+					))}
+					{(edited || messages.length > 1 ? TOOL_CHIPS : []).map((c) => (
+						<Button key={c} size="sm" variant="secondary" disabled={Boolean(busy)} onClick={() => void say(c)}>{c}</Button>
 					))}
 				</div>
 				<input

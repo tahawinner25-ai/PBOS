@@ -185,3 +185,24 @@ test('parseSnapshot cleans what the browser sends and rejects nonsense', () => {
     assert.equal(good.snapshot.texts[0].text, 'hi');
   }
 });
+
+test('colour looks: only ids from the fixed list are accepted, and they appear in plain language', () => {
+  const s = snap();
+  const ok = validateProposal(prop([{ op: 'set_look', look: 'cinematic' }], s), s);
+  assert.ok(ok.ok);
+  if (ok.ok) {
+    assert.equal(ok.edit.look, 'cinematic');
+    assert.match(ok.edit.lines[0], /Cinematic/);
+  }
+  const off = validateProposal(prop([{ op: 'set_look', look: 'none' }], s), s);
+  assert.ok(off.ok);
+  if (off.ok) assert.equal(off.edit.look, null);
+  for (const look of ['sepia(1) url(x)', 'Warm', '', 5, null, undefined, 'drop-shadow(0 0 9px red)']) {
+    assert.equal(validateProposal(prop([{ op: 'set_look', look }], s), s).ok, false, String(look));
+  }
+  // a look on the timeline changes the revision, so a stale proposal is caught
+  assert.notEqual(snapshotRevision({ ...s, look: 'warm' }), snapshotRevision(s));
+  // an untouched look stays out of the planned edit
+  const other = validateProposal(prop([{ op: 'set_aspect', aspect: '1:1' }], s), s);
+  assert.ok(other.ok && other.edit.look === undefined);
+});

@@ -6,17 +6,10 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/opencut/components/ui/button";
-import { formatSeconds, MAX_REQUEST_CHARS, validateProposal, type EditProposal } from "@/lib/studio/edit-proposal";
+import { formatSeconds, MAX_REQUEST_CHARS } from "@/lib/studio/edit-proposal";
 import type { StudioHost } from "./host-types";
-import { applyProposal, readTimelineView } from "./proposal-apply";
-
-interface Shown {
-	proposal: EditProposal;
-	lines: string[];
-	seconds: number;
-	/** The clips as they were when the proposal was made, for the creator's own reference. */
-	clips: string[];
-}
+import { applyProposal } from "./proposal-apply";
+import { requestProposal, type ShownProposal } from "./proposal-client";
 
 const EXAMPLES = ["Trim the first two seconds of clip 1", "Make it vertical with a title that says “Summer 2026”", "Put the clips in reverse order and mute clip 2"];
 
@@ -25,7 +18,7 @@ export function ProposalPanel({ host }: { host: StudioHost }) {
 	const [busy, setBusy] = useState<"asking" | "applying" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState<string | null>(null);
-	const [shown, setShown] = useState<Shown | null>(null);
+	const [shown, setShown] = useState<ShownProposal | null>(null);
 	const heading = useRef<HTMLHeadingElement>(null);
 	const statusRef = useRef<HTMLParagraphElement>(null);
 
@@ -34,35 +27,12 @@ export function ProposalPanel({ host }: { host: StudioHost }) {
 		if (busy || text.length < 3) return;
 		setError(null);
 		setStatus(null);
-		const view = readTimelineView(host);
-		if (view.snapshot.clips.length === 0) { setError("Import a video and put it on the timeline first."); return; }
-		if (view.snapshot.complex) { setError("This timeline has overlay clips, speed changes, gaps or a custom frame size, which the assistant cannot rebuild safely. Edit this one by hand."); return; }
 		setBusy("asking");
 		try {
-			const res = await fetch("/api/studio/assistant", {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ request: text, snapshot: view.snapshot }),
-				signal: AbortSignal.timeout(55_000),
-			});
-			const data = (await res.json().catch(() => null)) as { error?: string; proposal?: unknown; lines?: string[]; seconds?: number } | null;
-			if (!res.ok || !data?.proposal) {
-				setError(data?.error ?? "The assistant could not answer. Nothing was changed.");
-				return;
-			}
-			// Second check, in the browser, against the timeline as it is now.
-			const now = readTimelineView(host);
-			const checked = validateProposal(data.proposal, now.snapshot);
-			if (!checked.ok) { setError(checked.error); return; }
-			setShown({
-				proposal: checked.proposal,
-				lines: checked.edit.lines,
-				seconds: checked.edit.seconds,
-				clips: now.snapshot.clips.map((c, i) => `Clip ${i + 1}: ${now.names[i] ?? "video"}, ${formatSeconds(c.start)}–${formatSeconds(c.end)}`),
-			});
+			const answer = await requestProposal(host, text);
+			if (!answer.ok) { setError(answer.error); return; }
+			setShown(answer.shown);
 			requestAnimationFrame(() => heading.current?.focus());
-		} catch (e) {
-			setError(e instanceof DOMException && e.name === "TimeoutError" ? "The assistant took too long. Nothing was changed. Try again." : "Could not reach the assistant. Nothing was changed.");
 		} finally {
 			setBusy(null);
 		}

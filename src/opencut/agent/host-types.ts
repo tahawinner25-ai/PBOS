@@ -1,3 +1,4 @@
+import type { LookId } from "@/lib/studio/looks";
 // What the Studio agents need from the editor. OpenCut implements it in host.ts; tests use a fake.
 // Keeping this surface small is what lets both agents (PBOS's planner and the chat editor) work on the same timeline.
 
@@ -56,7 +57,9 @@ export interface HostTimeline {
 	/** Null when the frame is a custom size that is not one of the three presets. */
 	aspect: Aspect | null;
 	clips: HostTimelineClip[];
-	texts: Array<{ text: string; start: number; end: number }>;
+	texts: Array<{ text: string; start: number; end: number 	/** The colour look currently on the whole video. */
+	look: LookId | null;
+}>;
 	/** True when the timeline has overlay clips, speed changes, gaps or a custom frame that a rebuild would lose. */
 	complex: boolean;
 }
@@ -72,6 +75,13 @@ export interface StudioHost {
 	replaceClips(clips: HostClip[]): Promise<number>;
 	addTexts(texts: HostText[]): Promise<void>;
 	setAspect(aspect: Aspect): void | Promise<void>;
+	/** Sets (or with null removes) the colour look on the whole video. Joins the undo history. */
+	setLook(look: LookId | null): void;
+	/**
+	 * Transcribes the timeline's speech with Whisper in this tab and adds the words as a caption track (one undo step).
+	 * Returns how many captions were added. Nothing is uploaded; the first run downloads the model.
+	 */
+	speechCaptions(onStep?: (step: string) => void): Promise<number>;
 	timelineSeconds(): number;
 	/** Everything done inside `run` undoes as one step. */
 	group<T>(run: () => Promise<T>): Promise<T>;

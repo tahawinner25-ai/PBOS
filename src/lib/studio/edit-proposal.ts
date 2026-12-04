@@ -11,6 +11,8 @@
  *  - the proposal carries the revision of the timeline it was written for, so it cannot be applied to a changed edit.
  */
 
+import { LOOK_IDS, LOOKS, isLookId, type LookId } from './looks';
+
 export const PROPOSAL_VERSION = 1;
 export const MAX_OPERATIONS = 24;
 export const MAX_CLIPS = 40;
@@ -53,6 +55,8 @@ export interface EditSnapshot {
   texts: SnapshotText[];
   /** True when the timeline has something the assistant cannot rebuild safely (overlay clips, speed changes). */
   complex: boolean;
+  /** The colour look currently on the whole video, if any. Optional so older callers keep working. */
+  look?: LookId | null;
 }
 
 export type EditOperation =
@@ -62,9 +66,10 @@ export type EditOperation =
   | { op: 'reorder_clips'; order: string[] }
   | { op: 'set_volume'; clipId: string; volume: number }
   | { op: 'set_aspect'; aspect: Aspect }
+  | { op: 'set_look'; look: LookId | 'none' }
   | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'add_text'] as const;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -94,6 +99,8 @@ export interface PlannedText {
 export interface PlannedEdit {
   clips: PlannedClip[];
   aspect: Aspect | null;
+  /** Set only when the proposal changes the colour look; null means the look is removed. */
+  look?: LookId | null;
   texts: PlannedText[];
   /** Plain-language line for each operation, in order. */
   lines: string[];
@@ -125,6 +132,7 @@ export function cleanText(raw: string): string {
 export function snapshotRevision(s: EditSnapshot): string {
   const body = JSON.stringify({
     a: s.aspect,
+    l: s.look ?? null,
     c: s.clips.map((c) => [c.id, round3(c.sourceDuration), round3(c.start), round3(c.end), round3(c.volume)]),
     t: s.texts.map((t) => [t.text, round3(t.start), round3(t.end)]),
   });
@@ -160,7 +168,8 @@ export function parseSnapshot(raw: unknown): Checked<{ snapshot: EditSnapshot }>
     if (!isRecord(t) || typeof t.text !== 'string' || !isNum(t.start) || !isNum(t.end) || t.start < 0 || t.end < t.start) continue;
     texts.push({ text: cleanText(t.text).slice(0, MAX_TEXT_CHARS), start: round3(t.start), end: round3(t.end) });
   }
-  return { ok: true, snapshot: { aspect, clips, texts, complex: raw.complex === true } };
+  const look = isLookId(raw.look) ? raw.look : null;
+  return { ok: true, snapshot: { aspect, clips, texts, complex: raw.complex === true, look } };
 }
 
 /* ----------------------------- simulation ----------------------------- */
@@ -168,6 +177,7 @@ export function parseSnapshot(raw: unknown): Checked<{ snapshot: EditSnapshot }>
 interface Working {
   clips: PlannedClip[];
   aspect: Aspect | null;
+  look?: LookId | null;
   texts: PlannedText[];
   lines: string[];
 }
@@ -266,6 +276,19 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         clean.push({ op: 'set_aspect', aspect: w.aspect });
         break;
       }
+      case 'set_look': {
+        if (raw.look === 'none') {
+          w.look = null;
+          w.lines.push('Remove the colour look.');
+          clean.push({ op: 'set_look', look: 'none' });
+          break;
+        }
+        if (!isLookId(raw.look)) return bad(i, `that colour look is not supported (use ${LOOK_IDS.join(', ')} or none).`);
+        w.look = raw.look;
+        w.lines.push(`Apply the “${LOOKS[raw.look].name}” colour look to the whole video (${LOOKS[raw.look].description.toLowerCase()}).`);
+        clean.push({ op: 'set_look', look: raw.look });
+        break;
+      }
       case 'add_text': {
         if (typeof raw.text !== 'string') return bad(i, 'the caption text is missing.');
         const text = cleanText(raw.text);
@@ -294,7 +317,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   const seconds = length(w.clips);
   // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
   const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));
-  return { ok: true, operations: clean, edit: { clips: w.clips, aspect: w.aspect, texts, lines: w.lines, seconds: round3(seconds) } };
+  return { ok: true, operations: clean, edit: { clips: w.clips, aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
 }
 
 /* ----------------------------- proposal ----------------------------- */

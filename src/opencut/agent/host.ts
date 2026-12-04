@@ -3,8 +3,15 @@
 // timeline, can be edited by hand afterwards, and undoes with the editor's own history.
 
 import { EditorCore } from "@/opencut/core";
+import { decodeAudioToFloat32 } from "@/opencut/media/audio";
+import { extractTimelineAudio } from "@/opencut/media/mediabunny";
+import { transcriptionService } from "@/opencut/services/transcription/service";
+import { insertCaptionChunksAsTextTrack } from "@/opencut/subtitles/insert";
+import { buildCaptionChunks } from "@/opencut/transcription/caption";
+import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
 import { buildElementFromMedia, buildTextElement } from "@/opencut/timeline/element-utils";
+import { SetLookCommand, getLook } from "@/opencut/look/look-store";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
 import type { Aspect, HostAsset, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
@@ -149,7 +156,7 @@ export function createOpenCutHost(): StudioHost {
 			const texts = tracks.overlay.flatMap((t) =>
 				t.elements.flatMap((el) => (el.type === "text" ? [{ text: String(el.params.content ?? ""), start: toSeconds(el.startTime), end: toSeconds(el.startTime) + toSeconds(el.duration) }] : [])),
 			);
-			return { aspect: preset, clips, texts, complex };
+			return { aspect: preset, clips, texts, complex, look: getLook() };
 		},
 
 		async replaceClips(clips: HostClip[]) {
@@ -182,6 +189,34 @@ export function createOpenCutHost(): StudioHost {
 				});
 				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
 			}
+		},
+
+		async speechCaptions(onStep) {
+			// The same steps as the Captions tab. Audio is decoded in this tab and Whisper runs in a worker here:
+			// no audio leaves the browser. The first run downloads the model files from Hugging Face.
+			const ed = editor();
+			onStep?.("Extracting audio…");
+			const audioBlob = await extractTimelineAudio({
+				tracks: ed.scenes.getActiveScene().tracks,
+				mediaAssets: ed.media.getAssets(),
+				totalDuration: ed.timeline.getTotalDuration(),
+			});
+			onStep?.("Preparing audio…");
+			const { samples } = await decodeAudioToFloat32({ audioBlob, sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE });
+			const result = await transcriptionService.transcribe({
+				audioData: samples,
+				onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
+			});
+			onStep?.("Writing captions…");
+			const chunks = buildCaptionChunks({ segments: result.segments });
+			if (chunks.length === 0) return 0;
+			return insertCaptionChunksAsTextTrack({ editor: ed, captions: chunks }) === null ? 0 : chunks.length;
+		},
+
+		setLook(look) {
+			editor().command.execute({ command: new SetLookCommand(look) });
+			// Redraws the paused frame so the new look shows straight away.
+			editor().playback.seek({ time: editor().playback.getCurrentTime() });
 		},
 
 		async setAspect(aspect) {

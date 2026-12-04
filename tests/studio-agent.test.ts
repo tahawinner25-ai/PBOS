@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Analysis } from '../src/opencut/agent/brain';
+import type { LookId } from '../src/lib/studio/looks';
 import type { Aspect, HostAsset, HostClip, HostText, StudioHost } from '../src/opencut/agent/host-types';
 import { applyStudioPlan } from '../src/opencut/agent/plan-bridge';
 import { createStudioAgent } from '../src/opencut/agent/studio-agent';
@@ -8,7 +9,7 @@ import type { StudioPlan } from '../src/lib/studio/types';
 
 /** A fake editor: records what the agent does, and has real undo through snapshots. */
 function fakeHost() {
-  const state = { sequence: [] as HostClip[], texts: [] as HostText[], aspect: '16:9' as Aspect, played: false, exported: 0, seek: -1 };
+  const state = { sequence: [] as HostClip[], texts: [] as HostText[], aspect: '16:9' as Aspect, played: false, exported: 0, seek: -1, look: null as LookId | null };
   let history: string[] = [];
   let future: string[] = [];
   let depth = 0;
@@ -21,12 +22,14 @@ function fakeHost() {
     assets: () => assets,
     readTimeline() {
       const clips = state.sequence.map((c, i) => ({ id: `c${i}`, assetId: c.assetId, name: c.assetId, sourceDuration: 9, start: c.start, end: c.end, volume: c.volume ?? 1 }));
-      return { aspect: state.aspect, clips, texts: state.texts.map((t) => ({ text: t.text, start: t.start, end: t.end })), complex: false };
+      return { aspect: state.aspect, clips, texts: state.texts.map((t) => ({ text: t.text, start: t.start, end: t.end })), complex: false, look: state.look };
     },
     async replaceClips(clips) { push(); state.sequence = clips; state.aspect = '16:9'; return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async buildSequence(clips) { push(); state.sequence = clips; state.aspect = '16:9'; /* like OpenCut: the first clip resets the canvas */ return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async addTexts(t) { push(); state.texts = t; },
     setAspect(a) { state.aspect = a; },
+    setLook(l) { state.look = l; },
+    async speechCaptions() { return 0; },
     timelineSeconds: () => state.sequence.reduce((n, c) => n + (c.end - c.start), 0),
     async group(run) { if (depth++ === 0) history.push(snap()); try { return await run(); } finally { depth--; } },
     seek(s) { state.seek = s; }, play() { state.played = true; }, pause() { state.played = false; },

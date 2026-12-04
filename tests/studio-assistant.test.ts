@@ -43,7 +43,7 @@ test('privacy: only the request and timeline numbers reach the model, never file
   assert.match(calls[0].staticSystem, /OpenCut/);
   assert.match(calls[0].staticSystem, /never claim to have watched, listened to or transcribed/i);
   assert.match(ASSISTANT_SYSTEM, /json/i, 'DeepSeek json mode needs the word json in the prompt');
-  assert.deepEqual(Object.keys(JSON.parse(buildUserMessage('x', { aspect: null, complex: false, clips: [], texts: [] }).split('Timeline (json):\n')[1])).sort(), ['aspect', 'captions', 'clips', 'lengthSeconds']);
+  assert.deepEqual(Object.keys(JSON.parse(buildUserMessage('x', { aspect: null, complex: false, clips: [], texts: [] }).split('Timeline (json):\n')[1])).sort(), ['aspect', 'captions', 'clips', 'lengthSeconds', 'look']);
 });
 
 test('bad requests and unsupported timelines never reach the model', async () => {

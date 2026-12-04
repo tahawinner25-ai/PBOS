@@ -22,6 +22,7 @@ export function readTimelineView(host: StudioHost): TimelineView {
 			complex: t.complex,
 			clips: t.clips.map((c) => ({ id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume })),
 			texts: t.texts,
+			look: t.look,
 		},
 		names: t.clips.map((c) => c.name),
 		assetByClip: new Map(t.clips.map((c) => [c.id, c.assetId])),
@@ -40,7 +41,7 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 	const { edit } = checked;
 	if (proposal.operations.length === 0) return { ok: false, error: "This proposal changes nothing." };
 
-	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text");
+	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text" && o.op !== "set_look");
 	const hostClips: HostClip[] = [];
 	for (const c of edit.clips) {
 		const assetId = view.assetByClip.get(c.origin);
@@ -61,6 +62,10 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 			if (aspect && (changesClips || aspect !== view.snapshot.aspect)) {
 				touched = true;
 				await host.setAspect(aspect);
+			}
+			if (edit.look !== undefined && edit.look !== view.snapshot.look) {
+				touched = true;
+				host.setLook(edit.look);
 			}
 			if (texts.length) {
 				touched = true;

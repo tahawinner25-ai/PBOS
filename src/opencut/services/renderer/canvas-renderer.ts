@@ -4,6 +4,7 @@ import { createCanvasSurface } from "./canvas-utils";
 import { buildFrameDescriptor } from "./compositor/frame-descriptor";
 import { wasmCompositor } from "./compositor/wasm-compositor";
 import { resolveRenderTree } from "./resolve";
+import { currentLookFilter } from "@/opencut/look/look-store";
 import {
 	measureSpanAsync,
 	measureSpanSync,
@@ -91,14 +92,18 @@ export class CanvasRenderer {
 
 		measureSpanSync({
 			name: "drawImage",
-			fn: () =>
+			fn: () => {
+				// The colour look (PBOS Studio) is a canvas filter on the finished frame; "none" costs nothing.
+				ctx.filter = currentLookFilter();
 				ctx.drawImage(
 					wasmCompositor.getCanvas(),
 					0,
 					0,
 					targetCanvas.width,
 					targetCanvas.height,
-				),
+				);
+				ctx.filter = "none";
+			},
 		});
 		onRenderPerfFrameComplete();
 	}
