@@ -11,6 +11,8 @@ import { buildCaptionChunks } from "@/opencut/transcription/caption";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
 import { buildElementFromMedia, buildTextElement } from "@/opencut/timeline/element-utils";
+import { captionStyleFor } from "@/lib/studio/caption-style";
+import type { SubtitleStyleOverrides } from "@/opencut/subtitles/types";
 import { SetLookCommand, getLook } from "@/opencut/look/look-store";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
@@ -203,7 +205,7 @@ export function createOpenCutHost(): StudioHost {
 			}
 		},
 
-		async speechCaptions(onStep) {
+		async speechCaptions(onStep, prefs) {
 			// The same steps as the Captions tab. Audio is decoded in this tab and Whisper runs in a worker here:
 			// no audio leaves the browser. The first run downloads the model files from Hugging Face.
 			const ed = editor();
@@ -220,9 +222,11 @@ export function createOpenCutHost(): StudioHost {
 				onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
 			});
 			onStep?.("Writing captions…");
-			const chunks = buildCaptionChunks({ segments: result.segments });
+			const chunks = buildCaptionChunks({ segments: result.segments, ...(prefs?.words ? { wordsPerChunk: prefs.words } : {}) });
 			if (chunks.length === 0) return 0;
-			return insertCaptionChunksAsTextTrack({ editor: ed, captions: chunks }) === null ? 0 : chunks.length;
+			const style = prefs ? (captionStyleFor(prefs) as SubtitleStyleOverrides) : undefined;
+			const cues = style ? chunks.map((c) => ({ ...c, style })) : chunks;
+			return insertCaptionChunksAsTextTrack({ editor: ed, captions: cues }) === null ? 0 : chunks.length;
 		},
 
 		setLook(look) {

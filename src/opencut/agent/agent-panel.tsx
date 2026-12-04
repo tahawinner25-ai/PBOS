@@ -19,6 +19,7 @@ import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
 import { detectFade, detectLook, detectZoom, isBalanceRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
@@ -77,6 +78,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [planLoaded, setPlanLoaded] = useState(false);
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
+	const captionPrefs = useRef<CaptionPrefs>(DEFAULT_CAPTION_PREFS);
 	const [aiReady, setAiReady] = useState<boolean | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const nextId = useRef(1);
@@ -129,9 +131,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
 				if (isSpeechCaptionRequest(t)) {
 					if (!hasClips && host.assets().length === 0) { push({ role: "assistant", text: "Import a video first, then I can write captions from what is said." }); return; }
+					captionPrefs.current = detectCaptionPrefs(t);
 					push({
 						role: "assistant",
-						text: "I can write captions from the speech in your video. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.",
+						text: `I can write captions from the speech in your video, styled ${describeCaptionPrefs(captionPrefs.current)}. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.`,
 						actions: [{ label: SPEECH_CAPTIONS_ACTION, say: SPEECH_CAPTIONS_ACTION }],
 					});
 					return;
@@ -205,7 +208,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	async function runSpeechCaptions() {
 		setBusy("Starting…");
 		try {
-			const added = await host.speechCaptions((step) => setBusy(step));
+			const added = await host.speechCaptions((step) => setBusy(step), captionPrefs.current);
 			setEdited(true);
 			push({ role: "assistant", text: added > 0 ? `Added ${added} caption${added === 1 ? "" : "s"} from the speech, on their own track. Undo removes them, and you can restyle or edit each one on the timeline.` : "I could not hear any speech to caption. Nothing was changed." });
 		} catch (e) {

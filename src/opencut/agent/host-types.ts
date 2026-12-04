@@ -1,3 +1,4 @@
+import type { CaptionPrefs } from "@/lib/studio/caption-style";
 import type { LookId } from "@/lib/studio/looks";
 // What the Studio agents need from the editor. OpenCut implements it in host.ts; tests use a fake.
 // Keeping this surface small is what lets both agents (PBOS's planner and the chat editor) work on the same timeline.
@@ -83,7 +84,7 @@ export interface StudioHost {
 	 * Transcribes the timeline's speech with Whisper in this tab and adds the words as a caption track (one undo step).
 	 * Returns how many captions were added. Nothing is uploaded; the first run downloads the model.
 	 */
-	speechCaptions(onStep?: (step: string) => void): Promise<number>;
+	speechCaptions(onStep?: (step: string) => void, prefs?: CaptionPrefs): Promise<number>;
 	timelineSeconds(): number;
 	/** Everything done inside `run` undoes as one step. */
 	group<T>(run: () => Promise<T>): Promise<T>;
