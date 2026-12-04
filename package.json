@@ -2,7 +2,7 @@
   "name": "pbos",
   "version": "0.1.0",
   "private": true,
-  "description": "PBOS \u2014 Personal Brand Operating System. A single-creator AI operator for ideation, posting, analytics, deals and revenue.",
+  "description": "PBOS — Personal Brand Operating System. A single-creator AI operator for ideation, posting, analytics, deals and revenue.",
   "engines": {
     "node": "22.x"
   },
@@ -72,6 +72,8 @@
   "overrides": {
     "next": {
       "postcss": "^8.5.23"
-    }
+    },
+    "tar": "^8.1.2",
+    "sharp": "^0.35.6"
   }
 }

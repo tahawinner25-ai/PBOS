@@ -31,6 +31,10 @@ for (const file of walk(APP)) {
 const PUBLIC = join(ROOT, 'public');
 if (existsSync(PUBLIC)) for (const f of walk(PUBLIC)) routes.push(relative(PUBLIC, f).split(sep).filter(Boolean));
 
+// Assets generated at build time (git-ignored, so absent from a fresh clone). Each is only accepted while its generator exists.
+const GENERATED = [['tools/studio-css/build.mjs', ['studio', 'opencut.css']]];
+for (const [generator, route] of GENERATED) if (existsSync(join(ROOT, generator))) routes.push(route);
+
 function matches(route, parts) {
   for (let i = 0; i < route.length; i += 1) {
     const seg = route[i];
