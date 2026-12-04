@@ -15,9 +15,9 @@ export const MIN_SILENCE_SECONDS = 0.8;
 export const SILENCE_PAD_SECONDS = 0.15;
 
 /** Value at a fraction (0 to 1) of a sorted copy of the numbers. */
-function quantile(values: number[], q: number): number {
+function quantile(values: ArrayLike<number>, q: number): number {
   if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = Array.from(values).sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 }
 
@@ -26,7 +26,7 @@ function quantile(values: number[], q: number): number {
  * `env` is a loudness value per `hop` seconds. The returned ranges are shrunk by `pad` on both sides.
  * A clip with no sound at all (flat envelope) returns nothing: that is a muted clip, not a pause to remove.
  */
-export function findSilences(env: number[], hop: number, { minSilence = MIN_SILENCE_SECONDS, pad = SILENCE_PAD_SECONDS }: { minSilence?: number; pad?: number } = {}): Range[] {
+export function findSilences(env: ArrayLike<number>, hop: number, { minSilence = MIN_SILENCE_SECONDS, pad = SILENCE_PAD_SECONDS }: { minSilence?: number; pad?: number } = {}): Range[] {
   if (!Number.isFinite(hop) || hop <= 0 || env.length < 3) return [];
   const loud = quantile(env, 0.9);
   if (!(loud > 0.01)) return [];

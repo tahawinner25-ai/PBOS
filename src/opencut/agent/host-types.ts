@@ -25,6 +25,8 @@ export interface HostClip {
 	/** Seconds to fade in from / out to black at the clip's edges (an opacity fade). */
 	fadeIn?: number;
 	fadeOut?: number;
+	/** Slow push-in: the scale reached at the end of the clip (1 = none). */
+	zoom?: number;
 }
 
 export interface HostText {

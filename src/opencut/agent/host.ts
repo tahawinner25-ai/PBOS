@@ -75,6 +75,15 @@ export function createOpenCutHost(): StudioHost {
 		if (keyframes.length) editor().timeline.upsertKeyframes({ keyframes });
 	}
 
+	/** Slow push-in: scale 1 -> `scale` over the clip, on both axes (times are relative to the clip). */
+	function pushIn(trackId: string, elementId: string, length: number, scale: number) {
+		const keyframes = (["transform.scaleX", "transform.scaleY"] as const).flatMap((propertyPath) => [
+			{ trackId, elementId, propertyPath, time: secs(0), value: 1, interpolation: "linear" as const },
+			{ trackId, elementId, propertyPath, time: secs(length), value: scale, interpolation: "linear" as const },
+		]);
+		editor().timeline.upsertKeyframes({ keyframes });
+	}
+
 	/** Lays clips end to end from the start of the timeline. Returns the length in seconds. */
 	async function layClips(clips: HostClip[]): Promise<number> {
 		let at = 0;
@@ -99,9 +108,12 @@ export function createOpenCutHost(): StudioHost {
 			}
 			const before = new Set(allElements().map((e) => e.id));
 			editor().timeline.insertElement({ element, placement: { mode: "auto" } });
-			if (c.fadeIn || c.fadeOut) {
+			if (c.fadeIn || c.fadeOut || (c.zoom && c.zoom > 1)) {
 				const inserted = allElements().find((e) => !before.has(e.id));
-				if (inserted) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
+				if (inserted) {
+					if (c.fadeIn || c.fadeOut) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
+					if (c.zoom && c.zoom > 1) pushIn(inserted.trackId, inserted.id, end - start, c.zoom);
+				}
 			}
 			at += end - start;
 		}

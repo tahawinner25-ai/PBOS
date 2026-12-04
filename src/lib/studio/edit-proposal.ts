@@ -22,6 +22,9 @@ export const MAX_EXISTING_TEXTS = 20;
 export const MAX_REQUEST_CHARS = 600;
 export const MIN_CLIP_SECONDS = 0.1;
 export const MAX_VOLUME = 2;
+export const MIN_ZOOM = 1.02;
+export const MAX_ZOOM = 1.6;
+export const MAX_FADE_SECONDS = 2;
 const EPS = 1e-6;
 
 export type Aspect = '9:16' | '1:1' | '16:9';
@@ -67,9 +70,11 @@ export type EditOperation =
   | { op: 'set_volume'; clipId: string; volume: number }
   | { op: 'set_aspect'; aspect: Aspect }
   | { op: 'set_look'; look: LookId | 'none' }
+  | { op: 'zoom_clip'; clipId: string; scale: number }
+  | { op: 'fade_clip'; clipId: string; fadeIn: number; fadeOut: number }
   | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'add_text'] as const;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -84,6 +89,11 @@ export interface EditProposal {
 /** A clip after the operations ran. `origin` is the id of the clip it came from, so the editor can find the source file. */
 export interface PlannedClip extends SnapshotClip {
   origin: string;
+  /** Slow push-in: the scale reached at the end of the clip (1 is no zoom). */
+  zoom?: number;
+  /** Seconds of fade from / to black at the clip's edges. */
+  fadeIn?: number;
+  fadeOut?: number;
 }
 
 export interface PlannedText {
@@ -232,9 +242,9 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         if (w.clips.length >= MAX_CLIPS) return bad(i, `the timeline would have more than ${MAX_CLIPS} clips.`);
         let n = 2;
         while (w.clips.some((x) => x.id === `${c.id}.${n}`)) n += 1;
-        const second: PlannedClip = { ...c, id: `${c.id}.${n}`, start: round3(raw.at), origin: c.origin };
+        const second: PlannedClip = { ...c, id: `${c.id}.${n}`, start: round3(raw.at), origin: c.origin, fadeIn: undefined };
         const at = round3(raw.at);
-        w.clips[k] = { ...c, end: at };
+        w.clips[k] = { ...c, end: at, fadeOut: undefined };
         w.clips.splice(k + 1, 0, second);
         w.lines.push(`Split ${label(k)} at ${formatSeconds(at)} of the source into two clips.`);
         clean.push({ op: 'split_clip', clipId: c.id, at });
@@ -289,6 +299,31 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         clean.push({ op: 'set_look', look: raw.look });
         break;
       }
+      case 'zoom_clip': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        if (!isNum(raw.scale) || raw.scale < MIN_ZOOM || raw.scale > MAX_ZOOM) return bad(i, `the zoom must be between ${MIN_ZOOM}x and ${MAX_ZOOM}x.`);
+        w.clips[k].zoom = round3(raw.scale);
+        w.lines.push(`Slowly zoom in on ${label(k)} to ${Math.round(raw.scale * 100)}% over the clip.`);
+        clean.push({ op: 'zoom_clip', clipId: w.clips[k].id, scale: w.clips[k].zoom as number });
+        break;
+      }
+      case 'fade_clip': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        const fadeIn = raw.fadeIn === undefined ? 0 : raw.fadeIn;
+        const fadeOut = raw.fadeOut === undefined ? 0 : raw.fadeOut;
+        if (!isNum(fadeIn) || !isNum(fadeOut) || fadeIn < 0 || fadeOut < 0 || fadeIn > MAX_FADE_SECONDS || fadeOut > MAX_FADE_SECONDS) return bad(i, `a fade must be between 0 and ${MAX_FADE_SECONDS} seconds.`);
+        if (fadeIn === 0 && fadeOut === 0) return bad(i, 'a fade needs a length.');
+        const c = w.clips[k];
+        if (fadeIn + fadeOut > c.end - c.start) return bad(i, 'the fades are longer than the clip.');
+        c.fadeIn = round3(fadeIn);
+        c.fadeOut = round3(fadeOut);
+        const parts = [fadeIn > 0 ? `in over ${round3(fadeIn)} s` : '', fadeOut > 0 ? `out over ${round3(fadeOut)} s` : ''].filter(Boolean);
+        w.lines.push(`Fade ${label(k)} ${parts.join(' and ')}.`);
+        clean.push({ op: 'fade_clip', clipId: c.id, fadeIn: c.fadeIn, fadeOut: c.fadeOut });
+        break;
+      }
       case 'add_text': {
         if (typeof raw.text !== 'string') return bad(i, 'the caption text is missing.');
         const text = cleanText(raw.text);
@@ -314,6 +349,14 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
     }
   }
 
+  for (const c of w.clips) {
+    const len = c.end - c.start;
+    if (c.fadeIn !== undefined || c.fadeOut !== undefined) {
+      const half = round3(len / 2);
+      if (c.fadeIn !== undefined) c.fadeIn = Math.min(c.fadeIn, half);
+      if (c.fadeOut !== undefined) c.fadeOut = Math.min(c.fadeOut, half);
+    }
+  }
   const seconds = length(w.clips);
   // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
   const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));

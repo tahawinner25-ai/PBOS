@@ -206,3 +206,28 @@ test('colour looks: only ids from the fixed list are accepted, and they appear i
   const other = validateProposal(prop([{ op: 'set_aspect', aspect: '1:1' }], s), s);
   assert.ok(other.ok && other.edit.look === undefined);
 });
+
+test('zoom and fade operations are range checked, and a split keeps each fade on the right half', () => {
+  const s = snap();
+  const ok = validateProposal(prop([
+    { op: 'zoom_clip', clipId: 'a', scale: 1.2 },
+    { op: 'fade_clip', clipId: 'a', fadeIn: 0.5, fadeOut: 1 },
+    { op: 'split_clip', clipId: 'a', at: 5 },
+  ], s), s);
+  assert.ok(ok.ok, !ok.ok ? ok.error : '');
+  if (ok.ok) {
+    const [first, second] = ok.edit.clips;
+    assert.equal(first.zoom, 1.2); assert.equal(second.zoom, 1.2);
+    assert.equal(first.fadeIn, 0.5); assert.equal(first.fadeOut, undefined);
+    assert.equal(second.fadeIn, undefined); assert.equal(second.fadeOut, 1);
+  }
+  for (const op of [
+    { op: 'zoom_clip', clipId: 'a', scale: 1 }, { op: 'zoom_clip', clipId: 'a', scale: 3 }, { op: 'zoom_clip', clipId: 'a', scale: NaN },
+    { op: 'zoom_clip', clipId: 'zzz', scale: 1.2 }, { op: 'fade_clip', clipId: 'a', fadeIn: 0, fadeOut: 0 }, { op: 'fade_clip', clipId: 'a', fadeIn: 5, fadeOut: 0 },
+    { op: 'fade_clip', clipId: 'a', fadeIn: -1, fadeOut: 0 }, { op: 'fade_clip', clipId: 'a', fadeIn: '1' },
+  ]) assert.equal(validateProposal(prop([op], s), s).ok, false, JSON.stringify(op));
+  assert.equal(validateProposal(prop([{ op: 'trim_clip', clipId: 'a', start: 0, end: 3 }, { op: 'fade_clip', clipId: 'a', fadeIn: 2, fadeOut: 2 }], s), s).ok, false, 'fades longer than the clip');
+  // a later trim shortens the clip, so the fades are clamped to half of it
+  const t = validateProposal(prop([{ op: 'fade_clip', clipId: 'a', fadeIn: 2, fadeOut: 2 }, { op: 'trim_clip', clipId: 'a', start: 0, end: 1 }], s), s);
+  assert.ok(t.ok && t.edit.clips[0].fadeIn === 0.5 && t.edit.clips[0].fadeOut === 0.5);
+});

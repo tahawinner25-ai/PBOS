@@ -24,7 +24,15 @@ Endpoint, auth and JSON mode follow https://api-docs.deepseek.com (`POST {base}/
 - Prompts and responses are not logged. Errors log only an error name.
 
 ## Supported operations (versioned JSON, version 1)
-`trim_clip`, `split_clip`, `remove_clip`, `reorder_clips`, `set_volume` (0 to 2, video clips only), `set_aspect` (9:16, 1:1, 16:9), `add_text` (caption or title card, up to 120 characters, 8 per proposal). At most 24 operations. Anything else is rejected.
+`trim_clip`, `split_clip`, `remove_clip`, `reorder_clips`, `set_volume` (0 to 2, video clips only), `set_aspect` (9:16, 1:1, 16:9), `set_look` (one of eight colour looks or `none`), `zoom_clip` (slow push-in, 1.02x to 1.6x), `fade_clip` (fade from or to black, up to 2 s each), `add_text` (caption or title card, up to 120 characters, 8 per proposal). At most 24 operations. Anything else is rejected.
+
+**Colour looks** (warm, cool, cinematic, vivid, black and white, vintage, faded, high contrast) are a fixed table of canvas filters (`src/lib/studio/looks.ts`) drawn over the whole finished frame in the preview and baked into exports. A look is per tab, joins undo and redo, and is not saved in the project file. Browsers without canvas filter support (Safari) show and export the video ungraded.
+
+## Things Studio does without any AI provider
+These work with no DeepSeek key, still show a plan first, and run entirely in the browser:
+- **Remove silences**: finds stretches of 0.8 s or more that are far quieter than the speech (from the loudness of your own audio) and proposes trims, splits and removals, keeping a short breath of quiet at each cut. At most about eight silences per proposal; ask again for more.
+- **Colour looks**: short requests such as "cinematic look" or "black and white".
+- **Captions from speech**: after an explicit click, Whisper runs in a browser worker and writes captions on their own track (one undo step). The first run downloads the speech model from Hugging Face, which is the only network use; your audio is never uploaded.
 
 ## Safety model
 Model output is untrusted data. The server validates every operation against the timeline snapshot (unknown ops, non-finite or out-of-range times, unknown clip ids, oversized text, too many ops) and the browser validates again against the live timeline before applying. A proposal carries a revision hash of the timeline; if the timeline changed, it is rejected as stale ("ask again"). If the editor fails while applying, the single undo step is undone. Requests need same-origin, sign-in, burst and daily limits; at most two model calls per request; 40 s timeout; 24 KB request limit.
@@ -32,7 +40,9 @@ Model output is untrusted data. The server validates every operation against the
 ## Known limitations
 - Only a single row of clips is supported. Timelines with overlay clips, speed changes, gaps or a custom frame size are refused.
 - Applying rebuilds the main row, so fades and keyframes on existing clips are dropped.
-- Volume affects video clips, not separate music tracks.
+- Volume affects video clips, not separate music tracks. There is no sound-effect or music library step yet.
+- Filler-word removal is not available (it needs word-level timestamps); silence removal is.
+- Zoom is a straight push-in on the whole clip; there are no custom keyframes, glow, glitch or LUT effects (the renderer ships only blur).
 - Title card means a large caption; there is no dedicated title element.
 - The chat editor beside it is a different, offline assistant that applies edits directly.
 - No automated accessibility test tooling exists in the repo; the panel was built with labels, `aria-live` status, focus moves and visible focus, and needs a manual screen-reader pass.
