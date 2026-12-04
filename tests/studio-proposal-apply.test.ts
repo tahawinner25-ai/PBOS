@@ -73,7 +73,7 @@ test('if the editor fails part-way the single step is undone and the timeline is
     const before = JSON.stringify(state);
     const r = await applyProposal(host, make(host, [
       { op: 'trim_clip', clipId: 'c0', start: 1, end: 5 },
-      { op: 'add_text', text: 'Hi', start: 0, end: 2 },
+      { op: 'add_text', text: 'Hi', start: 0, end: 2, position: 'bottom', size: 'medium', color: 'white', box: false },
     ]));
     assert.ok(!r.ok && !r.stale);
     assert.equal(undos(), 1);
