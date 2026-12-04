@@ -23,7 +23,9 @@ class TranscriptionService {
 		language = "auto",
 		modelId = DEFAULT_TRANSCRIPTION_MODEL,
 		onProgress,
+		words = false,
 	}: {
+		words?: boolean;
 		audioData: Float32Array;
 		language?: TranscriptionLanguage;
 		modelId?: TranscriptionModelId;
@@ -54,6 +56,7 @@ class TranscriptionService {
 						resolve({
 							text: response.text,
 							segments: response.segments,
+							...(response.words ? { words: response.words } : {}),
 							language,
 						});
 						break;
@@ -76,6 +79,7 @@ class TranscriptionService {
 				type: "transcribe",
 				audio: audioData,
 				language,
+				words,
 			} satisfies WorkerMessage);
 		});
 	}

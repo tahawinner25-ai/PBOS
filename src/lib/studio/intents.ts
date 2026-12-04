@@ -56,3 +56,8 @@ export function detectZoom(text: string): number | null {
   if (/\b(strong|big|dramatic|heavy|more)\b/i.test(text)) return 1.3;
   return 1.15;
 }
+
+/** "remove the ums", "cut filler words", "get rid of uhs". */
+export function isFillerRequest(text: string): boolean {
+  return /\b(filler|fillers|ums?|uhs?|erms?|hesitations?|verbal tics?)\b/i.test(text) && /\b(remove|cut|delete|trim|get rid|take out|strip|clean)\b/i.test(text);
+}

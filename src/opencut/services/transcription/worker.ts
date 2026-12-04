@@ -11,7 +11,7 @@ import {
 
 export type WorkerMessage =
 	| { type: "init"; modelId: string }
-	| { type: "transcribe"; audio: Float32Array; language: string }
+	| { type: "transcribe"; audio: Float32Array; language: string; words?: boolean }
 	| { type: "cancel" };
 
 export type WorkerResponse =
@@ -23,6 +23,8 @@ export type WorkerResponse =
 			type: "transcribe-complete";
 			text: string;
 			segments: TranscriptionSegment[];
+			/** Set when word timestamps were asked for: one entry per word. */
+			words?: TranscriptionSegment[];
 	  }
 	| { type: "transcribe-error"; error: string }
 	| { type: "cancelled" };
@@ -43,6 +45,7 @@ self.onmessage = async (event: MessageEvent<WorkerMessage>) => {
 			await handleTranscribe({
 				audio: message.audio,
 				language: message.language,
+				words: message.words === true,
 			});
 			break;
 		case "cancel":
@@ -119,9 +122,11 @@ async function handleInit({ modelId }: { modelId: string }) {
 async function handleTranscribe({
 	audio,
 	language,
+	words = false,
 }: {
 	audio: Float32Array;
 	language: string;
+	words?: boolean;
 }) {
 	if (!transcriber) {
 		self.postMessage({
@@ -138,7 +143,7 @@ async function handleTranscribe({
 			chunk_length_s: DEFAULT_CHUNK_LENGTH_SECONDS,
 			stride_length_s: DEFAULT_STRIDE_SECONDS,
 			language: language === "auto" ? undefined : language,
-			return_timestamps: true,
+			return_timestamps: words ? "word" : true,
 		});
 
 		if (cancelled) return;
@@ -164,7 +169,9 @@ async function handleTranscribe({
 		self.postMessage({
 			type: "transcribe-complete",
 			text: result.text,
-			segments,
+			// With word timestamps each chunk is a single word; the caller groups them into captions as it likes.
+			segments: words ? [] : segments,
+			...(words ? { words: segments } : {}),
 		} satisfies WorkerResponse);
 	} catch (error) {
 		if (cancelled) return;

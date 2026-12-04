@@ -205,6 +205,24 @@ export function createOpenCutHost(): StudioHost {
 			}
 		},
 
+		async speechWords(onStep) {
+			const ed = editor();
+			onStep?.("Extracting audio…");
+			const audioBlob = await extractTimelineAudio({
+				tracks: ed.scenes.getActiveScene().tracks,
+				mediaAssets: ed.media.getAssets(),
+				totalDuration: ed.timeline.getTotalDuration(),
+			});
+			onStep?.("Preparing audio…");
+			const { samples } = await decodeAudioToFloat32({ audioBlob, sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE });
+			const result = await transcriptionService.transcribe({
+				audioData: samples,
+				words: true,
+				onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
+			});
+			return (result.words ?? []).map((w) => ({ text: w.text, start: w.start, end: w.end }));
+		},
+
 		async speechCaptions(onStep, prefs) {
 			// The same steps as the Captions tab. Audio is decoded in this tab and Whisper runs in a worker here:
 			// no audio leaves the browser. The first run downloads the model files from Hugging Face.

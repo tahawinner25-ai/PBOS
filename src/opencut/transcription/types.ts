@@ -11,6 +11,8 @@ export interface TranscriptionSegment {
 export interface TranscriptionResult {
 	text: string;
 	segments: TranscriptionSegment[];
+	/** One entry per word, only when word timestamps were asked for. */
+	words?: TranscriptionSegment[];
 	language: string;
 }
 

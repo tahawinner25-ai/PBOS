@@ -84,6 +84,11 @@ export interface StudioHost {
 	 * Transcribes the timeline's speech with Whisper in this tab and adds the words as a caption track (one undo step).
 	 * Returns how many captions were added. Nothing is uploaded; the first run downloads the model.
 	 */
+	/**
+	 * Transcribes the timeline's speech into words with timeline-second timings, in this tab. Nothing is uploaded.
+	 * The result is only read; the caller decides what to do with it.
+	 */
+	speechWords(onStep?: (step: string) => void): Promise<Array<{ text: string; start: number; end: number }>>;
 	speechCaptions(onStep?: (step: string) => void, prefs?: CaptionPrefs): Promise<number>;
 	timelineSeconds(): number;
 	/** Everything done inside `run` undoes as one step. */

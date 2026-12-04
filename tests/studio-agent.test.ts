@@ -30,6 +30,7 @@ function fakeHost() {
     setAspect(a) { state.aspect = a; },
     setLook(l) { state.look = l; },
     async speechCaptions() { return 0; },
+    async speechWords() { return []; },
     timelineSeconds: () => state.sequence.reduce((n, c) => n + (c.end - c.start), 0),
     async group(run) { if (depth++ === 0) history.push(snap()); try { return await run(); } finally { depth--; } },
     seek(s) { state.seek = s; }, play() { state.played = true; }, pause() { state.played = false; },

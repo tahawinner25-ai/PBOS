@@ -47,3 +47,12 @@ Model output is untrusted data. The server validates every operation against the
 - The chat editor beside it is a different, offline assistant that applies edits directly.
 - No automated accessibility test tooling exists in the repo; the panel was built with labels, `aria-live` status, focus moves and visible focus, and needs a manual screen-reader pass.
 - If the provider returns 404 for the model, the shared adapter may try a model the key can list; set `DEEPSEEK_MODEL` explicitly.
+
+## More editing tools that run in the browser (no AI provider needed)
+
+These are plans or actions the creator confirms; none sends media anywhere.
+
+- **Remove the ums and uhs**: transcribes with Whisper in the tab (word timestamps), finds filler sounds, and shows the cuts as a plan to Apply. Needs an explicit click; the first run downloads the model from Hugging Face.
+- **Balance the audio**: measures each clip's loudness and proposes volume changes toward the median.
+- **Caption styles**: clean, bold, yellow or boxed, with position and words per caption, chosen from the request ("big yellow captions at the top, 3 words").
+- **Fade and slow zoom**: short requests such as "fade in and out" or "slow zoom in" become a plan to Apply.

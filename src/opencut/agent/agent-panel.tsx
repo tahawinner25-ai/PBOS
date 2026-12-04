@@ -18,11 +18,12 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
-import { detectFade, detectLook, detectZoom, isBalanceRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { detectFade, detectLook, detectZoom, isBalanceRequest, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
 
 type Message = {
@@ -37,11 +38,12 @@ type Message = {
 
 /** Words the built-in editor handles itself (undo, playback), never sent to the AI. */
 const SPEECH_CAPTIONS_ACTION = "Generate captions from speech";
+const FILLER_ACTION = "Find the ums and uhs";
 const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
 const START_CHIPS = ["Edit it for me", "Fast 15s reel", "Calm cinematic film"];
 const REFINE_CHIPS = ["Shorter", "More energetic", "Calmer", "Longer", "Undo"];
-const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Balance the audio", "Fade in and out", "Slow zoom in", "Cinematic look", "Black and white"];
+const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Remove the ums", "Balance the audio", "Fade in and out", "Slow zoom in", "Cinematic look", "Black and white"];
 
 async function downloadLibraryVideo(video: LibraryVideo): Promise<File | null> {
 	try {
@@ -126,6 +128,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			const hasClips = view.snapshot.clips.length > 0;
 
 			if (t === SPEECH_CAPTIONS_ACTION) { await runSpeechCaptions(); return; }
+			if (t === FILLER_ACTION) { await proposeFillerCuts(); return; }
 
 			if (!local) {
 				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
@@ -136,6 +139,15 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						role: "assistant",
 						text: `I can write captions from the speech in your video, styled ${describeCaptionPrefs(captionPrefs.current)}. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.`,
 						actions: [{ label: SPEECH_CAPTIONS_ACTION, say: SPEECH_CAPTIONS_ACTION }],
+					});
+					return;
+				}
+				if (isFillerRequest(t)) {
+					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can find the ums and uhs." }); return; }
+					push({
+						role: "assistant",
+						text: "I can find the ums and uhs and show you the cuts before anything changes. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB). It works best with clear speech in one language.",
+						actions: [{ label: FILLER_ACTION, say: FILLER_ACTION }],
 					});
 					return;
 				}
@@ -213,6 +225,30 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			push({ role: "assistant", text: added > 0 ? `Added ${added} caption${added === 1 ? "" : "s"} from the speech, on their own track. Undo removes them, and you can restyle or edit each one on the timeline.` : "I could not hear any speech to caption. Nothing was changed." });
 		} catch (e) {
 			push({ role: "assistant", text: `Could not make captions: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
+		}
+	}
+
+	async function proposeFillerCuts() {
+		setBusy("Starting…");
+		try {
+			const words = await host.speechWords((step) => setBusy(step));
+			const view = readTimelineView(host);
+			const fillers = findFillers(words);
+			if (words.length === 0) { push({ role: "assistant", text: "I could not hear any speech, so there is nothing to clean up." }); return; }
+			if (fillers.length === 0) { push({ role: "assistant", text: "I did not hear any ums or uhs, so nothing needs cutting." }); return; }
+			const plan = silenceOperations(view.snapshot.clips, toSourceRanges(fillers, view.snapshot.clips));
+			if (plan.operations.length === 0) { push({ role: "assistant", text: "The ums and uhs I heard are too close to the edges of the clips to cut cleanly, so I left them." }); return; }
+			const more = plan.handled < plan.found ? ` ${plan.found - plan.handled} more were left alone to keep the change small; ask again after applying.` : "";
+			const answer = proposalFromOperations(
+				host,
+				`Cut ${plan.handled} filler sound${plan.handled === 1 ? "" : "s"} (ums and uhs), about ${plan.secondsRemoved.toFixed(1)} seconds in total.`,
+				plan.operations,
+				`Found by listening to the speech in your browser. Play it back to check the cuts sound natural.${more}`,
+			);
+			if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+			else push({ role: "assistant", text: answer.error });
+		} catch (e) {
+			push({ role: "assistant", text: `Could not listen to the speech: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
 		}
 	}
 
