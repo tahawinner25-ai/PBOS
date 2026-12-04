@@ -130,7 +130,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			if (!local) {
 				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
 				if (isSpeechCaptionRequest(t)) {
-					if (!hasClips && host.assets().length === 0) { push({ role: "assistant", text: "Import a video first, then I can write captions from what is said." }); return; }
+					if (!hasClips) { push({ role: "assistant", text: "Put your video on the timeline first (import it, then Edit it for me), and then I can write captions from what is said." }); return; }
 					captionPrefs.current = detectCaptionPrefs(t);
 					push({
 						role: "assistant",
