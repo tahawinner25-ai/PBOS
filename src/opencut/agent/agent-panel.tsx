@@ -18,11 +18,13 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
-import { detectFade, detectLook, detectZoom, isBalanceRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { detectFade, detectLook, detectZoom, isBalanceRequest, detectGenerateRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { generateClip } from "./generate-client";
+import { GENERATE_MODELS } from "@/lib/studio/generate";
 import { toolsByGroup } from "@/lib/studio/tools-catalog";
 import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
@@ -40,6 +42,7 @@ type Message = {
 
 /** Words the built-in editor handles itself (undo, playback), never sent to the AI. */
 const SPEECH_CAPTIONS_ACTION = "Generate captions from speech";
+const GENERATE_ACTION = "Generate it (sends the description to the video provider)";
 const FILLER_ACTION = "Find the ums and uhs";
 const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
@@ -82,6 +85,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [planLoaded, setPlanLoaded] = useState(false);
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
+	const generatePrompt = useRef<string | null>(null);
 	const captionPrefs = useRef<CaptionPrefs>(DEFAULT_CAPTION_PREFS);
 	const [aiReady, setAiReady] = useState<boolean | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -130,6 +134,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			const hasClips = view.snapshot.clips.length > 0;
 
 			if (t === SPEECH_CAPTIONS_ACTION) { await runSpeechCaptions(); return; }
+			if (t === GENERATE_ACTION) { await runGenerate(); return; }
 			if (t === FILLER_ACTION) { await proposeFillerCuts(); return; }
 
 			if (!local) {
@@ -141,6 +146,16 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						role: "assistant",
 						text: `I can write captions from the speech in your video, styled ${describeCaptionPrefs(captionPrefs.current)}. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.`,
 						actions: [{ label: SPEECH_CAPTIONS_ACTION, say: SPEECH_CAPTIONS_ACTION }],
+					});
+					return;
+				}
+				const wanted = detectGenerateRequest(t);
+				if (wanted) {
+					generatePrompt.current = wanted;
+					push({
+						role: "assistant",
+						text: `I can generate a short AI clip of “${wanted}” and add it to your media. This one is different from my other tools: your description (only the text, never your footage) is sent to an outside video provider, and each clip costs the site some provider credits, so there is a daily limit. It makes a ${GENERATE_MODELS["seedance-lite-t2v"].label.split(" (")[0]} clip of about 5 seconds at low resolution, and takes a minute or two. Nothing is added to your timeline automatically.`,
+						actions: [{ label: GENERATE_ACTION, say: GENERATE_ACTION }],
 					});
 					return;
 				}
@@ -226,6 +241,16 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		} finally {
 			setBusy(null);
 		}
+	}
+
+	async function runGenerate() {
+		const prompt = generatePrompt.current;
+		if (!prompt) { push({ role: "assistant", text: "Tell me what to generate first, for example “generate a clip of a sunrise over the sea”." }); return; }
+		setBusy("Starting…");
+		const result = await generateClip({ model: "seedance-lite-t2v", prompt, aspect: "16:9", duration: 5 }, (step) => setBusy(step));
+		if (!result.ok) { push({ role: "assistant", text: result.error }); return; }
+		const asset = await host.importFile(result.file);
+		push({ role: "assistant", text: asset ? "The clip is in your media. It is AI generated, so check it before you use it. Say “Edit it for me” to put it on the timeline, or drag it in yourself." : "The clip downloaded but could not be opened in the editor. Nothing was added." });
 	}
 
 	async function runSpeechCaptions() {

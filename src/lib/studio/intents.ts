@@ -71,3 +71,9 @@ export function detectTargetDuration(text: string): number | null {
   const seconds = /^m/i.test(m[2]) ? n * 60 : n;
   return seconds >= 1 && seconds <= 3600 ? seconds : null;
 }
+
+/** "generate a clip of a sunrise over the sea", "create an AI video of …". Returns the description, or null. */
+export function detectGenerateRequest(text: string): string | null {
+  const m = text.match(/\b(?:generate|create|make|produce)\s+(?:me\s+)?(?:an?\s+)?(?:ai\s+)?(?:\d+\s*(?:s|sec|seconds?)\s+)?(?:new\s+)?(?:(?:clip|video|footage|shot|b-?roll)\s+)+(?:of|showing|with|about|where)\s+(.{3,})$/i);
+  return m ? m[1].trim() : null;
+}

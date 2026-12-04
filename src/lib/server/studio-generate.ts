@@ -1,0 +1,66 @@
+import 'server-only';
+import { isRequestId, providerPayload, readPoll, safeResultUrl, type GenerateRequest, type PollOutcome } from '@/lib/studio/generate';
+
+const BASE = 'https://api.muapi.ai/api/v1';
+export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
+
+export function generateReady(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.MUAPI_API_KEY && env.MUAPI_API_KEY.trim().length > 8);
+}
+
+/** Per-creator daily cap on generated clips (STUDIO_GENERATE_DAILY_LIMIT, default 5). Each one costs provider credits. */
+export function generateDailyLimit(env: Record<string, string | undefined> = process.env): number {
+  const n = Number.parseInt(env.STUDIO_GENERATE_DAILY_LIMIT ?? '', 10);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : 5;
+}
+
+async function call(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const key = process.env.MUAPI_API_KEY ?? '';
+  return fetch(`${BASE}/${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: 'no-store',
+  });
+}
+
+/** Starts a generation. Returns the provider's request id, or a safe error code. Never returns the key or provider text. */
+export async function submitGeneration(req: GenerateRequest): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' }> {
+  try {
+    const res = await call(req.model, { method: 'POST', body: JSON.stringify(providerPayload(req)) }, 25_000);
+    if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
+    if (!res.ok) return { ok: false, code: 'provider_error' };
+    const body = (await res.json()) as { request_id?: unknown; id?: unknown };
+    const id = body.request_id ?? body.id;
+    return isRequestId(id) ? { ok: true, id } : { ok: false, code: 'provider_error' };
+  } catch (err) {
+    return { ok: false, code: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'provider_error' };
+  }
+}
+
+export async function pollGeneration(id: string): Promise<PollOutcome> {
+  if (!isRequestId(id)) return { state: 'failed', message: 'That request id is not valid.' };
+  try {
+    const res = await call(`predictions/${id}/result`, { method: 'GET' }, 20_000);
+    if (!res.ok) return res.status >= 500 ? { state: 'running' } : { state: 'failed', message: 'The video could not be checked. Nothing was added.' };
+    return readPoll(await res.json());
+  } catch {
+    return { state: 'running' };
+  }
+}
+
+/** Streams a finished video through this server (so the browser only talks to PBOS). Rejects unsafe URLs and oversized files. */
+export async function fetchVideo(url: string): Promise<{ ok: true; body: ReadableStream<Uint8Array>; type: string; length: number | null } | { ok: false }> {
+  const safe = safeResultUrl(url);
+  if (!safe) return { ok: false };
+  try {
+    const res = await fetch(safe, { redirect: 'error', signal: AbortSignal.timeout(50_000), cache: 'no-store' });
+    const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    const length = Number(res.headers.get('content-length'));
+    if (!res.ok || !res.body || !['video/mp4', 'video/webm', 'video/quicktime'].includes(type)) return { ok: false };
+    if (Number.isFinite(length) && length > MAX_VIDEO_BYTES) return { ok: false };
+    return { ok: true, body: res.body, type, length: Number.isFinite(length) && length > 0 ? length : null };
+  } catch {
+    return { ok: false };
+  }
+}

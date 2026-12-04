@@ -56,3 +56,13 @@ These are plans or actions the creator confirms; none sends media anywhere.
 - **Balance the audio**: measures each clip's loudness and proposes volume changes toward the median.
 - **Caption styles**: clean, bold, yellow or boxed, with position and words per caption, chosen from the request ("big yellow captions at the top, 3 words").
 - **Fade and slow zoom**: short requests such as "fade in and out" or "slow zoom in" become a plan to Apply.
+
+## Generate a clip (Muapi, optional)
+
+Say "generate a clip of a sunrise over the sea" in the chat. This is the one tool that sends something outside: **the typed description only** (never footage, frames, audio, transcripts or file names) goes to the Muapi video gateway, and only after the creator clicks the button that says so. The clip comes back through PBOS's own server, lands in the media list (not on the timeline), and is labelled AI generated in the chat.
+
+- Set `MUAPI_API_KEY` on the server (Vercel, production and preview). Without it the chat says generation is not set up.
+- `STUDIO_GENERATE_DAILY_LIMIT` (default 5) caps clips per creator per day; each costs provider credits. A per-minute limit and the site-wide budget also apply.
+- Only two allowlisted models (Seedance 1.0 Lite by default, Pro), 3 to 8 seconds, 16:9, 9:16 or 1:1, always at 480p to keep cost low.
+- The server fetches the finished video only from a plain https host, caps it at 80 MB and accepts mp4, webm or QuickTime only. Prompts and results are never logged.
+- The request shape follows the MIT-licensed [Open Generative AI](https://github.com/Anil-matcha/Open-Generative-AI) project (submit to `/api/v1/{model}`, poll `/api/v1/predictions/{id}/result`); no code was copied.
