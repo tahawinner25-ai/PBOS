@@ -360,23 +360,25 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 
 			<div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-live="polite" aria-label="Conversation">
 				{messages.map((m) => (
-					<div key={m.id} className={cn("max-w-[92%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm", m.role === "user" ? "bg-primary text-primary-foreground ml-auto" : "bg-accent")}>
+					<div key={m.id} className={cn("max-w-[92%] whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed shadow-sm", m.role === "user" ? "bg-primary text-primary-foreground ml-auto rounded-2xl rounded-br-sm" : "bg-accent rounded-2xl rounded-bl-sm")}>
 						{m.text}
 						{m.proposal ? (
-							<div className="mt-2 space-y-1.5">
+							<div className="bg-background mt-2 space-y-2 whitespace-normal rounded-xl border p-3">
 								{m.proposal.lines.length ? (
-									<ol className="list-decimal space-y-0.5 pl-5">{m.proposal.lines.map((l, i) => <li key={i}>{l}</li>)}</ol>
+									<ol className="space-y-1.5">{m.proposal.lines.map((l, i) => (
+										<li key={i} className="flex gap-2"><span className="bg-primary text-primary-foreground mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold" aria-hidden="true">{i + 1}</span><span>{l}</span></li>
+									))}</ol>
 								) : (
 									<p className="text-muted-foreground">No timeline changes.</p>
 								)}
 								{m.proposal.lines.length ? <p className="text-muted-foreground text-xs">The edit would be {formatSeconds(m.proposal.seconds)} long. Applying is one undo step. Nothing is exported or saved.</p> : null}
 								{m.proposal.proposal.note ? <p className="text-xs"><strong>Note:</strong> {m.proposal.proposal.note}</p> : null}
 								{m.proposalState === "open" && m.proposal.lines.length ? (
-									<div className="flex gap-1.5 pt-0.5">
+									<div className="flex gap-1.5 border-t pt-2.5">
 										<Button size="sm" disabled={Boolean(busy)} onClick={() => void applyShown(m)}>Apply edits</Button>
 										<Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setProposalState(m.id, "discarded")}>Discard</Button>
 									</div>
-								) : m.proposalState === "applied" ? <p className="text-xs font-medium">Applied.</p> : m.proposalState === "discarded" ? <p className="text-muted-foreground text-xs">Discarded. Nothing changed.</p> : null}
+								) : m.proposalState === "applied" ? <p className="border-t pt-2 text-xs font-medium">✓ Applied. Undo reverts it in one step.</p> : m.proposalState === "discarded" ? <p className="text-muted-foreground text-xs">Discarded. Nothing changed.</p> : null}
 							</div>
 						) : null}
 						{m.actions?.length ? (
@@ -388,7 +390,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						) : null}
 					</div>
 				))}
-				{busy ? <p className="text-muted-foreground text-xs" role="status">{busy}</p> : null}
+				{busy ? <p className="text-muted-foreground flex items-center gap-2 text-xs" role="status"><span className="border-primary size-3 animate-spin rounded-full border-2 border-t-transparent" aria-hidden="true" />{busy}</p> : null}
 				<div ref={endRef} />
 			</div>
 
@@ -409,12 +411,12 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			) : null}
 
 			<div className="space-y-2 border-t p-3">
-				<div className="flex flex-wrap gap-1.5">
+				<div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
 					{(edited ? REFINE_CHIPS : []).map((c) => (
-						<Button key={c} size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void say(c, true)}>{c}</Button>
+						<Button key={c} size="sm" variant="outline" className="shrink-0 rounded-full" disabled={Boolean(busy)} onClick={() => void say(c, true)}>{c}</Button>
 					))}
 					{(edited || messages.length > 1 ? TOOL_CHIPS : []).map((c) => (
-						<Button key={c} size="sm" variant="secondary" disabled={Boolean(busy)} onClick={() => void say(c)}>{c}</Button>
+						<Button key={c} size="sm" variant="secondary" className="shrink-0 rounded-full" disabled={Boolean(busy)} onClick={() => void say(c)}>{c}</Button>
 					))}
 				</div>
 				<input
@@ -436,7 +438,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						rows={2}
 						placeholder="Tell me what to make, e.g. “fun 15s reel”"
 						aria-label="Message the assistant"
-						className="border-input bg-background min-h-9 flex-1 resize-none rounded-md border px-2 py-1.5 text-sm"
+						className="border-input bg-background focus-visible:ring-ring min-h-9 flex-1 resize-none rounded-xl border px-3 py-1.5 text-sm outline-none focus-visible:ring-2"
 					/>
 					<Button type="submit" size="sm" disabled={Boolean(busy) || !draft.trim()}>Send</Button>
 				</form>
