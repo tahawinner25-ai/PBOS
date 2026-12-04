@@ -59,9 +59,9 @@ export interface HostTimeline {
 	/** Null when the frame is a custom size that is not one of the three presets. */
 	aspect: Aspect | null;
 	clips: HostTimelineClip[];
-	texts: Array<{ text: string; start: number; end: number 	/** The colour look currently on the whole video. */
+	texts: Array<{ text: string; start: number; end: number }>;
+	/** The colour look currently on the whole video. */
 	look: LookId | null;
-}>;
 	/** True when the timeline has overlay clips, speed changes, gaps or a custom frame that a rebuild would lose. */
 	complex: boolean;
 }
