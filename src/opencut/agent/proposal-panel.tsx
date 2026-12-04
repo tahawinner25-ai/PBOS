@@ -62,7 +62,7 @@ export function ProposalPanel({ host }: { host: StudioHost }) {
 			<summary className="focus-visible:ring-ring cursor-pointer rounded font-medium focus-visible:outline-none focus-visible:ring-2">Propose edits with AI (DeepSeek)</summary>
 			<div className="mt-2 space-y-2">
 				<p className="text-muted-foreground">
-					Describe an edit and I will propose it. Nothing changes until you press <strong>Apply edits</strong>. Export and Save to my library are separate and never happen from here.
+					Describe an edit and I will propose it. Nothing changes until you press <strong>Accept</strong>. Export and Save to my library are separate and never happen from here.
 				</p>
 				<details className="text-muted-foreground">
 					<summary className="cursor-pointer">What the AI can and cannot see</summary>
@@ -110,8 +110,8 @@ export function ProposalPanel({ host }: { host: StudioHost }) {
 							<ul className="mt-1 space-y-0.5">{shown.clips.map((c) => <li key={c}>{c}</li>)}</ul>
 						</details>
 						<div className="flex gap-2">
-							<Button size="sm" onClick={() => void apply()} disabled={busy !== null || shown.lines.length === 0}>Apply edits</Button>
-							<Button size="sm" variant="outline" onClick={() => setShown(null)} disabled={busy !== null}>Discard</Button>
+							<Button size="sm" onClick={() => void apply()} disabled={busy !== null || shown.lines.length === 0}>Accept</Button>
+							<Button size="sm" variant="outline" onClick={() => setShown(null)} disabled={busy !== null}>Deny</Button>
 						</div>
 					</section>
 				) : null}

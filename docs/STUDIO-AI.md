@@ -1,6 +1,6 @@
 # Studio AI edit proposals (DeepSeek)
 
-The Studio panel "Propose edits with AI (DeepSeek)" turns a typed request ("make it a vertical short, trim the first clip to 5 seconds, add a title") into a **proposal**. The assistant never edits on its own: the creator reads the numbered plain-language list and presses **Apply edits**. Applying is separate from **Export** and **Save to my library**, is one undo step, and nothing is exported, saved, uploaded or published.
+The Studio panel "Propose edits with AI (DeepSeek)" turns a typed request ("make it a vertical short, trim the first clip to 5 seconds, add a title") into a **proposal**. The assistant never edits on its own: the creator reads the numbered plain-language list and presses **Accept**. Applying is separate from **Export** and **Save to my library**, is one undo step, and nothing is exported, saved, uploaded or published.
 
 ## Setup
 1. Create a DeepSeek API key at https://platform.deepseek.com.

@@ -23,6 +23,7 @@ import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type C
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { toolsByGroup } from "@/lib/studio/tools-catalog";
 import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
@@ -385,10 +386,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 								{m.proposal.proposal.note ? <p className="text-xs"><strong>Note:</strong> {m.proposal.proposal.note}</p> : null}
 								{m.proposalState === "open" && m.proposal.lines.length ? (
 									<div className="flex gap-1.5 border-t pt-2.5">
-										<Button size="sm" disabled={Boolean(busy)} onClick={() => void applyShown(m)}>Apply edits</Button>
-										<Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setProposalState(m.id, "discarded")}>Discard</Button>
+										<Button size="sm" disabled={Boolean(busy)} onClick={() => void applyShown(m)}>Accept</Button>
+										<Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setProposalState(m.id, "discarded")}>Deny</Button>
 									</div>
-								) : m.proposalState === "applied" ? <p className="border-t pt-2 text-xs font-medium">✓ Applied. Undo reverts it in one step.</p> : m.proposalState === "discarded" ? <p className="text-muted-foreground text-xs">Discarded. Nothing changed.</p> : null}
+								) : m.proposalState === "applied" ? <p className="border-t pt-2 text-xs font-medium">✓ Applied. Undo reverts it in one step.</p> : m.proposalState === "discarded" ? <p className="text-muted-foreground text-xs">Denied. Nothing changed.</p> : null}
 							</div>
 						) : null}
 						{m.actions?.length ? (
@@ -421,6 +422,24 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			) : null}
 
 			<div className="space-y-2 border-t p-3">
+				<details className="rounded-lg border text-xs">
+					<summary className="cursor-pointer px-2.5 py-1.5 font-medium">All editing tools</summary>
+					<div className="max-h-52 space-y-2 overflow-y-auto border-t p-2.5">
+						{toolsByGroup().map((g) => (
+							<div key={g.group}>
+								<p className="text-muted-foreground mb-1 font-medium uppercase tracking-wide">{g.title}</p>
+								<ul className="space-y-1">
+									{g.tools.map((tool) => (
+										<li key={tool.id} className="flex items-center justify-between gap-2">
+											<span className="min-w-0"><span className="font-medium">{tool.label}</span><span className="text-muted-foreground block truncate">{tool.description}{tool.needsAi ? " (uses the AI planner)" : ""}</span></span>
+											<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={() => (tool.prompt ? void say(tool.prompt) : setDraft("Describe the edit, e.g. “open with the best 10 seconds and add big captions”"))}>{tool.prompt ? "Run" : "Type"}</Button>
+										</li>
+									))}
+								</ul>
+							</div>
+						))}
+					</div>
+				</details>
 				<div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
 					{(edited ? REFINE_CHIPS : []).map((c) => (
 						<Button key={c} size="sm" variant="outline" className="shrink-0 rounded-full" disabled={Boolean(busy)} onClick={() => void say(c, true)}>{c}</Button>
