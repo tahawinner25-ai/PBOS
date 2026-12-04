@@ -18,11 +18,12 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
-import { detectFade, detectLook, detectZoom, isBalanceRequest, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
+import { detectFade, detectLook, detectZoom, isBalanceRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
 
@@ -159,6 +160,15 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				if (isBalanceRequest(t)) {
 					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can balance the audio." }); return; }
 					await proposeBalance();
+					return;
+				}
+				const target = detectTargetDuration(t);
+				if (target && hasClips && /\b(it|this|everything|down|shorter)\b/i.test(t) && !/\breel\b/i.test(t) && t.split(/\s+/).length <= 8) {
+					const plan = fitToDuration(view.snapshot.clips, target);
+					if (plan.operations.length === 0) { push({ role: "assistant", text: `It is already ${formatSeconds(plan.before)} long, which fits within ${formatSeconds(target)}. To make it longer I would need more footage.` }); return; }
+					const answer = proposalFromOperations(host, `Shorten the video from ${formatSeconds(plan.before)} to about ${formatSeconds(plan.after)}.`, plan.operations, "Whole clips are dropped from the end first, then the rest are shortened evenly from their tails. It does not choose the best moments; use Remove silences or the ums first if you want smarter cuts.");
+					if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+					else push({ role: "assistant", text: answer.error });
 					return;
 				}
 				const fade = detectFade(t);

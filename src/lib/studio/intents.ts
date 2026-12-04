@@ -61,3 +61,13 @@ export function detectZoom(text: string): number | null {
 export function isFillerRequest(text: string): boolean {
   return /\b(filler|fillers|ums?|uhs?|erms?|hesitations?|verbal tics?)\b/i.test(text) && /\b(remove|cut|delete|trim|get rid|take out|strip|clean)\b/i.test(text);
 }
+
+/** "make it 30 seconds", "cut it down to 15s", "shorten to 1 minute". Returns seconds, or null. */
+export function detectTargetDuration(text: string): number | null {
+  if (!/\b(make|cut|trim|shorten|shrink|bring|get|fit|down|reduce)\b/i.test(text)) return null;
+  const m = text.match(/\b(?:to|into|at|under|in|be)?\s*(\d+(?:\.\d+)?)\s*(seconds?|secs?|s|minutes?|mins?|m)\b/i);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  const seconds = /^m/i.test(m[2]) ? n * 60 : n;
+  return seconds >= 1 && seconds <= 3600 ? seconds : null;
+}
