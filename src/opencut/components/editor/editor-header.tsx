@@ -30,10 +30,10 @@ export function EditorHeader({ storageKey = "pbos.studio.project" }: { storageKe
 	};
 
 	return (
-		<header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-3">
+		<header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
 			<EditableProjectName />
-			<nav className="flex items-center gap-2" aria-label="Studio actions">
-				<Button variant="ghost" size="sm" onClick={() => setDialog("shortcuts")}>
+			<nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Studio actions">
+				<Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setDialog("shortcuts")}>
 					<HugeiconsIcon icon={CommandIcon} className="size-4" />
 					Shortcuts
 				</Button>
@@ -125,7 +125,7 @@ function EditableProjectName() {
 			onKeyDown={handleKeyDown}
 			style={{ fieldSizing: "content" }}
 			className={cn(
-				"text-[0.9rem] h-8 px-2 py-1 rounded-sm bg-transparent outline-none cursor-pointer hover:bg-accent hover:text-accent-foreground",
+				"min-w-0 max-w-[40vw] truncate text-[0.9rem] h-8 px-2 py-1 rounded-sm bg-transparent outline-none cursor-pointer hover:bg-accent hover:text-accent-foreground",
 				isEditing && "ring-1 ring-ring cursor-text hover:bg-transparent",
 			)}
 		/>
