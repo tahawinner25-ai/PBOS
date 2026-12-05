@@ -4,7 +4,7 @@ import { BODY_MAX, BODY_MIN, SUBJECT_MAX, SUBJECT_MIN, isEmailAddress } from '..
 import { DESTINATIONS } from '../../publish-form';
 import { ASPECTS, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN } from '../../images/openai';
 import { parse, rules } from '../../validation';
-import { EDIT_PLAN_KEYS, VIDEO_PLAN_KEYS, cleanEditPlan, cleanVideoPlan, type EditPlan, type VideoPlan } from '../handoff';
+import { CLIP_PLAN_KEYS, EDIT_PLAN_KEYS, VIDEO_PLAN_KEYS, cleanClipPlan, cleanEditPlan, cleanVideoPlan, type ClipPlan, type EditPlan, type VideoPlan } from '../handoff';
 import { MOTIONS, STORYBOARD, STYLES } from '../../storyboard/plan';
 import { COLORS, LIMITS as EDIT_LIMITS, POSITIONS, SIZES } from '../../studio/edl';
 import { RENDER_LIMITS } from '../../studio/ffmpeg-args';
@@ -34,7 +34,7 @@ export type Tier = 'read' | 'create' | 'change';
 export type ToolName =
   | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'web_search' | 'search_youtube' | 'search_emails'
   | 'create_idea' | 'write_script' | 'add_hook_variants' | 'create_publish_draft' | 'generate_image' | 'draft_ad' | 'write_draft' | 'log_post'
-  | 'plan_video' | 'plan_edit' | 'add_deal' | 'add_invoice'
+  | 'plan_video' | 'plan_edit' | 'plan_clip' | 'add_deal' | 'add_invoice'
   | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit';
 
 /** What a tool's validation may consult. `allowedNumbers` grows as the run reads more data. */
@@ -386,6 +386,25 @@ const planVideo: ToolSpec<PlanVideoArgs> = {
     return bad.length ? err(`The plan was refused: ${bad.join('; ')}.`) : good(plan.value);
   }),
   summary: (a) => `Video plan: “${short(a.title, 50)}” (${a.scenes.length} scenes, ${a.scenes.reduce((n, s) => n + s.seconds, 0)} s)`,
+};
+
+export type PlanClipArgs = ClipPlan;
+const planClip: ToolSpec<PlanClipArgs> = {
+  name: 'plan_clip', tier: 'create', href: '/video',
+  description: 'Suggest ONE short AI-generated video clip (3 to 8 seconds) and hand it to the Video page, whose "Generate an AI video clip" card opens with your description filled in. You write the shot: what is in it, the camera movement and the mood. The creator opens the card\'s link, reads the description, ticks the box that says it is sent to an outside video provider, and presses Generate; the finished clip lands in their library labelled AI-generated, and then you can help with the caption and the post. You cannot generate it yourself and it costs the creator credits, so call it once and say it is a suggestion waiting on the Video page. Do not describe real people or logos, and do not put results, income or audience figures in the description.',
+  input: { type: 'object', properties: {
+    title: { type: 'string', description: 'short working title, 2 to 80 characters' },
+    prompt: { type: 'string', description: 'the shot in plain words, 10 to 600 characters: subject, camera movement, mood, no text or logos' },
+    shape: { type: 'string', enum: ['9:16', '1:1', '16:9'], description: 'defaults to 9:16 (Shorts and Reels)' },
+    seconds: { type: 'integer', minimum: 3, maximum: 8, description: 'clip length, defaults to 5' },
+  }, required: ['title', 'prompt'], additionalProperties: false },
+  parse: (raw, ctx) => withSchema(raw, [...CLIP_PLAN_KEYS], (o) => {
+    const plan = cleanClipPlan(o);
+    if (!plan.ok) return err(plan.error);
+    const bad = [...scanText(plan.value.title, ctx.allowedNumbers, 'title'), ...scanClaims(plan.value.prompt, 'prompt')];
+    return bad.length ? err(`The plan was refused: ${bad.join('; ')}.`) : good(plan.value);
+  }),
+  summary: (a) => `AI clip suggestion: “${short(a.title, 50)}” (${a.seconds} s, ${a.shape})`,
 };
 
 export type PlanEditArgs = EditPlan;
@@ -744,7 +763,7 @@ const searchEmails: ToolSpec<SearchEmailsArgs> = {
 export const TOOLS: ReadonlyArray<ToolSpec<any>> = [
   getOverview, listRecords, getRecord, getConnections, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
   createIdea, writeScript, addHookVariants, createPublishDraft, generateImage, renderEdit, draftAd, writeDraft, logPost,
-  planVideo, planEdit, addDeal, addInvoice,
+  planVideo, planEdit, planClip, addDeal, addInvoice,
   moveDeal, setInvoiceStatus, setIdeaStatus, scheduleIdea, logMetrics, sendEmail, publishPost, updateIdea, updateDeal,
 ];
 

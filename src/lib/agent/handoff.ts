@@ -1,4 +1,5 @@
 import { MOTIONS, STORYBOARD, STYLES, isMotion, isShape, isStyle, totalSeconds, type Motion, type StyleKey } from '../storyboard/plan';
+import { GENERATE_ASPECTS, MAX_PROMPT_CHARS, MIN_DURATION, type GenerateAspect } from '../studio/generate';
 import { COLORS, LIMITS as EDIT, POSITIONS, SIZES, type AspectKey, type FitMode, type Overlay } from '../studio/edl';
 
 /**
@@ -11,7 +12,7 @@ import { COLORS, LIMITS as EDIT, POSITIONS, SIZES, type AspectKey, type FitMode,
  * Pure: these functions check a plan, whether it came from the model or back out of storage.
  */
 
-export const HANDOFF_TOOLS = ['plan_video', 'plan_edit'] as const;
+export const HANDOFF_TOOLS = ['plan_video', 'plan_edit', 'plan_clip'] as const;
 export type HandoffTool = (typeof HANDOFF_TOOLS)[number];
 export const isHandoffTool = (t: string): t is HandoffTool => (HANDOFF_TOOLS as readonly string[]).includes(t);
 
@@ -127,4 +128,27 @@ export function cleanEditPlan(raw: unknown): Checked<EditPlan> {
     texts.push({ text, start: round(start), end: round(end), position: position as Overlay['position'], size: size as Overlay['size'], color: color as Overlay['color'], box: t.box === undefined ? true : t.box });
   }
   return { ok: true, value: { aspect, fit, clips, texts } };
+}
+
+/* ── one AI-generated clip ─────────────────────────────────────────────── */
+
+export type ClipPlan = { title: string; prompt: string; shape: GenerateAspect; seconds: number };
+export const CLIP_PLAN_KEYS = ['title', 'prompt', 'shape', 'seconds'] as const;
+export const CLIP_MAX_SECONDS = 8;
+
+/**
+ * A suggestion for the Video page's AI clip generator. It only pre-fills the form: the creator still ticks the box that
+ * says the description goes to the video provider and presses Generate, so the agent never spends credits itself.
+ */
+export function cleanClipPlan(raw: unknown): Checked<ClipPlan> {
+  if (!isObj(raw)) return err('The plan must be a JSON object.');
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  if (title.length < 2 || title.length > 80) return err('title must be 2 to 80 characters.');
+  const prompt = typeof raw.prompt === 'string' ? raw.prompt.replace(/\s+/g, ' ').trim() : '';
+  if (prompt.length < 10 || prompt.length > MAX_PROMPT_CHARS) return err(`prompt must be 10 to ${MAX_PROMPT_CHARS} characters: describe the shot, the camera movement and the mood.`);
+  const shape = raw.shape === undefined ? '9:16' : raw.shape;
+  if (!(GENERATE_ASPECTS as readonly unknown[]).includes(shape)) return err('shape must be 9:16, 1:1 or 16:9.');
+  const seconds = raw.seconds === undefined ? 5 : raw.seconds;
+  if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < MIN_DURATION || seconds > CLIP_MAX_SECONDS) return err(`seconds must be a whole number from ${MIN_DURATION} to ${CLIP_MAX_SECONDS}.`);
+  return { ok: true, value: { title, prompt, shape: shape as GenerateAspect, seconds } };
 }

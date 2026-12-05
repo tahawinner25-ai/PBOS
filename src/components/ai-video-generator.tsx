@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { saveGeneratedVideo } from '@/actions/video-generate';
 import { startClip } from '@/opencut/agent/generate-client';
 import { Alert } from '@/components/ui/alert';
+import type { ClipPlan } from '@/lib/agent/handoff';
 import { Button } from '@/components/ui/button';
 import { Select, Textarea } from '@/components/ui/input';
 import { GENERATE_ASPECTS, GENERATE_MODELS, MAX_PROMPT_CHARS, type GenerateAspect, type GenerateModelId } from '@/lib/studio/generate';
@@ -15,11 +16,11 @@ const ASPECT_LABEL: Record<GenerateAspect, string> = { '9:16': 'Vertical 9:16 (R
  * Describe a short clip, get a real AI-generated video back in the library, then use it in a post from the Publish page.
  * The written description (never any footage) is sent to the video provider, so the creator must tick the box first.
  */
-export function AiVideoGenerator({ ready }: { ready: boolean }) {
-  const [prompt, setPrompt] = useState('');
-  const [aspect, setAspect] = useState<GenerateAspect>('9:16');
+export function AiVideoGenerator({ ready, suggestion }: { ready: boolean; suggestion?: ClipPlan | null }) {
+  const [prompt, setPrompt] = useState(suggestion?.prompt ?? '');
+  const [aspect, setAspect] = useState<GenerateAspect>(suggestion?.shape ?? '9:16');
   const [model, setModel] = useState<GenerateModelId>('seedance-lite-t2v');
-  const [duration, setDuration] = useState(5);
+  const [duration, setDuration] = useState(suggestion?.seconds ?? 5);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -52,6 +53,7 @@ export function AiVideoGenerator({ ready }: { ready: boolean }) {
         <h2 id="ai-video-title" className="text-base font-semibold">Generate an AI video clip</h2>
         <p className="text-sm text-muted-foreground">Describe a short clip and an AI video model makes it. It is saved to your library as AI-generated, and you choose whether to post it from the Publish page. Nothing is posted from here.</p>
       </div>
+      {suggestion ? <Alert variant="info" title={`Your agent suggested “${suggestion.title}”`}>Read the description, change anything you like, then tick the box and press Generate. Nothing has been sent yet.</Alert> : null}
       <label className="block space-y-1.5 text-sm font-medium">
         Describe the clip
         <Textarea rows={3} maxLength={MAX_PROMPT_CHARS} value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={Boolean(busy)} placeholder="A slow drone shot over a misty mountain lake at sunrise" />

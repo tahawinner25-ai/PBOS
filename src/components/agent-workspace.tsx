@@ -83,7 +83,7 @@ function ActionCard({ item, highlight, settle }: { item: FeedItem; highlight?: b
           <ActionButton size="sm" variant="outline" action={undoAgentAction.bind(null, item.id)} pendingLabel="Undoing…" confirm="Undo this? The item the agent made will be removed." aria-label={`Undo: ${item.summary}`} onSuccess={() => settle(item.id, 'undone', item.summary)}>Undo</ActionButton>
         ) : null}
         {item.status !== 'undone' && item.status !== 'dismissed' && !item.id.startsWith('local-') ? (
-          <Link href={item.record?.href ?? item.href} className="text-sm underline underline-offset-2">{item.tool === 'plan_video' ? 'Open in Video' : item.tool === 'plan_edit' ? 'Open in Studio' : `Open ${(item.record?.href ?? item.href).split('?')[0].replace('/', '') || 'page'}`}</Link>
+          <Link href={item.record?.href ?? item.href} className="text-sm underline underline-offset-2">{item.tool === 'plan_video' ? 'Open in Video' : item.tool === 'plan_edit' ? 'Open in Studio' : item.tool === 'plan_clip' ? 'Open the AI clip in Video' : `Open ${(item.record?.href ?? item.href).split('?')[0].replace('/', '') || 'page'}`}</Link>
         ) : null}
       </div>
     </div>
@@ -95,7 +95,7 @@ function ActionCard({ item, highlight, settle }: { item: FeedItem; highlight?: b
  * approval for appears as a card inside its reply. Approve, Dismiss and Undo are the creator's own buttons: they call
  * server actions that act on the stored row, not on anything this component holds.
  */
-export function AgentWorkspace({ owner, aiReady, initialFeed }: { owner: string; aiReady: boolean; initialFeed: FeedItem[] }) {
+export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '' }: { owner: string; aiReady: boolean; initialFeed: FeedItem[]; initialAsk?: string }) {
   const waitingAtOpen = initialFeed.filter((x) => x.canApprove).map((x) => x.id);
   // Opening the page restores the saved conversation (or starts one). Switching tabs keeps it: it lives in the chat store.
   const chat = useChat();
@@ -104,6 +104,11 @@ export function AgentWorkspace({ owner, aiReady, initialFeed }: { owner: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once per page load for this creator
   }, [owner]);
   const { messages, pending, latestRun, draft: text } = chat;
+  // A note handed over from the Studio is only placed in the message box. The creator reads it and presses send.
+  useEffect(() => {
+    if (initialAsk) setDraft(initialAsk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applied once per page load
+  }, [initialAsk]);
   const [overrides, setOverrides] = useState<Record<string, FeedItem['status']>>({});
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);

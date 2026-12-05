@@ -1,5 +1,5 @@
 import 'server-only';
-import { cleanEditPlan, cleanVideoPlan, isPlanId, type EditPlan, type HandoffTool, type VideoPlan } from '@/lib/agent/handoff';
+import { cleanClipPlan, cleanEditPlan, cleanVideoPlan, isPlanId, type ClipPlan, type EditPlan, type HandoffTool, type VideoPlan } from '@/lib/agent/handoff';
 import { loadAction } from './agent-log';
 import type { ServerSupabase } from '@/lib/supabase/server';
 
@@ -26,5 +26,12 @@ export async function loadEditPlan(supabase: ServerSupabase, creatorId: string, 
   const args = await loadPlanArgs(supabase, creatorId, planId, 'plan_edit');
   if (!args) return null;
   const plan = cleanEditPlan(args);
+  return plan.ok ? plan.value : null;
+}
+
+export async function loadClipPlan(supabase: ServerSupabase, creatorId: string, planId: string | undefined): Promise<ClipPlan | null> {
+  const args = await loadPlanArgs(supabase, creatorId, planId, 'plan_clip');
+  if (!args) return null;
+  const plan = cleanClipPlan(args);
   return plan.ok ? plan.value : null;
 }
