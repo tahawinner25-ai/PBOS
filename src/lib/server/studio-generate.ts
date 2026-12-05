@@ -64,3 +64,30 @@ export async function fetchVideo(url: string): Promise<{ ok: true; body: Readabl
     return { ok: false };
   }
 }
+
+/** Reads a finished video fully into memory, refusing anything over the storage limit. Returns null on any problem. */
+export async function downloadVideo(url: string, maxBytes = MAX_LIBRARY_VIDEO_BYTES): Promise<Uint8Array | null> {
+  const video = await fetchVideo(url);
+  if (!video.ok) return null;
+  const reader = video.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.byteLength; }
+  return out;
+}
+
+/** The library bucket accepts objects up to 50 MiB. */
+export const MAX_LIBRARY_VIDEO_BYTES = 50 * 1024 * 1024;

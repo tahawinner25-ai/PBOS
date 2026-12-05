@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import { AiVideoGenerator } from '@/components/ai-video-generator';
 import { StoryboardVideo } from '@/components/storyboard-video';
 import { PageHeader } from '@/components/page-header';
 import { requireCreator } from '@/lib/auth';
 import { loadVideoPlan } from '@/lib/server/agent-plans';
 import { aiReady } from '@/lib/server/ai';
+import { generateReady } from '@/lib/server/studio-generate';
 import { sceneImageDailyLimit } from '@/lib/storyboard/limits';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -11,6 +13,7 @@ export const metadata: Metadata = { title: 'Video' };
 export const dynamic = 'force-dynamic';
 // Making a scene picture can take close to a minute.
 export const maxDuration = 120;
+
 
 export default async function VideoPage({ searchParams }: { searchParams: Promise<{ topic?: string | string[]; plan?: string | string[] }> }) {
   const ctx = await requireCreator();
@@ -31,6 +34,9 @@ export default async function VideoPage({ searchParams }: { searchParams: Promis
         title="Video"
         description="Turn an idea into a short video: AI plans the scenes, a free service draws a picture for each one (or you upload your own), and your browser animates it, adds free music or your own audio, and records it. Free to use. Your work is saved in this browser, and nothing is posted from here."
       />
+      <div className="mb-8">
+        <AiVideoGenerator ready={generateReady() && Boolean(createAdminClient())} />
+      </div>
       <StoryboardVideo owner={profile.id} aiReady={aiReady()} picturesReady={Boolean(createAdminClient())} dailyLimit={sceneImageDailyLimit()} usedToday={(usage.data as { units: number } | null)?.units ?? 0} initialTopic={initialTopic} initialPlan={plan} planRequested={Boolean(planParam)} />
     </>
   );

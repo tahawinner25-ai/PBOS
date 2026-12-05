@@ -14,10 +14,10 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
 }
 
 /**
- * Generates a clip through PBOS's own server (the provider key never reaches the browser) and returns it as a File,
- * ready to import. The description is sent to the video provider, so callers must only use this after the creator agreed.
+ * Starts a clip on PBOS's server (the provider key never reaches the browser) and waits until it is finished.
+ * The description is sent to the video provider, so callers must only use this after the creator agreed.
  */
-export async function generateClip(request: GenerateRequest, onStep: (step: string) => void, signal?: AbortSignal): Promise<GenerateResult> {
+export async function startClip(request: GenerateRequest, onStep: (step: string) => void, signal?: AbortSignal): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
 	try {
 		onStep("Sending your description to the video provider…");
 		const start = await fetch("/api/studio/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...request, consent: true }), signal });
@@ -34,12 +34,21 @@ export async function generateClip(request: GenerateRequest, onStep: (step: stri
 			if (!poll.ok) return { ok: false, error: await errorOf(poll, "Could not check the clip.") };
 			const body = (await poll.json()) as { state?: string; message?: string };
 			if (body.state === "failed") return { ok: false, error: body.message ?? "The clip could not be generated. Nothing was added." };
-			if (body.state === "done") break;
+			if (body.state === "done") return { ok: true, id };
 			onStep(`Generating the clip… ${Math.round((Date.now() - began) / 1000)}s`);
 		}
+	} catch (e) {
+		return { ok: false, error: e instanceof DOMException && e.name === "AbortError" ? "Cancelled. Nothing was added." : "Could not reach the server. Nothing was added." };
+	}
+}
 
+/** Starts a clip, waits for it, and downloads it as a File ready to import into the editor. */
+export async function generateClip(request: GenerateRequest, onStep: (step: string) => void, signal?: AbortSignal): Promise<GenerateResult> {
+	const started = await startClip(request, onStep, signal);
+	if (!started.ok) return started;
+	try {
 		onStep("Downloading the clip…");
-		const res = await fetch(`/api/studio/generate/file?id=${encodeURIComponent(id)}`, { signal });
+		const res = await fetch(`/api/studio/generate/file?id=${encodeURIComponent(started.id)}`, { signal });
 		if (!res.ok) return { ok: false, error: await errorOf(res, "Could not download the clip.") };
 		const blob = await res.blob();
 		const ext = blob.type === "video/webm" ? "webm" : "mp4";
