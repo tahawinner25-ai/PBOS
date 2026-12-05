@@ -77,3 +77,15 @@ test('render_edit: same plan rules, a server length cap, an optional label', () 
   assert.ok(!parse('render_edit', { clips: [clip], extra: 1 }).ok);
   assert.ok(!parse('render_edit', { clips: [clip], texts: [{ text: 'We grew 5000 views', start: 0, end: 3 }] }).ok);
 });
+
+import { cleanClipPlan } from '../src/lib/agent/handoff';
+test('plan_clip: a suggestion is checked and only pre-fills the form', () => {
+  const ok = cleanClipPlan({ title: 'Lake at dawn', prompt: 'A slow drone shot over a misty mountain lake at sunrise, calm mood', shape: '16:9', seconds: 6 });
+  assert.ok(ok.ok);
+  assert.equal(handoffHref('plan_clip', ID, '/video'), `/video?plan=${ID}`);
+  assert.ok(parse('plan_clip', { title: 'Lake at dawn', prompt: 'A slow drone shot over a misty mountain lake at sunrise' }).ok);
+  for (const bad of [null, { title: 'x', prompt: 'long enough prompt here' }, { title: 'Ok title', prompt: 'short' }, { title: 'Ok title', prompt: 'a'.repeat(601) },
+    { title: 'Ok title', prompt: 'a long enough description here', shape: '4:5' }, { title: 'Ok title', prompt: 'a long enough description here', seconds: 20 }, { title: 'Ok title', prompt: 'a long enough description here', seconds: 4.5 }])
+    assert.equal(cleanClipPlan(bad).ok, false, JSON.stringify(bad));
+  assert.ok(!parse('plan_clip', { title: 'Ok title', prompt: 'a long enough description here', extra: 1 }).ok);
+});

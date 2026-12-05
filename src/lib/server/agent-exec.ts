@@ -239,6 +239,7 @@ export async function undoCreated(ctx: CreatorContext, row: Pick<ActionRow, 'too
 
     case 'plan_video':
     case 'plan_edit':
+    case 'plan_clip':
       // Nothing was made outside the activity row, so Undo only withdraws the plan (its link stops opening it).
       return good('Plan withdrawn.');
 

@@ -66,3 +66,11 @@ Say "generate a clip of a sunrise over the sea" in the chat. This is the one too
 - Only two allowlisted models (Seedance 1.0 Lite by default, Pro), 3 to 8 seconds, 16:9, 9:16 or 1:1, always at 480p to keep cost low.
 - The server fetches the finished video only from a plain https host, caps it at 80 MB and accepts mp4, webm or QuickTime only. Prompts and results are never logged.
 - The request shape follows the MIT-licensed [Open Generative AI](https://github.com/Anil-matcha/Open-Generative-AI) project (submit to `/api/v1/{model}`, poll `/api/v1/predictions/{id}/result`); no code was copied.
+
+## How the two agents work together
+
+PBOS has two agents. The **Agent** (page `/agent`) reads your workspace and plans content, drafts and posts. The **Studio assistant** edits video in your browser. They never share your footage; they pass short notes through links, and you stay in the loop at every step.
+
+- **Agent → Studio:** `plan_edit` picks clips, trims and captions from your library and opens the Studio with that plan loaded; `render_edit` can cut it on the server.
+- **Agent → Video tab:** `plan_video` plans a storyboard video; `plan_clip` suggests one AI clip (shot, camera move, mood). The Video tab opens with the description filled in. You agree to send it to the video provider and press Generate. The clip lands in your library labelled AI-generated, and the Agent can then plan an edit, write the caption and set up a post draft.
+- **Studio → Agent:** "Hand to the PBOS Agent" in the Studio's tools menu opens `/agent` with a short note in the message box (length, shape, look, whether captions exist, whether any clip is AI generated). It never contains file names, captions or footage. You read it and press send; the Agent writes the caption and a private draft post, which you approve on the Publish page.

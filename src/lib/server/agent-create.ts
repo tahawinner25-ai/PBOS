@@ -11,7 +11,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { renderEdit } from '@/lib/server/render';
 import type { ToolRunResult } from '@/lib/agent/runner';
-import type { AddDealArgs, AddInvoiceArgs, CreateIdeaArgs, HookVariantsArgs, LogPostArgs, PlanEditArgs, PlanVideoArgs, RenderEditArgs, PublishDraftArgs, WriteScriptArgs, DraftAdArgs, GenerateImageArgs } from '@/lib/agent/tools/specs';
+import type { AddDealArgs, AddInvoiceArgs, CreateIdeaArgs, HookVariantsArgs, LogPostArgs, PlanClipArgs, PlanEditArgs, PlanVideoArgs, RenderEditArgs, PublishDraftArgs, WriteScriptArgs, DraftAdArgs, GenerateImageArgs } from '@/lib/agent/tools/specs';
 import type { CreatorContext } from '@/lib/auth';
 import { checkAllowance } from '@/lib/server/allowance';
 
@@ -135,6 +135,16 @@ export async function planVideoFor(a: PlanVideoArgs): Promise<ToolRunResult> {
     text: JSON.stringify({
       created: 'video plan', scenes: a.scenes.length, seconds: a.scenes.reduce((n, s) => n + s.seconds, 0),
       note: 'A PLAN only. No video exists yet. The creator opens the link on the card: the Video page loads the plan, draws a picture for each scene, adds music and records the video in their browser. Say it is waiting there, never that the video is made.',
+    }),
+  };
+}
+
+export async function planClipFor(a: PlanClipArgs): Promise<ToolRunResult> {
+  return {
+    ok: true,
+    text: JSON.stringify({
+      created: 'AI clip suggestion', seconds: a.seconds, shape: a.shape,
+      note: 'A SUGGESTION only. No clip exists and nothing was sent to any video provider. The creator opens the link on the card: the Video page fills in your description, they agree to send it to the provider and press Generate. Say it is waiting there, never that the clip is made.',
     }),
   };
 }

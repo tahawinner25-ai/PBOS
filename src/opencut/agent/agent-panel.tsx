@@ -23,6 +23,7 @@ import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type C
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
 import { LOOKS } from "@/lib/studio/looks";
 import { silenceOperations, type Range } from "@/lib/studio/silence";
+import { buildAgentBrief } from "@/lib/studio/agent-brief";
 import { generateClip } from "./generate-client";
 import { GENERATE_MODELS } from "@/lib/studio/generate";
 import { toolsByGroup } from "@/lib/studio/tools-catalog";
@@ -243,6 +244,18 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		}
 	}
 
+	/** Opens the main PBOS Agent in a new tab with a plain-words note about this edit in its message box (never sent automatically). */
+	function handOffToAgent() {
+		const view = host.readTimeline();
+		if (view.clips.length === 0) { push({ role: "assistant", text: "Put at least one clip on the timeline first, then I can hand it to the Agent to write the caption and set up a post." }); return; }
+		const brief = buildAgentBrief({
+			seconds: host.timelineSeconds(), clips: view.clips.length, aspect: view.aspect, look: view.look, captionCount: view.texts.length,
+			usesAiClip: view.clips.some((c) => c.name.startsWith("generated-clip")),
+		});
+		const opened = window.open(`/agent?ask=${encodeURIComponent(brief)}`, "_blank", "noopener");
+		push({ role: "assistant", text: opened ? "Opened the Agent in a new tab with a note about this edit in its message box. Read it, then press send. It never sees your footage, only that short note." : "Your browser blocked the new tab. Allow pop-ups for this site and try again." });
+	}
+
 	async function runGenerate() {
 		const prompt = generatePrompt.current;
 		if (!prompt) { push({ role: "assistant", text: "Tell me what to generate first, for example “generate a clip of a sunrise over the sea”." }); return; }
@@ -450,6 +463,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				<details className="rounded-lg border text-xs">
 					<summary className="cursor-pointer px-2.5 py-1.5 font-medium">All editing tools</summary>
 					<div className="max-h-52 space-y-2 overflow-y-auto border-t p-2.5">
+						<div className="flex items-center justify-between gap-2 rounded-md bg-accent/50 p-2">
+							<span className="min-w-0"><span className="font-medium">Hand to the PBOS Agent</span><span className="text-muted-foreground block">The Agent writes the caption and sets up a post draft for your approval.</span></span>
+							<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={handOffToAgent}>Hand off</Button>
+						</div>
 						{toolsByGroup().map((g) => (
 							<div key={g.group}>
 								<p className="text-muted-foreground mb-1 font-medium uppercase tracking-wide">{g.title}</p>

@@ -10,6 +10,7 @@ import { toFeedItem } from '@/lib/agent/activity';
 import { buildDailyPlan } from '@/lib/agent/daily';
 import { requireCreator } from '@/lib/auth';
 import { aiReady } from '@/lib/server/ai';
+import { cleanAsk } from '@/lib/studio/agent-brief';
 import { loadActions } from '@/lib/server/agent-log';
 import { loadAgentData } from '@/lib/server/data';
 
@@ -35,7 +36,8 @@ const RULES: Array<[string, string]> = [
   ['Limits', 'A few steps, searches and new items per request, a daily cap on requests, searches and emails. If it stops at a limit it says so.'],
 ];
 
-export default async function AgentPage() {
+export default async function AgentPage({ searchParams }: { searchParams: Promise<{ ask?: string | string[] }> }) {
+  const ask = cleanAsk((await searchParams).ask);
   const ctx = await requireCreator();
   if (!ctx) return null;
   const { profile, supabase } = ctx;
@@ -50,7 +52,7 @@ export default async function AgentPage() {
         actions={<RunLoopButton creatorId={profile.id} hasRun={false} />}
       />
 
-      <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} /></div>
+      <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} initialAsk={ask} /></div>
 
       <Section title="Right now" description="Computed from your records each time you open this page.">
         {plan.flags.length === 0 ? (
