@@ -60,7 +60,8 @@ export function readPoll(body: unknown): PollOutcome {
   const status = typeof b.status === 'string' ? b.status.toLowerCase() : '';
   if (['completed', 'succeeded', 'success'].includes(status)) {
     const outputs = Array.isArray(b.outputs) ? b.outputs : [];
-    const url = typeof outputs[0] === 'string' ? outputs[0] : typeof b.url === 'string' ? b.url : '';
+    const nested = b.output && typeof b.output === 'object' ? (b.output as Record<string, unknown>).url : undefined;
+    const url = typeof outputs[0] === 'string' ? outputs[0] : typeof b.url === 'string' ? b.url : typeof nested === 'string' ? nested : '';
     return url ? { state: 'done', url } : { state: 'failed', message: 'The provider finished but returned no video.' };
   }
   if (['failed', 'error', 'cancelled', 'canceled'].includes(status)) return { state: 'failed', message: 'The video could not be generated. Nothing was added.' };

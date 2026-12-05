@@ -23,6 +23,7 @@ test('provider status is read defensively', () => {
   assert.deepEqual(readPoll({ status: 'processing' }), { state: 'running' });
   assert.deepEqual(readPoll(null), { state: 'running' });
   assert.deepEqual(readPoll({ status: 'Completed', outputs: ['https://cdn.example.com/a.mp4'] }), { state: 'done', url: 'https://cdn.example.com/a.mp4' });
+  assert.deepEqual(readPoll({ status: 'completed', output: { url: 'https://cdn.example.com/b.mp4' } }), { state: 'done', url: 'https://cdn.example.com/b.mp4' });
   assert.equal(readPoll({ status: 'completed', outputs: [] }).state, 'failed');
   assert.equal(readPoll({ status: 'failed', error: 'secret detail' }).state, 'failed');
   assert.ok(!JSON.stringify(readPoll({ status: 'failed', error: 'secret detail' })).includes('secret'));
