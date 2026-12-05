@@ -18,7 +18,7 @@ import { EditorProvider } from "@/opencut/components/providers/editor-provider";
 import { MigrationDialog } from "@/opencut/project/components/migration-dialog";
 import { usePanelStore } from "@/opencut/editor/panel-store";
 import { usePasteMedia } from "@/opencut/media/use-paste-media";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useEditor } from "@/opencut/editor/use-editor";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -52,6 +52,28 @@ export function StudioShell({ library, plan, planRequested }: { library: Library
 		</EditorProvider>
 	);
 }
+
+/** True on phone-sized screens, where the side-by-side editor is replaced by one panel at a time. */
+function useIsNarrow() {
+	const [narrow, setNarrow] = useState(false);
+	useEffect(() => {
+		const query = window.matchMedia("(max-width: 767px)");
+		const update = () => setNarrow(query.matches);
+		update();
+		query.addEventListener("change", update);
+		return () => query.removeEventListener("change", update);
+	}, []);
+	return narrow;
+}
+
+const MOBILE_TABS = [
+	{ id: "assistant", label: "Assistant" },
+	{ id: "preview", label: "Preview" },
+	{ id: "timeline", label: "Timeline" },
+	{ id: "media", label: "Media" },
+	{ id: "properties", label: "Edit" },
+] as const;
+type MobileTab = (typeof MOBILE_TABS)[number]["id"];
 
 function DegradedRendererBanner() {
 	const isDegraded = useEditor((e) => e.renderer.isDegraded);
@@ -114,6 +136,9 @@ function EditorLayout({ library, plan, planRequested }: { library: LibraryVideo[
 		[activeGuide, activeScene, currentTime, showBookmarkNotes],
 	);
 
+	const narrow = useIsNarrow();
+	const [mobileTab, setMobileTab] = useState<MobileTab>("assistant");
+
 	const overlayControls = useMemo(
 		() =>
 			overlaySource.definitions.map((overlay) =>
@@ -121,6 +146,49 @@ function EditorLayout({ library, plan, planRequested }: { library: LibraryVideo[
 			),
 		[overlaySource.definitions, overlays],
 	);
+
+	if (narrow) {
+		return (
+			<div className="flex size-full min-h-0 flex-col">
+				<div role="tablist" aria-label="Studio sections" className="flex shrink-0 gap-1 overflow-x-auto border-b p-1">
+					{MOBILE_TABS.map((t) => (
+						<button
+							key={t.id}
+							type="button"
+							role="tab"
+							aria-selected={mobileTab === t.id}
+							onClick={() => setMobileTab(t.id)}
+							className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${mobileTab === t.id ? "bg-primary text-primary-foreground font-medium" : "text-muted-foreground hover:bg-accent/50"}`}
+						>
+							{t.label}
+						</button>
+					))}
+				</div>
+				{/* Every section stays mounted so the conversation and the timeline survive switching tabs. */}
+				<div className="min-h-0 flex-1">
+					<div className={mobileTab === "assistant" ? "size-full" : "hidden"}>
+						<StudioAgentPanel library={library} plan={plan} planRequested={planRequested} />
+					</div>
+					<div className={mobileTab === "preview" ? "size-full p-2" : "hidden"}>
+						<PreviewPanel
+							overlayControls={overlayControls}
+							overlayInstances={overlaySource.instances}
+							onOverlayVisibilityChange={setOverlayVisibility}
+						/>
+					</div>
+					<div className={mobileTab === "timeline" ? "size-full p-2" : "hidden"}>
+						<Timeline />
+					</div>
+					<div className={mobileTab === "media" ? "size-full p-2" : "hidden"}>
+						<AssetsPanel />
+					</div>
+					<div className={mobileTab === "properties" ? "size-full p-2" : "hidden"}>
+						<PropertiesPanel />
+					</div>
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<ResizablePanelGroup
