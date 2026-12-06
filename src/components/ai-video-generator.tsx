@@ -16,7 +16,7 @@ const ASPECT_LABEL: Record<GenerateAspect, string> = { '9:16': 'Vertical 9:16 (R
  * Describe a short clip, get a real AI-generated video back in the library, then use it in a post from the Publish page.
  * The written description (never any footage) is sent to the video provider, so the creator must tick the box first.
  */
-export function AiVideoGenerator({ ready, suggestion }: { ready: boolean; suggestion?: ClipPlan | null }) {
+export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: boolean; /** Names of the settings that are not set on this deployment, so the notice says exactly what is missing. */ missing?: string[]; suggestion?: ClipPlan | null }) {
   const [prompt, setPrompt] = useState(suggestion?.prompt ?? '');
   const [aspect, setAspect] = useState<GenerateAspect>(suggestion?.shape ?? '9:16');
   const [model, setModel] = useState<GenerateModelId>('seedance-lite-t2v');
@@ -28,7 +28,7 @@ export function AiVideoGenerator({ ready, suggestion }: { ready: boolean; sugges
   if (!ready) {
     return (
       <Alert variant="info" title="AI video clips are not switched on">
-        This deployment has no video provider key yet (MUAPI_API_KEY) or file storage (SUPABASE_SERVICE_ROLE_KEY). The scene video maker below still works.
+        {missing.length > 0 ? `This deployment is missing: ${missing.join(' and ')}. ` : 'This deployment is missing a video provider key or file storage. '}The scene video maker below still works, and clips you make or import elsewhere can be added from the Library.
       </Alert>
     );
   }
