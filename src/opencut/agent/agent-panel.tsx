@@ -30,6 +30,8 @@ import { toolsByGroup } from "@/lib/studio/tools-catalog";
 import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
+import { quickEdit } from "@/lib/studio/quick-edits";
+import { detectAgentRequest } from "@/lib/studio/agent-bridge";
 
 type Message = {
 	id: number;
@@ -45,6 +47,7 @@ type Message = {
 const SPEECH_CAPTIONS_ACTION = "Generate captions from speech";
 const GENERATE_ACTION = "Generate it (sends the description to the video provider)";
 const FILLER_ACTION = "Find the ums and uhs";
+const HANDOFF_ACTION = "Open the Agent with a note about this edit";
 const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
 const START_CHIPS = ["Edit it for me", "Fast 15s reel", "Calm cinematic film"];
@@ -87,6 +90,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const generatePrompt = useRef<string | null>(null);
+	const agentAsk = useRef<string | null>(null);
 	const captionPrefs = useRef<CaptionPrefs>(DEFAULT_CAPTION_PREFS);
 	const [aiReady, setAiReady] = useState<boolean | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -137,6 +141,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			if (t === SPEECH_CAPTIONS_ACTION) { await runSpeechCaptions(); return; }
 			if (t === GENERATE_ACTION) { await runGenerate(); return; }
 			if (t === FILLER_ACTION) { await proposeFillerCuts(); return; }
+			if (t === HANDOFF_ACTION) { handOffToAgent(agentAsk.current ?? undefined); return; }
 
 			if (!local) {
 				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
@@ -177,6 +182,24 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				if (isBalanceRequest(t)) {
 					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can balance the audio." }); return; }
 					await proposeBalance();
+					return;
+				}
+				// Frame shape, volume, cutting the edges, removing or moving clips, titles: all built in, no AI needed.
+				if (hasClips) {
+					const quick = quickEdit(t, view.snapshot.clips);
+					if (quick) {
+						if (quick.kind === "reply") { push({ role: "assistant", text: quick.text }); return; }
+						const answer = proposalFromOperations(host, quick.summary, quick.operations, quick.note);
+						if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+						else push({ role: "assistant", text: answer.error });
+						return;
+					}
+				}
+				// Captions, hashtags, posts, scripts and hook ideas are the main Agent's job: offer the hand-off instead of guessing.
+				const forAgent = detectAgentRequest(t);
+				if (forAgent) {
+					agentAsk.current = forAgent.ask;
+					push({ role: "assistant", text: "That is a job for the PBOS Agent, which works with your drafts and posts. I can open it in a new tab with a short note about this edit in its message box (length, shape, look, whether it has captions; never your footage). You read it and press send, and anything it prepares still waits for your approval.", actions: [{ label: HANDOFF_ACTION, say: HANDOFF_ACTION }] });
 					return;
 				}
 				const target = detectTargetDuration(t);
@@ -245,12 +268,13 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	}
 
 	/** Opens the main PBOS Agent in a new tab with a plain-words note about this edit in its message box (never sent automatically). */
-	function handOffToAgent() {
+	function handOffToAgent(request?: string) {
 		const view = host.readTimeline();
 		if (view.clips.length === 0) { push({ role: "assistant", text: "Put at least one clip on the timeline first, then I can hand it to the Agent to write the caption and set up a post." }); return; }
 		const brief = buildAgentBrief({
 			seconds: host.timelineSeconds(), clips: view.clips.length, aspect: view.aspect, look: view.look, captionCount: view.texts.length,
 			usesAiClip: view.clips.some((c) => c.name.startsWith("generated-clip")),
+			request,
 		});
 		const opened = window.open(`/agent?ask=${encodeURIComponent(brief)}`, "_blank", "noopener");
 		push({ role: "assistant", text: opened ? "Opened the Agent in a new tab with a note about this edit in its message box. Read it, then press send. It never sees your footage, only that short note." : "Your browser blocked the new tab. Allow pop-ups for this site and try again." });
@@ -465,7 +489,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					<div className="max-h-52 space-y-2 overflow-y-auto border-t p-2.5">
 						<div className="flex items-center justify-between gap-2 rounded-md bg-accent/50 p-2">
 							<span className="min-w-0"><span className="font-medium">Hand to the PBOS Agent</span><span className="text-muted-foreground block">The Agent writes the caption and sets up a post draft for your approval.</span></span>
-							<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={handOffToAgent}>Hand off</Button>
+							<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={() => handOffToAgent()}>Hand off</Button>
 						</div>
 						{toolsByGroup().map((g) => (
 							<div key={g.group}>
@@ -474,7 +498,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 									{g.tools.map((tool) => (
 										<li key={tool.id} className="flex items-center justify-between gap-2">
 											<span className="min-w-0"><span className="font-medium">{tool.label}</span><span className="text-muted-foreground block truncate">{tool.description}{tool.needsAi ? " (uses the AI planner)" : ""}</span></span>
-											<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={() => (tool.prompt ? void say(tool.prompt) : setDraft("Describe the edit, e.g. “open with the best 10 seconds and add big captions”"))}>{tool.prompt ? "Run" : "Type"}</Button>
+											<Button size="sm" variant="outline" className="shrink-0" disabled={Boolean(busy)} onClick={() => (tool.prompt ? void say(tool.prompt) : setDraft(tool.example ?? "Describe the edit, e.g. “open with the best 10 seconds and add big captions”"))}>{tool.prompt ? "Run" : "Type"}</Button>
 										</li>
 									))}
 								</ul>

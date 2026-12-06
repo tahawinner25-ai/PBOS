@@ -14,6 +14,8 @@ export interface BriefInput {
   look: LookId | null;
   captionCount: number;
   usesAiClip: boolean;
+  /** What the creator wants the Agent to do, in plain words (from `detectAgentRequest`). Defaults to a caption and a draft post. */
+  request?: string;
 }
 
 export const BRIEF_MAX = 600;
@@ -27,7 +29,8 @@ export function buildAgentBrief(i: BriefInput): string {
   if (i.look && isLookId(i.look)) parts.push(`${LOOKS[i.look].name.toLowerCase()} colour look`);
   parts.push(i.captionCount > 0 ? 'with on-screen captions' : 'no captions yet');
   const note = i.usesAiClip ? ' Some of it is AI generated, so mention that in the caption.' : '';
-  const text = `I just edited a video in the Studio (${parts.join(', ')}).${note} Write a caption and a few hashtags for it, and set up a private draft post for me to approve. Ask me which platform if you need to.`;
+  const ask = i.request ? cleanText(i.request).slice(0, 240) : 'Write a caption and a few hashtags for it, and set up a private draft post for me to approve. Ask me which platform if you need to.';
+  const text = `I just edited a video in the Studio (${parts.join(', ')}).${note} ${ask}`;
   return text.slice(0, BRIEF_MAX);
 }
 
