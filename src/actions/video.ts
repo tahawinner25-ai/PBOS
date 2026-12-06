@@ -63,7 +63,10 @@ export async function makeScenePicture(formData: FormData): Promise<ActionResult
     let result: ImageResult = process.env.OPENAI_API_KEY
       ? await generateOpenAiImage({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_IMAGE_MODEL }, { prompt, aspect, quality: 'low' })
       : await free();
-    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') result = await free();
+    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') {
+      await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'openai_fallback', detail: { reason: result.reason, where: 'storyboard' } });
+      result = await free();
+    }
     if (!result.ok) {
       await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_failed', detail: { reason: result.reason, where: 'storyboard' } });
       return fail(result.message);

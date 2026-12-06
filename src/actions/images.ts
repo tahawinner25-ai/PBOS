@@ -53,7 +53,11 @@ export async function generateImage(formData: FormData): Promise<ActionResult<{ 
     let result: ImageResult = process.env.OPENAI_API_KEY
       ? await generateOpenAiImage({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_IMAGE_MODEL }, { prompt, aspect, quality })
       : await generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
-    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') result = await generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
+    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') {
+      // Record WHY OpenAI was skipped (reason only, never the prompt), so a bad key or missing billing is visible instead of silent.
+      await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'openai_fallback', detail: { reason: result.reason, where: 'library' } });
+      result = await generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
+    }
     if (!result.ok) {
       await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_failed', detail: { reason: result.reason } });
       return fail(result.message);
