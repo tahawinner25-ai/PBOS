@@ -251,6 +251,9 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				if (answer.code === "ai_unavailable") {
 					setAiReady(false);
 					push({ role: "assistant", text: "The AI planner is not set up on this server yet (no DeepSeek key), so I will use the built-in editor, which follows simple instructions like “shorter”, “15 seconds” or “calmer”." });
+				} else if (answer.code === "provider_error") {
+					// The AI provider is refusing this server (bad key, no balance, wrong model). Say so, then keep going with the built-in editor.
+					push({ role: "assistant", text: `${answer.error} I will use the built-in editor for this request instead.` });
 				} else {
 					push({ role: "assistant", text: answer.error });
 					return;
