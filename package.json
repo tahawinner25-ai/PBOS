@@ -42,6 +42,7 @@
     "mediabunny": "^1.29.1",
     "motion": "^12.18.1",
     "next": "15.5.28",
+    "onnxruntime-web": "1.31.1",
     "opencut-wasm": "^0.2.10",
     "radix-ui": "^1.4.3",
     "react": "^19.1.4",
@@ -54,6 +55,7 @@
     "tailwind-merge": "^2.5.2",
     "tailwind-merge-oc": "npm:tailwind-merge@^3.5.0",
     "use-deep-compare-effect": "^1.8.1",
+    "web-txt2img": "^0.3.1",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
@@ -74,6 +76,7 @@
       "postcss": "^8.5.23"
     },
     "tar": "^8.1.2",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "@xenova/transformers": "$@huggingface/transformers"
   }
 }
