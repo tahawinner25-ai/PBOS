@@ -157,7 +157,7 @@ export function DeviceImageGenerator({ storageReady }: { storageReady: boolean }
           <p className="text-xs text-muted-foreground">It is saved as AI-generated. When you post it, check that the platform’s own “AI-generated” disclosure setting matches.</p>
         </div>
       ) : null}
-      {message ? <Alert variant={message.ok ? 'success' : 'error'} title={message.ok ? 'Done' : 'Could not finish'}>{message.text}</Alert> : null}
+      {message ? <Alert variant={message.ok ? 'success' : 'destructive'} title={message.ok ? 'Done' : 'Could not finish'}>{message.text}</Alert> : null}
     </div>
   );
 }
