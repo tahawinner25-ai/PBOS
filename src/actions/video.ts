@@ -2,8 +2,8 @@
 
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { dbFail, fail, withCreator } from '@/lib/action-helpers';
-import { generateFreeImage } from '@/lib/images/free';
-import { IMAGE_PROMPT_MAX, generateOpenAiImage, type ImageResult } from '@/lib/images/openai';
+import { generateImageChain } from '@/lib/images/chain';
+import { IMAGE_PROMPT_MAX, type ImageResult } from '@/lib/images/openai';
 import { planStoryboard } from '@/lib/storyboard/generate';
 import { sceneImageDailyLimit } from '@/lib/storyboard/limits';
 import { STORYBOARD, SHAPES, isShape, isStyle, picturePrompt, type PlannedStoryboard } from '@/lib/storyboard/plan';
@@ -59,14 +59,9 @@ export async function makeScenePicture(formData: FormData): Promise<ActionResult
     if (bumped.error) return dbFail('makeScenePicture.quota', bumped.error);
     if (Number(bumped.data ?? 0) > sceneImageDailyLimit()) return fail(`You have used today's ${sceneImageDailyLimit()} scene pictures. The allowance resets at midnight UTC.`);
 
-    const free = () => generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
-    let result: ImageResult = process.env.OPENAI_API_KEY
-      ? await generateOpenAiImage({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_IMAGE_MODEL }, { prompt, aspect, quality: 'low' })
-      : await free();
-    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') {
-      await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'openai_fallback', detail: { reason: result.reason, where: 'storyboard' } });
-      result = await free();
-    }
+    const result: ImageResult = await generateImageChain({ prompt, aspect, quality: 'low' }, {
+      onSkip: async (provider, reason) => { await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: `${provider}_fallback`, detail: { reason, where: 'storyboard' } }); },
+    });
     if (!result.ok) {
       await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_failed', detail: { reason: result.reason, where: 'storyboard' } });
       return fail(result.message);
