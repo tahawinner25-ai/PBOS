@@ -4,8 +4,8 @@ import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { dbFail, fail, withCreator } from '@/lib/action-helpers';
-import { generateFreeImage } from '@/lib/images/free';
-import { ASPECTS, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN, generateOpenAiImage, type Aspect, type ImageResult, type Quality } from '@/lib/images/openai';
+import { generateImageChain } from '@/lib/images/chain';
+import { ASPECTS, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN, type Aspect, type ImageResult, type Quality } from '@/lib/images/openai';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/lib/types';
@@ -49,15 +49,10 @@ export async function generateImage(formData: FormData): Promise<ActionResult<{ 
     const used = Number(bumped.data ?? 0);
     if (used > dailyLimit()) return fail(`You have used today's ${dailyLimit()} image generations. The allowance resets at midnight UTC.`);
 
-    // OpenAI when a key is set; the free service when it is not, or when OpenAI fails for a reason other than a refused description.
-    let result: ImageResult = process.env.OPENAI_API_KEY
-      ? await generateOpenAiImage({ apiKey: process.env.OPENAI_API_KEY, model: process.env.OPENAI_IMAGE_MODEL }, { prompt, aspect, quality })
-      : await generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
-    if (!result.ok && process.env.OPENAI_API_KEY && result.reason !== 'refused') {
-      // Record WHY OpenAI was skipped (reason only, never the prompt), so a bad key or missing billing is visible instead of silent.
-      await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'openai_fallback', detail: { reason: result.reason, where: 'library' } });
-      result = await generateFreeImage({ prompt, aspect }, { apiKey: process.env.POLLINATIONS_API_KEY || undefined });
-    }
+    // APInex, then OpenAI, then the free service. A skipped provider is recorded (reason only, never the prompt) so a bad key or empty balance is visible.
+    const result: ImageResult = await generateImageChain({ prompt, aspect, quality }, {
+      onSkip: async (provider, reason) => { await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: `${provider}_fallback`, detail: { reason, where: 'library' } }); },
+    });
     if (!result.ok) {
       await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_failed', detail: { reason: result.reason } });
       return fail(result.message);
