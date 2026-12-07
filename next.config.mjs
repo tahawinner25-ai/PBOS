@@ -38,9 +38,6 @@ const nextConfig = {
     // Only opencut-wasm is compiled by webpack; onnxruntime-web's .wasm is fetched at runtime as a plain file.
     config.module.rules.push({ test: /\.wasm$/, include: /node_modules[\\/]opencut-wasm/, type: 'webassembly/async' });
     config.module.rules.push({ test: /\.wasm$/, include: /node_modules[\\/]onnxruntime-web/, type: 'asset/resource' });
-    // web-txt2img looks for @xenova/transformers first and falls back to @huggingface/transformers. PBOS only ships the second,
-    // so point the first name at it (the old package pulls in unmaintained, vulnerable dependencies).
-    config.resolve.alias = { ...config.resolve.alias, '@xenova/transformers': '@huggingface/transformers' };
     config.output.webassemblyModuleFilename = isServer ? '../static/wasm/[modulehash].wasm' : 'static/wasm/[modulehash].wasm';
     return config;
   },
