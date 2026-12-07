@@ -10,6 +10,7 @@ import { runInstagramJob, uploadLibraryVideoToYouTube } from '@/lib/integrations
 import type { MediaAssetRow, PublishJob } from '@/lib/integrations/types';
 import { validateJob, type JobInput } from '@/lib/integrations/validate';
 import { ALLOWED_UPLOAD_MIME, EXTENSION, MEDIA_MAX_BYTES, sniffMedia } from '@/lib/media-sniff';
+import { cleanDeviceMeta } from '@/lib/images/device';
 import { describeApproval, parseComposer } from '@/lib/publish-form';
 import { rateLimit } from '@/lib/server/rate-limit';
 import type { ActionResult } from '@/lib/types';
@@ -206,7 +207,7 @@ export async function requestMediaUpload(input: { mime: string; bytes: number })
 }
 
 /** Step 2: after the upload, check the stored bytes really are what was claimed, then add it to the library. */
-export async function registerMedia(input: { path: string; label?: string; width?: number; height?: number; duration?: number }): Promise<ActionResult<{ id: string }>> {
+export async function registerMedia(input: { path: string; label?: string; width?: number; height?: number; duration?: number; /** Set when the browser itself generated this picture (on-device model). It is then labelled AI-generated. */ device?: { model: string; prompt: string } }): Promise<ActionResult<{ id: string }>> {
   return withCreator<{ id: string }>(async ({ supabase, profile, user }) => {
     if (typeof input.path !== 'string' || !input.path.startsWith(`${user.id}/`) || input.path.includes('..') || input.path.split('/').length !== 2) return fail('That file is not yours.');
     const db = createAdminClient();
@@ -230,11 +231,14 @@ export async function registerMedia(input: { path: string; label?: string; width
     const sniffed = head ? sniffMedia(head) : null;
     if (!sniffed) { await bucket.remove([input.path]); return fail('That file does not look like a supported image or video, so it was removed.'); }
 
+    const device = input.device === undefined ? null : cleanDeviceMeta(input.device);
+    if (input.device !== undefined && (!device || sniffed.kind !== 'image')) { await bucket.remove([input.path]); return fail('That picture could not be labelled, so it was removed. Try again.'); }
     const row = await supabase.from('media_assets').insert({
-      creator_id: profile.id, kind: sniffed.kind, source: 'upload', storage_path: input.path, mime_type: sniffed.mime, bytes: size,
+      creator_id: profile.id, kind: sniffed.kind, source: device ? 'generated' : 'upload', storage_path: input.path, mime_type: sniffed.mime, bytes: size,
       width: Number.isInteger(input.width) && (input.width as number) > 0 ? input.width : null, height: Number.isInteger(input.height) && (input.height as number) > 0 ? input.height : null,
       duration_s: sniffed.kind === 'video' && typeof input.duration === 'number' && Number.isFinite(input.duration) && input.duration > 0 && input.duration <= 36_000 ? Math.round(input.duration * 100) / 100 : null,
-      label: typeof input.label === 'string' ? input.label.slice(0, 200) : null, ai_generated: false,
+      label: typeof input.label === 'string' ? input.label.slice(0, 200) : null, ai_generated: Boolean(device),
+      ...(device ? { prompt: device.prompt, provider: 'device', model: device.model } : {}),
     }).select('id').single();
     if (row.error) { await bucket.remove([input.path]); return dbFail('registerMedia', row.error); }
     touch();
