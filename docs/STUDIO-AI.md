@@ -80,3 +80,7 @@ PBOS has two agents. The **Agent** (page `/agent`) reads your workspace and plan
 ## Instant answers
 
 "How long is my video?" and "How many clips?" are answered from the timeline in the browser, with no AI call and no change to the edit.
+
+## Speed
+
+The agent can change a clip's speed from 0.25x to 4x (`set_speed`): "slow motion", "2x speed", "speed up clip 2 to 3x", "normal speed". The clip's length on the timeline is its source span divided by the speed, so the whole edit gets longer or shorter and captions are checked against the new length. The voice keeps its pitch. A timeline that already has speed changes is still treated as "complex" and left to manual editing.

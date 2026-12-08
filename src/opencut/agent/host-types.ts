@@ -28,6 +28,8 @@ export interface HostClip {
 	fadeOut?: number;
 	/** Slow push-in: the scale reached at the end of the clip (1 = none). */
 	zoom?: number;
+	/** Playback speed (1 is normal). The clip takes (end - start) / speed seconds on the timeline. */
+	speed?: number;
 }
 
 export interface HostText {

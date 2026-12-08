@@ -145,7 +145,7 @@ test('every new catalog tool is understood by the chat', async () => {
   const wanted: Record<string, 'quick' | 'look'> = {
     cut_first: 'quick', cut_last: 'quick', keep_first: 'quick', remove_clip: 'quick', vertical: 'quick', square: 'quick', wide: 'quick', reverse: 'quick', move_clip: 'quick',
     mute: 'quick', volume_down: 'quick', title: 'quick', hook: 'quick', outro: 'quick', lower_third: 'quick',
-    look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
+    slow_motion: 'quick', speed_up: 'quick', look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
   };
   for (const [id, how] of Object.entries(wanted)) {
     const tool = STUDIO_TOOLS.find((t) => t.id === id);
@@ -176,4 +176,32 @@ test('questions about the timeline are answered instantly and change nothing', a
   const count = quickEdit('how many clips are there', three);
   assert.ok(count && count.kind === 'reply' && /3 clips/.test(count.text));
   assert.ok(infoReply([three[0]], 'count').kind === 'reply');
+});
+
+test('speed: slow motion, fast forward, a number, one clip; the length follows the speed', async () => {
+  const { detectSpeedRequest } = await import('../src/lib/studio/quick-edits');
+  const { validateProposal, snapshotRevision } = await import('../src/lib/studio/edit-proposal');
+  assert.deepEqual(detectSpeedRequest('slow motion'), { speed: 0.5, clip: null });
+  assert.deepEqual(detectSpeedRequest('make it 2x speed'), { speed: 2, clip: null });
+  assert.deepEqual(detectSpeedRequest('speed up clip 2 to 3x'), { speed: 3, clip: 1 });
+  assert.deepEqual(detectSpeedRequest('half speed'), { speed: 0.5, clip: null });
+  assert.equal(detectSpeedRequest('normal speed')?.speed, 1);
+  assert.equal(detectSpeedRequest('slow zoom in'), null);
+  assert.equal(detectSpeedRequest('add a title'), null);
+  const q = quickEdit('slow motion on clip 1', three);
+  assert.ok(q && q.kind === 'edit' && q.operations.length === 1 && q.operations[0].op === 'set_speed');
+  const tooMuch = quickEdit('20x speed', three);
+  assert.ok(tooMuch && tooMuch.kind === 'reply' && /0\.25x to 4x/.test(tooMuch.text));
+  // A real proposal: clip a (10 s) at 2x takes 5 s, so the edit is 20 s, not 25 s.
+  const snap = { aspect: null, clips: three, texts: [], look: null, complex: false };
+  const ok = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 2 }] }, snap);
+  assert.ok(ok.ok && ok.edit.seconds === 20);
+  const slow = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 0.5 }] }, snap);
+  assert.ok(slow.ok && slow.edit.seconds === 35);
+  for (const speed of [0, 0.1, 5, NaN, '2']) {
+    assert.equal(validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed }] }, snap).ok, false, String(speed));
+  }
+  // Captions can use the new, longer timeline.
+  const late = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 0.5 }, { op: 'add_text', text: 'late', start: 30, end: 34 }] }, snap);
+  assert.ok(late.ok && late.edit.texts.length === 1);
 });

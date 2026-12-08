@@ -11,6 +11,7 @@ import { buildCaptionChunks } from "@/opencut/transcription/caption";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
 import { buildElementFromMedia, buildTextElement } from "@/opencut/timeline/element-utils";
+import { buildConstantRetime } from "@/opencut/retime";
 import { captionStyleFor } from "@/lib/studio/caption-style";
 import type { SubtitleStyleOverrides } from "@/opencut/subtitles/types";
 import { SetLookCommand, getLook } from "@/opencut/look/look-store";
@@ -96,14 +97,17 @@ export function createOpenCutHost(): StudioHost {
 			const start = Math.max(0, Math.min(c.start, full));
 			const end = Math.max(start, Math.min(c.end, full));
 			if (end - start < 0.05) continue;
+			// A speed change plays the same source span in span / speed seconds on the timeline (images have no speed).
+			const speed = asset.type === "video" && c.speed && c.speed > 0 && c.speed !== 1 ? c.speed : 1;
+			const onTimeline = (end - start) / speed;
 			const base = buildElementFromMedia({
 				mediaId: asset.id,
 				mediaType: asset.type,
 				name: asset.name,
-				duration: secs(end - start),
+				duration: secs(onTimeline),
 				startTime: secs(at),
 			});
-			const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full) } as typeof base;
+			const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full), ...(speed !== 1 ? { retime: buildConstantRetime({ rate: speed, maintainPitch: true }) } : {}) } as typeof base;
 			if (element.type === "video" && c.volume !== undefined) {
 				if (c.volume <= 0) (element as { isSourceAudioEnabled: boolean }).isSourceAudioEnabled = false;
 				else (element as { params: Record<string, unknown> }).params = { ...element.params, volume: volumeToDb(c.volume) };
@@ -113,11 +117,11 @@ export function createOpenCutHost(): StudioHost {
 			if (c.fadeIn || c.fadeOut || (c.zoom && c.zoom > 1)) {
 				const inserted = allElements().find((e) => !before.has(e.id));
 				if (inserted) {
-					if (c.fadeIn || c.fadeOut) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
-					if (c.zoom && c.zoom > 1) pushIn(inserted.trackId, inserted.id, end - start, c.zoom);
+					if (c.fadeIn || c.fadeOut) fade(inserted.trackId, inserted.id, onTimeline, c.fadeIn ?? 0, c.fadeOut ?? 0);
+					if (c.zoom && c.zoom > 1) pushIn(inserted.trackId, inserted.id, onTimeline, c.zoom);
 				}
 			}
-			at += end - start;
+			at += onTimeline;
 		}
 		return at;
 	}

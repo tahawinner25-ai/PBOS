@@ -25,6 +25,8 @@ export const MAX_VOLUME = 2;
 export const MIN_ZOOM = 1.02;
 export const MAX_ZOOM = 1.6;
 export const MAX_FADE_SECONDS = 2;
+export const MIN_SPEED = 0.25;
+export const MAX_SPEED = 4;
 const EPS = 1e-6;
 
 export type Aspect = '9:16' | '1:1' | '16:9';
@@ -72,9 +74,10 @@ export type EditOperation =
   | { op: 'set_look'; look: LookId | 'none' }
   | { op: 'zoom_clip'; clipId: string; scale: number }
   | { op: 'fade_clip'; clipId: string; fadeIn: number; fadeOut: number }
+  | { op: 'set_speed'; clipId: string; speed: number }
   | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_text'] as const;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -94,6 +97,8 @@ export interface PlannedClip extends SnapshotClip {
   /** Seconds of fade from / to black at the clip's edges. */
   fadeIn?: number;
   fadeOut?: number;
+  /** Playback speed of the clip (1 is normal). The clip's length on the timeline is its source span divided by this. */
+  speed?: number;
 }
 
 export interface PlannedText {
@@ -192,7 +197,9 @@ interface Working {
   lines: string[];
 }
 
-const length = (clips: SnapshotClip[]) => clips.reduce((n, c) => n + (c.end - c.start), 0);
+/** Length of a clip on the timeline: the source span divided by its speed. */
+const clipLen = (c: SnapshotClip & { speed?: number }) => (c.end - c.start) / (c.speed ?? 1);
+const length = (clips: Array<SnapshotClip & { speed?: number }>) => clips.reduce((n, c) => n + clipLen(c), 0);
 
 function clipIndex(w: Working, id: unknown): number {
   return typeof id === 'string' ? w.clips.findIndex((c) => c.id === id) : -1;
@@ -324,6 +331,17 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         clean.push({ op: 'fade_clip', clipId: c.id, fadeIn: c.fadeIn, fadeOut: c.fadeOut });
         break;
       }
+      case 'set_speed': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        if (!isNum(raw.speed) || raw.speed < MIN_SPEED || raw.speed > MAX_SPEED) return bad(i, `the speed must be between ${MIN_SPEED}x and ${MAX_SPEED}x.`);
+        const speed = round3(raw.speed);
+        if (speed === 1) delete w.clips[k].speed; else w.clips[k].speed = speed;
+        const c = w.clips[k];
+        w.lines.push(speed === 1 ? `Play ${label(k)} at normal speed.` : `Play ${label(k)} at ${speed}x speed (${formatSeconds(clipLen(c))} on the timeline).`);
+        clean.push({ op: 'set_speed', clipId: c.id, speed });
+        break;
+      }
       case 'add_text': {
         if (typeof raw.text !== 'string') return bad(i, 'the caption text is missing.');
         const text = cleanText(raw.text);
@@ -350,7 +368,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   }
 
   for (const c of w.clips) {
-    const len = c.end - c.start;
+    const len = clipLen(c);
     if (c.fadeIn !== undefined || c.fadeOut !== undefined) {
       const half = round3(len / 2);
       if (c.fadeIn !== undefined) c.fadeIn = Math.min(c.fadeIn, half);
