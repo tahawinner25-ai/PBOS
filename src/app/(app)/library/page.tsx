@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { EmptyState } from '@/components/empty-state';
-import { DeviceImageGenerator } from '@/components/device-image-generator';
 import { ImageGenerator } from '@/components/image-generator';
 import { MediaGrid, type LibraryItem } from '@/components/media-grid';
 import { MediaUploader } from '@/components/media-uploader';
@@ -47,12 +46,6 @@ export default async function LibraryPage() {
       <Section title="Create an image" description="AI-generated images are labelled as such everywhere in PBOS.">
         <div className="rounded-lg border border-border bg-card p-5">
           <ImageGenerator configured={Boolean(admin)} dailyLimit={dailyLimit} usedToday={(usageRes.data as { units: number } | null)?.units ?? 0} />
-        </div>
-      </Section>
-
-      <Section title="Create an image on your device (free)" description="Runs in your browser with your own graphics chip. Nothing is sent to an AI provider.">
-        <div className="rounded-lg border border-border bg-card p-5">
-          <DeviceImageGenerator storageReady={Boolean(admin)} />
         </div>
       </Section>
 
