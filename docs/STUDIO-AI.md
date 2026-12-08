@@ -76,3 +76,7 @@ PBOS has two agents. The **Agent** (page `/agent`) reads your workspace and plan
 - **Agent → Video tab:** `plan_video` plans a storyboard video; `plan_clip` suggests one AI clip (shot, camera move, mood). The Video tab opens with the description filled in. You agree to send it to the video provider and press Generate. The clip lands in your library labelled AI-generated, and the Agent can then plan an edit, write the caption and set up a post draft.
 - **Studio → Agent:** "Hand to the PBOS Agent" in the Studio's tools menu opens `/agent` with a short note in the message box (length, shape, look, whether captions exist, whether any clip is AI generated). It never contains file names, captions or footage. You read it and press send; the Agent writes the caption and a private draft post, which you approve on the Publish page.
 - **Both agents know each other.** `src/lib/studio/agent-bridge.ts` holds one shared description. The Agent's prompt gets a "your partner: the Studio agent" section built from the Studio's own tool list, so it tells you which Studio tool does what and offers `plan_edit`. In the other direction, when you ask the Studio for a caption, hashtags, a post, a script, hook ideas or a schedule, it offers to open the Agent with a note about that request (same plain-facts note, never footage) instead of guessing. Speech captions stay with the Studio.
+
+## Instant answers
+
+"How long is my video?" and "How many clips?" are answered from the timeline in the browser, with no AI call and no change to the edit.

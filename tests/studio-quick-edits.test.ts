@@ -165,3 +165,15 @@ test('every new catalog tool is understood by the chat', async () => {
   assert.equal(detectLook('High contrast look'), 'high_contrast');
   assert.equal(detectLook('Remove the colour look'), 'none');
 });
+
+test('questions about the timeline are answered instantly and change nothing', async () => {
+  const { detectInfoRequest, infoReply } = await import('../src/lib/studio/quick-edits');
+  assert.equal(detectInfoRequest('how long is my video?'), 'length');
+  assert.equal(detectInfoRequest('how many clips do I have'), 'count');
+  assert.equal(detectInfoRequest('make it longer'), null);
+  const len = quickEdit('how long is my video', three);
+  assert.ok(len && len.kind === 'reply' && /25 s/.test(len.text) && /clip 1: 10 s/.test(len.text));
+  const count = quickEdit('how many clips are there', three);
+  assert.ok(count && count.kind === 'reply' && /3 clips/.test(count.text));
+  assert.ok(infoReply([three[0]], 'count').kind === 'reply');
+});
