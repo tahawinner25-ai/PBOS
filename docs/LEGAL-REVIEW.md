@@ -1,6 +1,6 @@
 # Legal review checklist
 
-The legal pages (`/privacy`, `/terms`, `/cookies`, `/security`, `/data-deletion`, `/accessibility`) describe what PBOS does today. They are **drafts for a qualified lawyer to review**, not legal advice. Each page shows a "Draft pending legal review" notice until you set `LEGAL_REVIEWED = true` in `src/components/legal.tsx` **and** every placeholder variable below is filled in.
+The legal pages (`/privacy`, `/terms`, `/cookies`, `/security`, `/data-deletion`, `/accessibility`) describe what PBOS does today. They are **drafts for a qualified lawyer to review**, not legal advice. The pages no longer show a "Draft pending legal review" banner (removed on the operator's request), so have a lawyer review them and fill in every placeholder variable below before relying on them.
 
 ## 1. Fill in (environment variables)
 
