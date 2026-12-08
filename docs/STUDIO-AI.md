@@ -93,3 +93,7 @@ The agent can add free music or a sound effect (`add_audio`): "add calm lofi mus
 - **What leaves your browser:** the short search words only. No video, audio, file names or frames. The sound file is fetched by the PBOS server from an allowlisted host (Freesound, Wikimedia, ccMixter, Internet Archive, Jamendo), size-capped at 15 MB and checked by its bytes.
 - **Limits:** Openverse's anonymous limit (about 20 requests a minute and 200 a day) is shared by everyone on the server. Register a free app at Openverse and set `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` for more.
 - The Studio's own Sounds panel (which called `/api/sounds/search` before it existed) now works on the same route.
+
+## Blur
+
+"Blur the first 3 seconds" or "blur from 2 to 5 seconds" adds the editor's Blur effect (`add_effect`) over that range. Blur is the only effect the editor's renderer has: its shaders are compiled into the renderer, so more effects (glitch, grain, vignette) need renderer work, not agent work. Colour looks, fades and zoom cover the rest.

@@ -79,6 +79,15 @@ export interface HostAudio {
 	volume: number;
 }
 
+/** A visual effect over a part of the timeline. */
+export interface HostEffect {
+	effect: "blur";
+	/** 1 to 100. */
+	intensity: number;
+	start: number;
+	end: number;
+}
+
 export interface StudioHost {
 	importFile(file: File): Promise<HostAsset | null>;
 	assets(): HostAsset[];
@@ -93,6 +102,8 @@ export interface StudioHost {
 	 * Finds a free (CC0 / public domain) sound for the words, downloads it through PBOS, and puts it on an audio track,
 	 * trimmed to the end of the video. Returns the track's name, or a reason it could not be added. One undo step with the rest.
 	 */
+	/** Adds an effect element (a blur over the picture) for that time range. One undo step with the rest. */
+	addEffect(effect: HostEffect): Promise<boolean>;
 	addSound(audio: HostAudio): Promise<{ ok: true; name: string; seconds: number } | { ok: false; reason: string }>;
 	setAspect(aspect: Aspect): void | Promise<void>;
 	/** Sets (or with null removes) the colour look on the whole video. Joins the undo history. */

@@ -27,6 +27,9 @@ export const MIN_ZOOM = 1.02;
 export const MAX_ZOOM = 1.6;
 export const MAX_FADE_SECONDS = 2;
 export const MAX_NEW_AUDIO = 4;
+export const EFFECT_NAMES = ['blur'] as const;
+export type EffectName = (typeof EFFECT_NAMES)[number];
+export const MAX_NEW_EFFECTS = 4;
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 4;
 const EPS = 1e-6;
@@ -77,10 +80,11 @@ export type EditOperation =
   | { op: 'zoom_clip'; clipId: string; scale: number }
   | { op: 'fade_clip'; clipId: string; fadeIn: number; fadeOut: number }
   | { op: 'set_speed'; clipId: string; speed: number }
+  | { op: 'add_effect'; effect: EffectName; intensity: number; start: number; end: number }
   | { op: 'add_audio'; kind: SoundKind; query: string; start: number; volume: number }
   | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_effect', 'add_text'] as const;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -114,6 +118,16 @@ export interface PlannedText {
   box: boolean;
 }
 
+/** A visual effect over part of the video (today: blur). */
+export interface PlannedEffect {
+  effect: EffectName;
+  /** 1 to 100. */
+  intensity: number;
+  /** Timeline seconds. */
+  start: number;
+  end: number;
+}
+
 /** Music or a sound effect to add. The track is searched and downloaded when the creator applies the proposal. */
 export interface PlannedAudio {
   kind: SoundKind;
@@ -127,6 +141,7 @@ export interface PlannedAudio {
 export interface PlannedEdit {
   clips: PlannedClip[];
   audio: PlannedAudio[];
+  effects: PlannedEffect[];
   aspect: Aspect | null;
   /** Set only when the proposal changes the colour look; null means the look is removed. */
   look?: LookId | null;
@@ -232,7 +247,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   if (!Array.isArray(operations)) return { ok: false, error: 'The proposal has no list of operations.' };
   if (operations.length > MAX_OPERATIONS) return { ok: false, error: `The proposal has more than ${MAX_OPERATIONS} operations.` };
 
-  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], audio: [], lines: [] };
+  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], audio: [], effects: [], lines: [] };
   const clean: EditOperation[] = [];
   const bad = (i: number, why: string): { ok: false; error: string } => ({ ok: false, error: `Operation ${i + 1}: ${why}` });
 
@@ -356,6 +371,21 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         clean.push({ op: 'set_speed', clipId: c.id, speed });
         break;
       }
+      case 'add_effect': {
+        if (!EFFECT_NAMES.includes(raw.effect as EffectName)) return bad(i, `the effect must be one of: ${EFFECT_NAMES.join(', ')}.`);
+        const total = length(w.clips);
+        const start = raw.start === undefined ? 0 : raw.start;
+        const end = raw.end === undefined ? total : raw.end;
+        if (!isNum(start) || !isNum(end) || start < 0 || end <= start || start >= total + EPS) return bad(i, `the effect must start inside the ${formatSeconds(total)} edit and end after it starts.`);
+        const intensity = raw.intensity === undefined ? 15 : raw.intensity;
+        if (!isNum(intensity) || intensity < 1 || intensity > 100) return bad(i, 'the effect intensity must be between 1 and 100.');
+        if (w.effects.length >= MAX_NEW_EFFECTS) return bad(i, `at most ${MAX_NEW_EFFECTS} effects can be added at once.`);
+        const planned: PlannedEffect = { effect: raw.effect as EffectName, intensity: round3(intensity), start: round3(start), end: round3(Math.min(end, total)) };
+        w.effects.push(planned);
+        w.lines.push(`Blur the picture (strength ${planned.intensity}) from ${formatSeconds(planned.start)} to ${formatSeconds(planned.end)}.`);
+        clean.push({ op: 'add_effect', ...planned });
+        break;
+      }
       case 'add_audio': {
         if (!SOUND_KINDS.includes(raw.kind as SoundKind)) return bad(i, 'the sound must be "music" or "sfx".');
         const kind = raw.kind as SoundKind;
@@ -409,7 +439,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   const seconds = length(w.clips);
   // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
   const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));
-  return { ok: true, operations: clean, edit: { clips: w.clips, audio: w.audio.filter((a) => a.start < seconds - EPS), aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
+  return { ok: true, operations: clean, edit: { clips: w.clips, audio: w.audio.filter((a) => a.start < seconds - EPS), effects: w.effects.filter((e) => e.start < seconds - EPS).map((e) => ({ ...e, end: Math.min(e.end, round3(seconds)) })), aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
 }
 
 /* ----------------------------- proposal ----------------------------- */

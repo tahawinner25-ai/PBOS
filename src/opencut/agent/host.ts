@@ -10,14 +10,14 @@ import { insertCaptionChunksAsTextTrack } from "@/opencut/subtitles/insert";
 import { buildCaptionChunks } from "@/opencut/transcription/caption";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
-import { buildElementFromMedia, buildLibraryAudioElement, buildTextElement } from "@/opencut/timeline/element-utils";
+import { buildEffectElement, buildElementFromMedia, buildLibraryAudioElement, buildTextElement } from "@/opencut/timeline/element-utils";
 import { buildConstantRetime } from "@/opencut/retime";
 import { captionStyleFor } from "@/lib/studio/caption-style";
 import type { SubtitleStyleOverrides } from "@/opencut/subtitles/types";
 import { SetLookCommand, getLook } from "@/opencut/look/look-store";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
-import type { Aspect, HostAsset, HostAudio, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
+import type { Aspect, HostAsset, HostAudio, HostEffect, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
 
 const CANVAS: Record<Aspect, { width: number; height: number }> = {
 	"9:16": { width: 1080, height: 1920 },
@@ -206,6 +206,17 @@ export function createOpenCutHost(): StudioHost {
 					startTime: secs(t.start),
 				});
 				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
+			}
+		},
+
+		async addEffect(fx: HostEffect) {
+			try {
+				const base = buildEffectElement({ effectType: fx.effect, startTime: secs(fx.start), duration: secs(Math.max(0.1, fx.end - fx.start)) });
+				const element = { ...base, params: { ...base.params, intensity: fx.intensity } } as typeof base;
+				editor().timeline.insertElement({ element, placement: { mode: "auto", trackType: "effect" } });
+				return true;
+			} catch {
+				return false;
 			}
 		},
 

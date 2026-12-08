@@ -26,7 +26,7 @@ export function studioAbilitiesForAgent(): string {
     const names = STUDIO_TOOLS.filter((t) => t.group === g).map((t) => t.label.toLowerCase());
     return `${TOOL_GROUPS[g]}: ${names.join('; ')}`;
   });
-  return `${groups.join('. ')}. Also: change the frame shape (vertical, square, wide), mute or change volume, cut the first or last seconds, remove or move a clip, add a title, hook, outro or lower third with words the creator gives.`;
+  return `${groups.join('. ')}. Also: change the frame shape (vertical, square, wide), mute or change volume, cut the first or last seconds, remove or move a clip, add a title, hook, outro or lower third with words the creator gives, change a clip's speed (slow motion, fast forward), add free CC0 music or a sound effect (found by search words when the creator applies it), and blur the picture for part of the video.`;
 }
 
 /**

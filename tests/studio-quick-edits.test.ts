@@ -145,7 +145,7 @@ test('every new catalog tool is understood by the chat', async () => {
   const wanted: Record<string, 'quick' | 'look'> = {
     cut_first: 'quick', cut_last: 'quick', keep_first: 'quick', remove_clip: 'quick', vertical: 'quick', square: 'quick', wide: 'quick', reverse: 'quick', move_clip: 'quick',
     mute: 'quick', volume_down: 'quick', title: 'quick', hook: 'quick', outro: 'quick', lower_third: 'quick',
-    add_music: 'quick', add_sfx: 'quick', slow_motion: 'quick', speed_up: 'quick', look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
+    blur: 'quick', add_music: 'quick', add_sfx: 'quick', slow_motion: 'quick', speed_up: 'quick', look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
   };
   for (const [id, how] of Object.entries(wanted)) {
     const tool = STUDIO_TOOLS.find((t) => t.id === id);
@@ -229,4 +229,23 @@ test('music and sound effects: requests, validation, and what is sent', async ()
   for (const o of badOps) assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: [o] }, snap).ok, false, JSON.stringify(o));
   const many = Array.from({ length: 5 }, () => ({ op: 'add_audio', kind: 'sfx', query: 'pop sound', start: 1 }));
   assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: many }, snap).ok, false);
+});
+
+test('blur: requests and validation', async () => {
+  const { detectBlurRequest } = await import('../src/lib/studio/quick-edits');
+  const { validateProposal, snapshotRevision } = await import('../src/lib/studio/edit-proposal');
+  assert.deepEqual(detectBlurRequest('blur the first 3 seconds'), { start: 0, end: 3 });
+  assert.deepEqual(detectBlurRequest('blur from 2 to 5 seconds'), { start: 2, end: 5 });
+  assert.deepEqual(detectBlurRequest('blur the video'), { start: 0, end: null });
+  assert.equal(detectBlurRequest('blur the background'), null);
+  assert.equal(detectBlurRequest('add a title'), null);
+  const q = quickEdit('blur the first 3 seconds', three);
+  assert.ok(q && q.kind === 'edit' && q.operations[0].op === 'add_effect');
+  const snap = { aspect: null, clips: three, texts: [], look: null, complex: false };
+  const rev = snapshotRevision(snap);
+  const ok = validateProposal({ version: 1, revision: rev, summary: 'x', operations: [{ op: 'add_effect', effect: 'blur', start: 0, end: 99 }] }, snap);
+  assert.ok(ok.ok && ok.edit.effects[0].end === 25 && ok.edit.effects[0].intensity === 15);
+  for (const o of [{ op: 'add_effect', effect: 'glitch' }, { op: 'add_effect', effect: 'blur', start: 5, end: 2 }, { op: 'add_effect', effect: 'blur', intensity: 500 }, { op: 'add_effect', effect: 'blur', start: 40, end: 50 }]) {
+    assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: [o] }, snap).ok, false, JSON.stringify(o));
+  }
 });

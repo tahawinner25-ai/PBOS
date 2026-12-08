@@ -62,6 +62,26 @@ export function speedEdit(clips: SnapshotClip[], want: { speed: number; clip: nu
   return { kind: 'edit', summary: `${what}: ${want.clip === null ? (clips.length === 1 ? 'the clip' : `all ${clips.length} clips`) : `clip ${want.clip + 1}`}. The video gets ${want.speed < 1 ? 'longer' : want.speed > 1 ? 'shorter' : 'its normal length'}; the voice keeps its pitch.`, operations };
 }
 
+/* ------------------------------- blur ------------------------------- */
+
+/** "blur the video", "blur the first 3 seconds", "blur from 2 to 5 seconds". */
+export function detectBlurRequest(text: string): { start: number; end: number | null } | null {
+  const t = text.toLowerCase();
+  if (!/\b(blur|blurry|defocus)\b/.test(t) || /\bbackground\b/.test(t)) return null;
+  const range = t.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:to|until|-)\s*(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\b/);
+  if (range) return { start: parseFloat(range[1]), end: parseFloat(range[2]) };
+  const first = t.match(/\bfirst\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b/);
+  if (first) return { start: 0, end: parseFloat(first[1]) };
+  return { start: 0, end: null };
+}
+
+export function blurEdit(clips: SnapshotClip[], want: { start: number; end: number | null }): QuickEdit {
+  const t = total(clips);
+  const end = want.end === null ? t : Math.min(want.end, t);
+  if (want.start >= t || end <= want.start) return { kind: 'reply', text: `The video is ${Math.round(t * 10) / 10} s long, so that blur range does not fit.` };
+  return { kind: 'edit', summary: `Blur the whole picture from ${round3(want.start)} s to ${round3(end)} s. Blur is the only effect the Studio has; it softens everything in the frame, not just the background.`, operations: [{ op: 'add_effect', effect: 'blur', intensity: 15, start: want.start, end }] };
+}
+
 /* ------------------------------- music and sound effects ------------------------------- */
 
 const SFX_WORDS = ['whoosh', 'swoosh', 'pop', 'click', 'ding', 'boom', 'explosion', 'applause', 'clap', 'laugh', 'laughter', 'camera', 'shutter', 'notification', 'transition', 'riser', 'impact', 'swish', 'bell', 'beep', 'record scratch', 'drum roll', 'cheer', 'whistle', 'glitch', 'typing', 'cash register', 'door', 'thunder', 'rain'];
@@ -305,6 +325,9 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
 
   const info = detectInfoRequest(text);
   if (info) return infoReply(clips, info);
+
+  const blur = detectBlurRequest(text);
+  if (blur) return blurEdit(clips, blur);
 
   const sound = detectSoundRequest(text);
   if (sound) return soundEdit(clips, sound);

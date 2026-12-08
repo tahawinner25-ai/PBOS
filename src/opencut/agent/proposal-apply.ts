@@ -4,7 +4,7 @@
 // that point nothing is changed; if the editor fails half way, the single step is undone.
 
 import { snapshotRevision, validateProposal, type EditProposal, type EditSnapshot } from "@/lib/studio/edit-proposal";
-import type { HostAudio, HostClip, HostText, StudioHost } from "./host-types";
+import type { HostEffect, HostAudio, HostClip, HostText, StudioHost } from "./host-types";
 
 /** The numbers the model may see (no file names), plus what the browser needs to find the source files again. */
 export interface TimelineView {
@@ -41,7 +41,7 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 	const { edit } = checked;
 	if (proposal.operations.length === 0) return { ok: false, error: "This proposal changes nothing." };
 
-	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text" && o.op !== "set_look" && o.op !== "add_audio");
+	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text" && o.op !== "set_look" && o.op !== "add_audio" && o.op !== "add_effect");
 	const hostClips: HostClip[] = [];
 	for (const c of edit.clips) {
 		const assetId = view.assetByClip.get(c.origin);
@@ -72,6 +72,11 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 			if (texts.length) {
 				touched = true;
 				await host.addTexts(texts);
+			}
+			for (const fx of edit.effects) {
+				const added = await host.addEffect({ effect: fx.effect, intensity: fx.intensity, start: fx.start, end: fx.end } satisfies HostEffect);
+				if (added) touched = true;
+				else notes.push("Could not add the blur effect.");
 			}
 			for (const sound of sounds) {
 				const added = await host.addSound(sound);

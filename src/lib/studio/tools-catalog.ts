@@ -51,6 +51,7 @@ export const STUDIO_TOOLS: StudioTool[] = [
   { id: 'speed_up', group: 'look', label: 'Speed up', description: 'Plays the video faster. Say the speed, for example "2x speed", or a clip number.', prompt: '', needsAi: false, needsClips: true, example: 'Speed up clip 2 to 2x' },
   { id: 'add_music', group: 'look', label: 'Add background music', description: 'Finds free music (no credit needed) and puts it quietly under the video. Say a style, for example "calm lofi".', prompt: '', needsAi: false, needsClips: true, example: 'Add calm lofi music' },
   { id: 'add_sfx', group: 'look', label: 'Add a sound effect', description: 'Finds a free sound effect. Say what and when, for example "whoosh at 3 seconds".', prompt: '', needsAi: false, needsClips: true, example: 'Add a whoosh sound at 3 seconds' },
+  { id: 'blur', group: 'look', label: 'Blur', description: 'Softens the whole picture. Say when, for example "blur the first 3 seconds".', prompt: '', needsAi: false, needsClips: true, example: 'Blur the first 3 seconds' },
   { id: 'fade', group: 'look', label: 'Fade in and out', description: 'Fades from and to black.', prompt: 'Fade in and out', needsAi: false, needsClips: true },
   { id: 'zoom', group: 'look', label: 'Slow zoom in', description: 'A gentle push-in on the clip.', prompt: 'Slow zoom in', needsAi: false, needsClips: true },
   { id: 'look_cinematic', group: 'look', label: 'Cinematic look', description: 'Teal-and-orange style grade.', prompt: 'Cinematic look', needsAi: false, needsClips: true },
