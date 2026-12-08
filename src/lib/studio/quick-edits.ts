@@ -4,6 +4,7 @@
  * Pure. It only reads the clip numbers and builds operations; every operation still goes through the normal
  * validation (`validateProposal`), and the creator still has to press Apply. No media, names or text leave the browser.
  */
+import { cleanSoundQuery, type SoundKind } from './sounds';
 import { cleanText, MAX_TEXT_CHARS, MAX_SPEED, MAX_VOLUME, MIN_CLIP_SECONDS, MIN_SPEED, type Aspect, type EditOperation, type SnapshotClip } from './edit-proposal';
 
 export type QuickEdit =
@@ -59,6 +60,45 @@ export function speedEdit(clips: SnapshotClip[], want: { speed: number; clip: nu
   const operations: EditOperation[] = targets.map((c) => ({ op: 'set_speed', clipId: c.id, speed: want.speed }));
   const what = want.speed === 1 ? 'Play at normal speed' : want.speed < 1 ? `Slow down to ${want.speed}x` : `Speed up to ${want.speed}x`;
   return { kind: 'edit', summary: `${what}: ${want.clip === null ? (clips.length === 1 ? 'the clip' : `all ${clips.length} clips`) : `clip ${want.clip + 1}`}. The video gets ${want.speed < 1 ? 'longer' : want.speed > 1 ? 'shorter' : 'its normal length'}; the voice keeps its pitch.`, operations };
+}
+
+/* ------------------------------- music and sound effects ------------------------------- */
+
+const SFX_WORDS = ['whoosh', 'swoosh', 'pop', 'click', 'ding', 'boom', 'explosion', 'applause', 'clap', 'laugh', 'laughter', 'camera', 'shutter', 'notification', 'transition', 'riser', 'impact', 'swish', 'bell', 'beep', 'record scratch', 'drum roll', 'cheer', 'whistle', 'glitch', 'typing', 'cash register', 'door', 'thunder', 'rain'];
+
+/** "add music", "add calm lofi music", "add a whoosh sound at 3 seconds". Null when the message is not about sound. */
+export function detectSoundRequest(text: string): { kind: SoundKind; query: string; start: number } | null {
+  const t = text.toLowerCase().trim();
+  if (!/\b(add|put|use|want|need|include|insert|play|give me)\b/.test(t) && !/\b(background music|soundtrack|sound effect|sfx)\b/.test(t)) return null;
+  const at = t.match(/\bat\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\b/);
+  const start = at ? Math.min(parseFloat(at[1]), 3600) : 0;
+  if (/\b(sound effect|sfx|sound)\b/.test(t) || SFX_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(t))) {
+    if (/\bmusic\b|\bsoundtrack\b|\bsong\b/.test(t) && !/\bsound effect|sfx\b/.test(t)) return musicRequest(t, start);
+    const named = SFX_WORDS.find((w) => new RegExp(`\\b${w}\\b`).test(t));
+    const m = t.match(/\b(?:add|put|use|insert|play|give me)\s+(?:a|an|the|some)?\s*([a-z' -]{2,40}?)\s+(?:sound effect|sound|sfx)\b/);
+    const query = cleanSoundQuery(named ?? m?.[1] ?? '');
+    return query ? { kind: 'sfx', query, start } : null;
+  }
+  if (/\b(music|soundtrack|song|beat|lofi|lo-fi)\b/.test(t)) return musicRequest(t, start);
+  return null;
+}
+
+function musicRequest(t: string, start: number): { kind: SoundKind; query: string; start: number } | null {
+  const m = t.match(/\b(?:add|put|use|want|need|include|insert|play|give me)\s+(?:some|a|an|the)?\s*([a-z' -]{0,40}?)\s*(?:background music|music|soundtrack|song|beat)\b/);
+  const style = (m?.[1] ?? '').replace(/\b(background|nice|good|some)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const query = cleanSoundQuery(style ? `${style} music` : 'background music instrumental');
+  return query ? { kind: 'music', query, start } : null;
+}
+
+export function soundEdit(clips: SnapshotClip[], want: { kind: SoundKind; query: string; start: number }): QuickEdit {
+  const t = total(clips);
+  if (want.start >= t) return { kind: 'reply', text: `The video is ${Math.round(t * 10) / 10} s long, so a sound cannot start at ${want.start} s.` };
+  const volume = want.kind === 'music' ? 0.2 : 0.8;
+  return {
+    kind: 'edit',
+    summary: `${want.kind === 'music' ? 'Add background music' : 'Add a sound effect'} for “${want.query}” at ${want.start} s, volume ${Math.round(volume * 100)}%. PBOS searches a free library of CC0 / public-domain sounds (no credit needed) when you press Apply; only these search words are sent.`,
+    operations: [{ op: 'add_audio', kind: want.kind, query: want.query, start: want.start, volume }],
+  };
 }
 
 /* ------------------------------- questions about the timeline ------------------------------- */
@@ -265,6 +305,9 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
 
   const info = detectInfoRequest(text);
   if (info) return infoReply(clips, info);
+
+  const sound = detectSoundRequest(text);
+  if (sound) return soundEdit(clips, sound);
 
   const textReq = detectTextRequest(text);
   if (textReq) return textEdit(clips, textReq);

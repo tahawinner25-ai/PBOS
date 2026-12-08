@@ -84,3 +84,12 @@ PBOS has two agents. The **Agent** (page `/agent`) reads your workspace and plan
 ## Speed
 
 The agent can change a clip's speed from 0.25x to 4x (`set_speed`): "slow motion", "2x speed", "speed up clip 2 to 3x", "normal speed". The clip's length on the timeline is its source span divided by the speed, so the whole edit gets longer or shorter and captions are checked against the new length. The voice keeps its pitch. A timeline that already has speed changes is still treated as "complex" and left to manual editing.
+
+## Music and sound effects
+
+The agent can add free music or a sound effect (`add_audio`): "add calm lofi music", "add a whoosh sound at 3 seconds". Nothing is chosen until you press Apply: PBOS then searches Openverse (which indexes Freesound and Wikimedia) through `/api/sounds/search`, downloads the best match through `/api/sounds/audio`, and places it on an audio track, trimmed to the end of the video (music 20% volume, effects 80% by default), as one undo step with the rest.
+
+- **Licences:** only CC0 and public-domain sounds are offered, so no credit line is needed in a post. Fewer tracks are available than with CC BY, and music in particular may return nothing for a very specific style: the agent then says so and you can try other words.
+- **What leaves your browser:** the short search words only. No video, audio, file names or frames. The sound file is fetched by the PBOS server from an allowlisted host (Freesound, Wikimedia, ccMixter, Internet Archive, Jamendo), size-capped at 15 MB and checked by its bytes.
+- **Limits:** Openverse's anonymous limit (about 20 requests a minute and 200 a day) is shared by everyone on the server. Register a free app at Openverse and set `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` for more.
+- The Studio's own Sounds panel (which called `/api/sounds/search` before it existed) now works on the same route.

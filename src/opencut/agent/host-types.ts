@@ -69,6 +69,16 @@ export interface HostTimeline {
 	complex: boolean;
 }
 
+/** Music or a sound effect for the host to find, download and place. */
+export interface HostAudio {
+	kind: "music" | "sfx";
+	query: string;
+	/** Timeline seconds. */
+	start: number;
+	/** 0.02 to 1. */
+	volume: number;
+}
+
 export interface StudioHost {
 	importFile(file: File): Promise<HostAsset | null>;
 	assets(): HostAsset[];
@@ -79,6 +89,11 @@ export interface StudioHost {
 	/** Replace only the video and image clips with these, laid end to end. Captions, audio and everything else stay. Returns the new length. */
 	replaceClips(clips: HostClip[]): Promise<number>;
 	addTexts(texts: HostText[]): Promise<void>;
+	/**
+	 * Finds a free (CC0 / public domain) sound for the words, downloads it through PBOS, and puts it on an audio track,
+	 * trimmed to the end of the video. Returns the track's name, or a reason it could not be added. One undo step with the rest.
+	 */
+	addSound(audio: HostAudio): Promise<{ ok: true; name: string; seconds: number } | { ok: false; reason: string }>;
 	setAspect(aspect: Aspect): void | Promise<void>;
 	/** Sets (or with null removes) the colour look on the whole video. Joins the undo history. */
 	setLook(look: LookId | null): void;

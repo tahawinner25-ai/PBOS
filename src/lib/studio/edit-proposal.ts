@@ -12,6 +12,7 @@
  */
 
 import { LOOK_IDS, LOOKS, isLookId, type LookId } from './looks';
+import { cleanSoundQuery, SOUND_KINDS, type SoundKind } from './sounds';
 
 export const PROPOSAL_VERSION = 1;
 export const MAX_OPERATIONS = 24;
@@ -25,6 +26,7 @@ export const MAX_VOLUME = 2;
 export const MIN_ZOOM = 1.02;
 export const MAX_ZOOM = 1.6;
 export const MAX_FADE_SECONDS = 2;
+export const MAX_NEW_AUDIO = 4;
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 4;
 const EPS = 1e-6;
@@ -75,9 +77,10 @@ export type EditOperation =
   | { op: 'zoom_clip'; clipId: string; scale: number }
   | { op: 'fade_clip'; clipId: string; fadeIn: number; fadeOut: number }
   | { op: 'set_speed'; clipId: string; speed: number }
+  | { op: 'add_audio'; kind: SoundKind; query: string; start: number; volume: number }
   | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_text'] as const;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -111,8 +114,19 @@ export interface PlannedText {
   box: boolean;
 }
 
+/** Music or a sound effect to add. The track is searched and downloaded when the creator applies the proposal. */
+export interface PlannedAudio {
+  kind: SoundKind;
+  query: string;
+  /** Timeline seconds. */
+  start: number;
+  /** 0.02 to 1, relative to full volume. */
+  volume: number;
+}
+
 export interface PlannedEdit {
   clips: PlannedClip[];
+  audio: PlannedAudio[];
   aspect: Aspect | null;
   /** Set only when the proposal changes the colour look; null means the look is removed. */
   look?: LookId | null;
@@ -218,7 +232,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   if (!Array.isArray(operations)) return { ok: false, error: 'The proposal has no list of operations.' };
   if (operations.length > MAX_OPERATIONS) return { ok: false, error: `The proposal has more than ${MAX_OPERATIONS} operations.` };
 
-  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], lines: [] };
+  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], audio: [], lines: [] };
   const clean: EditOperation[] = [];
   const bad = (i: number, why: string): { ok: false; error: string } => ({ ok: false, error: `Operation ${i + 1}: ${why}` });
 
@@ -342,6 +356,23 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         clean.push({ op: 'set_speed', clipId: c.id, speed });
         break;
       }
+      case 'add_audio': {
+        if (!SOUND_KINDS.includes(raw.kind as SoundKind)) return bad(i, 'the sound must be "music" or "sfx".');
+        const kind = raw.kind as SoundKind;
+        const query = cleanSoundQuery(raw.query);
+        if (!query) return bad(i, 'the sound needs 2 to 60 letters or numbers to search for, for example "calm lofi" or "whoosh".');
+        const total = length(w.clips);
+        const start = raw.start === undefined ? 0 : raw.start;
+        if (!isNum(start) || start < 0 || start >= total + EPS) return bad(i, `the sound must start inside the ${formatSeconds(total)} edit.`);
+        const volume = raw.volume === undefined ? (kind === 'music' ? 0.2 : 0.8) : raw.volume;
+        if (!isNum(volume) || volume < 0.02 || volume > 1) return bad(i, 'the sound volume must be between 0.02 and 1.');
+        if (w.audio.length >= MAX_NEW_AUDIO) return bad(i, `at most ${MAX_NEW_AUDIO} sounds can be added at once.`);
+        const planned: PlannedAudio = { kind, query, start: round3(start), volume: round3(volume) };
+        w.audio.push(planned);
+        w.lines.push(`${kind === 'music' ? 'Add background music' : 'Add a sound effect'} (“${query}”, a free no-credit-needed sound found when you apply this) at ${formatSeconds(planned.start)}, volume ${Math.round(planned.volume * 100)}%.`);
+        clean.push({ op: 'add_audio', ...planned });
+        break;
+      }
       case 'add_text': {
         if (typeof raw.text !== 'string') return bad(i, 'the caption text is missing.');
         const text = cleanText(raw.text);
@@ -378,7 +409,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   const seconds = length(w.clips);
   // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
   const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));
-  return { ok: true, operations: clean, edit: { clips: w.clips, aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
+  return { ok: true, operations: clean, edit: { clips: w.clips, audio: w.audio.filter((a) => a.start < seconds - EPS), aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
 }
 
 /* ----------------------------- proposal ----------------------------- */
