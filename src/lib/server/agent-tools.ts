@@ -17,7 +17,7 @@ import { validateJob } from '@/lib/integrations/validate';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { searchEmailsAs } from '@/lib/integrations/gmail';
-import { checkAllowance } from '@/lib/server/allowance';
+import { checkAllowance, usageSummary } from '@/lib/server/allowance';
 
 /**
  * The agent's tools, bound to one signed-in creator. Reads query only that creator's rows (explicit creator_id
@@ -92,6 +92,20 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
       if (error) { console.error('[agent] get_record', a.kind, error.code); return bad(DB_ERROR); }
       if (!data) return bad(`No ${a.kind.replace('_', ' ')} record with that id. Use an id from list_records.`);
       return { ok: true, text: recordResult(a.kind, data as unknown as Record<string, unknown>, viewCtx()) };
+    },
+
+    get_usage: async () => {
+      const admin = createAdminClient();
+      if (!admin) return bad('Usage cannot be read on this deployment (file storage and usage counting are not set up).');
+      const u = await usageSummary(admin, profile.id, env.now());
+      return {
+        ok: true,
+        text: JSON.stringify({
+          plan: u.plan,
+          allowances: u.rows.map((r) => ({ feature: r.label, used: r.used, limit: r.limit === null ? 'no weekly or monthly cap' : r.limit, left: r.limit === null ? null : Math.max(0, r.limit - r.used), per: r.period, resets_on: r.resetsOn })),
+          note: 'A small daily safety cap also applies to every plan.',
+        }),
+      };
     },
 
     get_connections: async () => {

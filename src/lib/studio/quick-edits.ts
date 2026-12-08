@@ -32,6 +32,24 @@ function clipNumber(text: string): number | null {
   return null;
 }
 
+/* ------------------------------- questions about the timeline ------------------------------- */
+
+/** "how long is my video", "how many clips". Answered from the timeline itself: no AI call, nothing changes. */
+export function detectInfoRequest(text: string): 'length' | 'count' | null {
+  if (/\bhow\s+(long|many\s+(?:seconds|minutes))\b/i.test(text) && /\b(video|edit|timeline|it|this|total|now|so far)\b/i.test(text)) return 'length';
+  if (/\bhow\s+many\s+clips?\b/i.test(text)) return 'count';
+  return null;
+}
+
+export function infoReply(clips: SnapshotClip[], kind: 'length' | 'count'): QuickEdit {
+  const t = total(clips);
+  const mins = Math.floor(t / 60);
+  const length = mins > 0 ? `${mins} min ${Math.round(t - mins * 60)} s` : `${round3(Math.round(t * 10) / 10)} s`;
+  if (kind === 'count') return { kind: 'reply', text: `There ${clips.length === 1 ? 'is 1 clip' : `are ${clips.length} clips`} on the timeline, ${length} in total.` };
+  const per = clips.length > 1 ? ` (${clips.map((c, i) => `clip ${i + 1}: ${round3(Math.round(len(c) * 10) / 10)} s`).join(', ')})` : '';
+  return { kind: 'reply', text: `The video is ${length} long${per}. Instagram Reels and YouTube Shorts work best at 60 seconds or less.` };
+}
+
 /* ------------------------------- frame shape ------------------------------- */
 
 export function detectAspectRequest(text: string): Aspect | null {
@@ -215,6 +233,9 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
   if (clips.length === 0) return null;
   const words = text.trim().split(/\s+/).length;
   if (words > 18) return null; // long, free-form requests belong to the AI planner
+
+  const info = detectInfoRequest(text);
+  if (info) return infoReply(clips, info);
 
   const textReq = detectTextRequest(text);
   if (textReq) return textEdit(clips, textReq);

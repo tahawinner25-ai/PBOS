@@ -32,7 +32,7 @@ import type { ToolSchema } from '../tool-llm';
 export type Tier = 'read' | 'create' | 'change';
 
 export type ToolName =
-  | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'web_search' | 'search_youtube' | 'search_emails'
+  | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'get_usage' | 'web_search' | 'search_youtube' | 'search_emails'
   | 'create_idea' | 'write_script' | 'add_hook_variants' | 'create_publish_draft' | 'generate_image' | 'draft_ad' | 'write_draft' | 'log_post'
   | 'plan_video' | 'plan_edit' | 'plan_clip' | 'add_deal' | 'add_invoice'
   | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit';
@@ -128,6 +128,14 @@ const getConnections: ToolSpec<Record<string, never>> = {
   input: { type: 'object', properties: {}, additionalProperties: false },
   parse: (raw) => withSchema(raw ?? {}, [], () => good({} as Record<string, never>)),
   summary: () => 'Checked which accounts are connected',
+};
+
+const getUsage: ToolSpec<Record<string, never>> = {
+  name: 'get_usage', tier: 'read', href: '/billing',
+  description: 'The creator’s plan (Free, Pro or Max) and how much of each allowance they have used this week or month (AI images, scene pictures, agent requests, renders, emails, searches). Call it before a batch of images or renders, or when they ask what they have left, so you do not start work that will be refused.',
+  input: { type: 'object', properties: {}, additionalProperties: false },
+  parse: (raw) => withSchema(raw ?? {}, [], () => good({} as Record<string, never>)),
+  summary: () => 'Checked the plan and what is left',
 };
 
 export const SEARCH_QUERY_MAX = 200;
@@ -761,7 +769,7 @@ const searchEmails: ToolSpec<SearchEmailsArgs> = {
 };
 
 export const TOOLS: ReadonlyArray<ToolSpec<any>> = [
-  getOverview, listRecords, getRecord, getConnections, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
+  getOverview, listRecords, getRecord, getConnections, getUsage, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
   createIdea, writeScript, addHookVariants, createPublishDraft, generateImage, renderEdit, draftAd, writeDraft, logPost,
   planVideo, planEdit, planClip, addDeal, addInvoice,
   moveDeal, setInvoiceStatus, setIdeaStatus, scheduleIdea, logMetrics, sendEmail, publishPost, updateIdea, updateDeal,
