@@ -223,6 +223,8 @@ interface Working {
   aspect: Aspect | null;
   look?: LookId | null;
   texts: PlannedText[];
+  audio: PlannedAudio[];
+  effects: PlannedEffect[];
   lines: string[];
 }
 
