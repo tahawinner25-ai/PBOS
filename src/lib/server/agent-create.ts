@@ -11,7 +11,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { renderEdit } from '@/lib/server/render';
 import type { ToolRunResult } from '@/lib/agent/runner';
-import type { AddDealArgs, AddInvoiceArgs, CreateIdeaArgs, HookVariantsArgs, LogPostArgs, PlanClipArgs, PlanEditArgs, PlanVideoArgs, RenderEditArgs, PublishDraftArgs, WriteScriptArgs, DraftAdArgs, GenerateImageArgs } from '@/lib/agent/tools/specs';
+import type { QueueStudioOrderArgs, AddDealArgs, AddInvoiceArgs, CreateIdeaArgs, HookVariantsArgs, LogPostArgs, PlanClipArgs, PlanEditArgs, PlanVideoArgs, RenderEditArgs, PublishDraftArgs, WriteScriptArgs, DraftAdArgs, GenerateImageArgs } from '@/lib/agent/tools/specs';
 import type { CreatorContext } from '@/lib/auth';
 import { checkAllowance } from '@/lib/server/allowance';
 
@@ -129,6 +129,15 @@ export async function createPostFor(a: LogPostArgs): Promise<ToolRunResult> {
  * A storyboard plan is only words, so there is nothing to write to a table: the plan lives on the agent's own activity
  * row (the runner stores the validated arguments) and the card links to /video?plan=<that row's id>.
  */
+export async function queueStudioOrderFor({ supabase, profile }: CreatorContext, a: QueueStudioOrderArgs): Promise<ToolRunResult> {
+  const open = await supabase.from('studio_orders').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('status', 'queued');
+  if (open.error) return bad('The work order could not be saved. Nothing was queued.');
+  if ((open.count ?? 0) >= 10) return bad('There are already 10 work orders waiting in the Studio. Tell the creator to run or dismiss some first.');
+  const { data, error } = await supabase.from('studio_orders').insert({ creator_id: profile.id, brief: a.brief }).select('id').single();
+  if (error || !data) return bad('The work order could not be saved. Nothing was queued.');
+  return made('studio_order', (data as { id: string }).id, '/studio', { note: 'Waiting in the Studio. The creator opens it there, presses Run and reviews the plan. Nothing has been edited yet.' });
+}
+
 export async function planVideoFor(a: PlanVideoArgs): Promise<ToolRunResult> {
   return {
     ok: true,

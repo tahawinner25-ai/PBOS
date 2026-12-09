@@ -3,9 +3,9 @@
 // The Studio's assistant: import video and chat, and the agent edits the timeline itself.
 // It also carries the two PBOS hooks: videos from the creator's library, and an edit planned by PBOS's own agent.
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { signedVideoUrl } from "@/actions/studio";
+import { listStudioOrders, settleStudioOrder, signedVideoUrl, type StudioOrder } from "@/actions/studio";
 import { LOCAL_FILE_MAX_BYTES, type LibraryVideo, type StudioPlan } from "@/lib/studio/types";
 import { Button } from "@/opencut/components/ui/button";
 import { cn } from "@/opencut/utils/ui";
@@ -89,6 +89,12 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [planLoaded, setPlanLoaded] = useState(false);
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
+	const [orders, setOrders] = useState<StudioOrder[]>([]);
+	useEffect(() => {
+		let alive = true;
+		void listStudioOrders().then((r) => { if (alive && r.ok && r.data) setOrders(r.data.orders); }).catch(() => {});
+		return () => { alive = false; };
+	}, []);
 	const generatePrompt = useRef<string | null>(null);
 	const agentAsk = useRef<string | null>(null);
 	const captionPrefs = useRef<CaptionPrefs>(DEFAULT_CAPTION_PREFS);
@@ -471,6 +477,22 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			</div>
 
 			<ProposalPanel host={host} />
+
+			{orders.length > 0 ? (
+				<div className="border-t px-3 py-2 text-xs">
+					<p className="font-medium">Work orders from your agent ({orders.length})</p>
+					<ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
+						{orders.map((o) => (
+							<li key={o.id} className="flex items-center justify-between gap-2">
+								<span className="min-w-0 flex-1 break-words">{o.brief}</span>
+								<Button size="sm" disabled={Boolean(busy)} onClick={() => { setOrders((cur) => cur.filter((x) => x.id !== o.id)); void settleStudioOrder(o.id, "done"); void say(o.brief); }}>Run</Button>
+								<Button size="sm" variant="outline" onClick={() => { setOrders((cur) => cur.filter((x) => x.id !== o.id)); void settleStudioOrder(o.id, "dismissed"); }}>Dismiss</Button>
+							</li>
+						))}
+					</ul>
+					<p className="text-muted-foreground mt-1">Run sends the order to the assistant like a message. It shows a plan first and changes nothing until you press Apply.</p>
+				</div>
+			) : null}
 
 			{library.length > 0 ? (
 				<details className="border-t px-3 py-2 text-xs">

@@ -1,6 +1,6 @@
 import 'server-only';
 import { verifyRecord } from '@/lib/agent/verify';
-import { createAd, createDealFor, createDraftJob, createIdeaFor, createImageFor, createInvoiceFor, createPostFor, planClipFor, planEditFor, renderEditFor, planVideoFor, saveIdeaScript, saveIdeaVariants } from './agent-create';
+import { createAd, createDealFor, createDraftJob, createIdeaFor, createImageFor, createInvoiceFor, createPostFor, planClipFor, planEditFor, queueStudioOrderFor, renderEditFor, planVideoFor, saveIdeaScript, saveIdeaVariants } from './agent-create';
 import { buildOverview } from '@/lib/agent/overview';
 import { staticProfileContext } from '@/lib/agent/prompt';
 import { SELECT_COLUMNS, TABLE, listResult, recordResult, type ViewCtx } from '@/lib/agent/read-views';
@@ -186,6 +186,7 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
     plan_video: (a) => planVideoFor(a),
     plan_edit: (a) => planEditFor(env.ctx, a),
     plan_clip: (a) => planClipFor(a),
+    queue_studio_order: verified((a) => queueStudioOrderFor(env.ctx, a)),
     render_edit: verified((a) => renderEditFor(env.ctx, a)),
     add_deal: verified((a) => createDealFor(a)),
     add_invoice: verified((a) => createInvoiceFor(env.ctx, a)),

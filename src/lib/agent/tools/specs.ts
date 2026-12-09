@@ -34,7 +34,7 @@ export type Tier = 'read' | 'create' | 'change';
 export type ToolName =
   | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'get_usage' | 'web_search' | 'search_youtube' | 'search_emails'
   | 'create_idea' | 'write_script' | 'add_hook_variants' | 'create_publish_draft' | 'generate_image' | 'draft_ad' | 'write_draft' | 'log_post'
-  | 'plan_video' | 'plan_edit' | 'plan_clip' | 'add_deal' | 'add_invoice'
+  | 'plan_video' | 'plan_edit' | 'plan_clip' | 'queue_studio_order' | 'add_deal' | 'add_invoice'
   | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit';
 
 /** What a tool's validation may consult. `allowedNumbers` grows as the run reads more data. */
@@ -415,6 +415,20 @@ const planClip: ToolSpec<PlanClipArgs> = {
   summary: (a) => `AI clip suggestion: “${short(a.title, 50)}” (${a.seconds} s, ${a.shape})`,
 };
 
+export type QueueStudioOrderArgs = { brief: string };
+const queueStudioOrder: ToolSpec<QueueStudioOrderArgs> = {
+  name: 'queue_studio_order', tier: 'create', href: '/studio',
+  description: 'Leave a work order for the Studio edit assistant, which works in the creator\'s browser and so cannot run while they are away. The order waits in the Studio; the creator opens it, presses Run, reviews the assistant\'s plan and applies it. Write the brief in plain words about the edit (length, shape, pace, captions, look, music) for a video already in their library. It never contains results, income or audience figures. Nothing is rendered or posted by queuing an order.',
+  input: { type: 'object', properties: { brief: { type: 'string', description: 'the edit to make, 10 to 500 characters' } }, required: ['brief'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['brief'], (o) => {
+    const brief = typeof o.brief === 'string' ? o.brief.replace(/\s+/g, ' ').trim() : '';
+    if (brief.length < 10 || brief.length > 500) return err('brief must be 10 to 500 characters.');
+    const bad = scanClaims(brief, 'brief');
+    return bad.length ? err(`The order was refused: ${bad.join('; ')}.`) : good({ brief });
+  }),
+  summary: (a) => `Studio work order: “${short(a.brief, 80)}”`,
+};
+
 export type PlanEditArgs = EditPlan;
 const planEdit: ToolSpec<PlanEditArgs> = {
   name: 'plan_edit', tier: 'create', href: '/studio',
@@ -771,7 +785,7 @@ const searchEmails: ToolSpec<SearchEmailsArgs> = {
 export const TOOLS: ReadonlyArray<ToolSpec<any>> = [
   getOverview, listRecords, getRecord, getConnections, getUsage, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
   createIdea, writeScript, addHookVariants, createPublishDraft, generateImage, renderEdit, draftAd, writeDraft, logPost,
-  planVideo, planEdit, planClip, addDeal, addInvoice,
+  planVideo, planEdit, planClip, queueStudioOrder, addDeal, addInvoice,
   moveDeal, setInvoiceStatus, setIdeaStatus, scheduleIdea, logMetrics, sendEmail, publishPost, updateIdea, updateDeal,
 ];
 

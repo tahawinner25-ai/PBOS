@@ -237,6 +237,13 @@ export async function undoCreated(ctx: CreatorContext, row: Pick<ActionRow, 'too
       return from(await deletePost(id), 'Post record deleted.');
     }
 
+    case 'queue_studio_order': {
+      if (!id) return bad('The order’s id was not recorded.');
+      const up = await supabase.from('studio_orders').update({ status: 'dismissed', settled_at: new Date().toISOString() }).eq('id', id).eq('creator_id', profile.id).eq('status', 'queued');
+      if (up.error) return bad(DB);
+      return good('Work order withdrawn.');
+    }
+
     case 'plan_video':
     case 'plan_edit':
     case 'plan_clip':

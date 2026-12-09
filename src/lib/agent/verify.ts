@@ -20,6 +20,7 @@ const SPECS: Record<string, Spec> = {
   media: { table: 'media_assets', columns: 'id, kind' },
   deal: { table: 'deals', columns: 'id, brand' },
   invoice: { table: 'revenue_entries', columns: 'id, status', check: (r) => (r.status === 'paid' ? 'the invoice was recorded as paid' : null) },
+  studio_order: { table: 'studio_orders', columns: 'id, status', check: (r) => (r.status === 'queued' ? null : 'the order is not queued') },
   ad: { table: 'ad_creatives', columns: 'id, status', check: (r) => (r.status === 'draft' ? null : 'the ad is not a draft') },
 };
 

@@ -83,7 +83,7 @@ function ActionCard({ item, highlight, settle }: { item: FeedItem; highlight?: b
           <ActionButton size="sm" variant="outline" action={undoAgentAction.bind(null, item.id)} pendingLabel="Undoing…" confirm="Undo this? The item the agent made will be removed." aria-label={`Undo: ${item.summary}`} onSuccess={() => settle(item.id, 'undone', item.summary)}>Undo</ActionButton>
         ) : null}
         {item.status !== 'undone' && item.status !== 'dismissed' && !item.id.startsWith('local-') ? (
-          <Link href={item.record?.href ?? item.href} className="text-sm underline underline-offset-2">{item.tool === 'plan_video' ? 'Open in Video' : item.tool === 'plan_edit' ? 'Open in Studio' : item.tool === 'plan_clip' ? 'Open the AI clip in Video' : `Open ${(item.record?.href ?? item.href).split('?')[0].replace('/', '') || 'page'}`}</Link>
+          <Link href={item.record?.href ?? item.href} className="text-sm underline underline-offset-2">{item.tool === 'plan_video' ? 'Open in Video' : item.tool === 'plan_edit' ? 'Open in Studio' : item.tool === 'plan_clip' ? 'Open the AI clip in Video' : item.tool === 'queue_studio_order' ? 'Open the work order in Studio' : `Open ${(item.record?.href ?? item.href).split('?')[0].replace('/', '') || 'page'}`}</Link>
         ) : null}
       </div>
     </div>
