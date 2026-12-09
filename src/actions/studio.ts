@@ -27,3 +27,24 @@ export async function signedVideoUrl(mediaId: string): Promise<ActionResult<{ ur
     return { ok: true, data: { url: signed.data.signedUrl, label: row.label, bytes: row.bytes } };
   });
 }
+
+export type StudioOrder = { id: string; brief: string; created_at: string };
+
+/** The creator's queued work orders from the PBOS Agent, newest first. */
+export async function listStudioOrders(): Promise<ActionResult<{ orders: StudioOrder[] }>> {
+  return withCreator<{ orders: StudioOrder[] }>(async ({ supabase, profile }) => {
+    const { data, error } = await supabase.from('studio_orders').select('id, brief, created_at').eq('creator_id', profile.id).eq('status', 'queued').order('created_at', { ascending: false }).limit(10);
+    if (error) return dbFail('listStudioOrders', error);
+    return { ok: true, data: { orders: (data ?? []) as StudioOrder[] } };
+  });
+}
+
+/** Marks one queued order as run or dismissed. Only the creator's own queued orders can change. */
+export async function settleStudioOrder(id: string, status: 'done' | 'dismissed'): Promise<ActionResult> {
+  return withCreator(async ({ supabase, profile }) => {
+    if (typeof id !== 'string' || !UUID.test(id) || (status !== 'done' && status !== 'dismissed')) return fail('That work order was not found.');
+    const { error } = await supabase.from('studio_orders').update({ status, settled_at: new Date().toISOString() }).eq('id', id).eq('creator_id', profile.id).eq('status', 'queued');
+    if (error) return dbFail('settleStudioOrder', error);
+    return { ok: true };
+  });
+}

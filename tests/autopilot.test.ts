@@ -35,3 +35,12 @@ test('the instruction states the no-posting rule and quotes the goal as data', (
   assert.ok(m.includes('"""get more followers"""'));
   assert.match(m, /cannot post, email or change/);
 });
+
+test('queue_studio_order is a create tool that checks its brief', async () => {
+  const { parse } = await import('../src/lib/agent/tools/specs').then((m) => ({ parse: (n: string, a: unknown) => m.toolByName(n)!.parse(a, { now: new Date(), userNumbers: new Set(), allowedNumbers: new Set() }) }));
+  assert.equal(toolByName('queue_studio_order')?.tier, 'create');
+  assert.ok(parse('queue_studio_order', { brief: 'Cut my latest video to 15 seconds, vertical, with captions.' }).ok);
+  assert.ok(!parse('queue_studio_order', { brief: 'short' }).ok);
+  assert.ok(!parse('queue_studio_order', { brief: 'Cut it to 15 seconds', extra: 1 }).ok);
+  assert.ok(HEADLESS_TOOLS.includes('queue_studio_order'));
+});
