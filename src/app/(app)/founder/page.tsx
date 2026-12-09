@@ -14,8 +14,14 @@ const CAP = 20000;
 export default async function FounderPage() {
   const ctx = await requireCreator();
   if (!ctx) return null;
-  if (!founderIds(process.env.FOUNDER_USER_IDS).includes(ctx.user.id)) notFound();
   const db = createAdminClient();
+  // The owner is whoever is listed in the founders table, or (optionally) in FOUNDER_USER_IDS. Nobody else sees this page.
+  let isFounder = founderIds(process.env.FOUNDER_USER_IDS).includes(ctx.user.id);
+  if (!isFounder && db) {
+    const row = await db.from('founders').select('creator_id').eq('creator_id', ctx.profile.id).maybeSingle();
+    isFounder = Boolean(row.data);
+  }
+  if (!isFounder) notFound();
   if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
 
   const [creators, ideas, posts, actions, jobs, subs, feedback] = await Promise.all([
