@@ -18,15 +18,16 @@ export default async function FounderPage() {
   const db = createAdminClient();
   if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
 
-  const [creators, ideas, posts, actions, jobs, subs] = await Promise.all([
+  const [creators, ideas, posts, actions, jobs, subs, feedback] = await Promise.all([
     db.from('creator_profile').select('id, created_at').limit(CAP),
     db.from('ideas').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
     db.from('posts').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
     db.from('agent_actions').select('creator_id, created_at, tier, status').limit(CAP),
     db.from('publish_jobs').select('creator_id, created_at').limit(CAP),
     db.from('subscriptions').select('creator_id').in('status', ['active', 'trialing']).limit(CAP),
+    db.from('feedback').select('id, kind, message, page, created_at').order('created_at', { ascending: false }).limit(25),
   ]);
-  const failed = [creators, ideas, posts, actions, jobs, subs].some((r) => r.error);
+  const failed = [creators, ideas, posts, actions, jobs, subs, feedback].some((r) => r.error);
   const stamp = (rows: unknown): Stamp[] => ((rows ?? []) as Array<{ creator_id: string; created_at: string }>);
   const actionRows = stamp(actions.data) as ActionStamp[];
   const m = computeFounderMetrics({
@@ -60,6 +61,21 @@ export default async function FounderPage() {
           ))}
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">Rows are read up to {CAP.toLocaleString()} per table. Time saved, acquisition cost and gross margin are not measured here: they need data PBOS does not collect yet.</p>
+      </Section>
+
+      <Section title="Feedback from creators" description="The latest 25, newest first. No names or emails are shown." className="mt-10">
+        {((feedback.data ?? []) as Array<{ id: string; kind: string; message: string; page: string | null; created_at: string }>).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No feedback yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {((feedback.data ?? []) as Array<{ id: string; kind: string; message: string; page: string | null; created_at: string }>).map((f) => (
+              <li key={f.id} className="rounded-md border p-3 text-sm">
+                <p className="mb-1 text-xs text-muted-foreground">{f.kind} · {f.page ?? 'unknown page'} · {new Date(f.created_at).toLocaleString()}</p>
+                <p className="whitespace-pre-wrap">{f.message}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
     </>
   );
