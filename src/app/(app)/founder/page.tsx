@@ -1,0 +1,66 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { PageHeader, Section } from '@/components/page-header';
+import { requireCreator } from '@/lib/auth';
+import { computeFounderMetrics, founderIds, type ActionStamp, type Stamp } from '@/lib/founder-metrics';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+export const metadata: Metadata = { title: 'Founder metrics', robots: { index: false } };
+export const dynamic = 'force-dynamic';
+
+const pct = (v: number | null) => (v === null ? 'not enough data' : `${Math.round(v * 100)}%`);
+const CAP = 20000;
+
+export default async function FounderPage() {
+  const ctx = await requireCreator();
+  if (!ctx) return null;
+  if (!founderIds(process.env.FOUNDER_USER_IDS).includes(ctx.user.id)) notFound();
+  const db = createAdminClient();
+  if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
+
+  const [creators, ideas, posts, actions, jobs, subs] = await Promise.all([
+    db.from('creator_profile').select('id, created_at').limit(CAP),
+    db.from('ideas').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
+    db.from('posts').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
+    db.from('agent_actions').select('creator_id, created_at, tier, status').limit(CAP),
+    db.from('publish_jobs').select('creator_id, created_at').limit(CAP),
+    db.from('subscriptions').select('creator_id').in('status', ['active', 'trialing']).limit(CAP),
+  ]);
+  const failed = [creators, ideas, posts, actions, jobs, subs].some((r) => r.error);
+  const stamp = (rows: unknown): Stamp[] => ((rows ?? []) as Array<{ creator_id: string; created_at: string }>);
+  const actionRows = stamp(actions.data) as ActionStamp[];
+  const m = computeFounderMetrics({
+    now: Date.now(),
+    creators: ((creators.data ?? []) as Array<{ id: string; created_at: string }>).map((c) => ({ creator_id: c.id, created_at: c.created_at })),
+    activity: [...stamp(ideas.data), ...stamp(posts.data), ...stamp(jobs.data), ...actionRows],
+    actions: actionRows,
+    paying: (subs.data ?? []).length,
+  });
+
+  const rows: Array<[string, string, string]> = [
+    ['Sign-ups', String(m.signups), `${m.signups7d} in the last 7 days`],
+    ['Activation', pct(m.activationRate), `${m.activated} creators have made a real idea, post, draft or agent action (demo data excluded)`],
+    ['Weekly active creators', String(m.weeklyActive), 'did any of that in the last 7 days'],
+    ['Week-one retention', pct(m.week1Retention), `of ${m.week1Cohort} creators who signed up 7 to 60 days ago, active in their second week`],
+    ['Agent approval rate', pct(m.approvalRate), `${m.approvalDecided} agent changes decided so far (approved vs dismissed)`],
+    ['Agent undo rate', pct(m.undoRate), 'of things the agent made, the share the creator undid'],
+    ['Paying creators', String(m.paying), `${pct(m.paidConversion)} of all sign-ups`],
+  ];
+  return (
+    <>
+      <PageHeader title="Founder metrics" description="Counts only. No names, emails or content. A rate shows “not enough data” instead of a guess." />
+      {failed ? <p className="mb-4 text-sm text-destructive" role="alert">Some tables could not be read, so these numbers may be low.</p> : null}
+      <Section title="The roadmap metrics">
+        <dl className="divide-y rounded-lg border">
+          {rows.map(([k, v, note]) => (
+            <div key={k} className="flex flex-wrap items-baseline justify-between gap-2 p-3">
+              <dt className="text-sm font-medium">{k}</dt>
+              <dd className="text-right"><span className="text-lg font-semibold">{v}</span><span className="block text-xs text-muted-foreground">{note}</span></dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs text-muted-foreground">Rows are read up to {CAP.toLocaleString()} per table. Time saved, acquisition cost and gross margin are not measured here: they need data PBOS does not collect yet.</p>
+      </Section>
+    </>
+  );
+}

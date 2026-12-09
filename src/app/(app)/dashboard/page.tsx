@@ -17,7 +17,7 @@ import { GetStarted } from '@/components/get-started';
 import { buildChecklist } from '@/lib/get-started';
 import { aiReady } from '@/lib/server/ai';
 import { requireCreator } from '@/lib/auth';
-import { plural, timeAgo } from '@/lib/format';
+import { plural, timeAgo, truncate } from '@/lib/format';
 import { AGENT_CRITICAL_FIELDS, goalSummary, missingProfileFields } from '@/lib/profile';
 import { loadAgentData } from '@/lib/server/data';
 
@@ -57,6 +57,21 @@ export default async function DashboardPage() {
     connected: { youtube: active.has('youtube'), instagram: active.has('instagram'), gmail: active.has('gmail') },
   });
 
+  // What the agent has done and what still waits for the creator (counts and one report only; never record contents).
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const [pendingRes, doneRes, ordersRes, apRes, reportRes] = await Promise.all([
+    supabase.from('agent_actions').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('status', 'pending'),
+    supabase.from('agent_actions').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('tier', 'create').eq('status', 'done').gte('created_at', weekAgo),
+    supabase.from('studio_orders').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('status', 'queued'),
+    supabase.from('agent_autopilot').select('level, paused').eq('creator_id', profile.id).maybeSingle(),
+    supabase.from('agent_autopilot_runs').select('report, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const waiting = pendingRes.count ?? 0;
+  const madeThisWeek = doneRes.count ?? 0;
+  const studioWaiting = ordersRes.count ?? 0;
+  const background = (apRes.data as { level: string; paused: boolean } | null);
+  const lastReport = (reportRes.data as { report: string; created_at: string } | null);
+
   const goal = goalSummary(profile);
   const nextQuestion = missingProfileFields(profile).find((f) => AGENT_CRITICAL_FIELDS.includes(f.field));
   const hasRecords = plan.hasRecords;
@@ -77,6 +92,28 @@ export default async function DashboardPage() {
       />
 
       <GetStarted {...checklist} />
+
+      <Section id="agent" title="Your agent" description="What the agent has done for you and what still needs you.">
+        <div className="mb-8 grid gap-3 sm:grid-cols-3">
+          <Link href="/agent" className="rounded-lg border p-3 text-sm hover:bg-muted/50">
+            <p className="text-2xl font-semibold">{waiting}</p>
+            <p className="text-muted-foreground">{waiting === 1 ? 'change waiting for your approval' : 'changes waiting for your approval'}</p>
+          </Link>
+          <Link href="/agent" className="rounded-lg border p-3 text-sm hover:bg-muted/50">
+            <p className="text-2xl font-semibold">{madeThisWeek}</p>
+            <p className="text-muted-foreground">{madeThisWeek === 1 ? 'item prepared in the last 7 days' : 'items prepared in the last 7 days'}</p>
+          </Link>
+          <Link href="/studio" className="rounded-lg border p-3 text-sm hover:bg-muted/50">
+            <p className="text-2xl font-semibold">{studioWaiting}</p>
+            <p className="text-muted-foreground">{studioWaiting === 1 ? 'Studio work order waiting' : 'Studio work orders waiting'}</p>
+          </Link>
+        </div>
+        <p className="-mt-5 mb-8 text-sm text-muted-foreground">
+          {background?.level === 'prepare' && !background.paused ? 'Background preparation is on.' : 'Background preparation is off.'}{' '}
+          {lastReport ? <>Last report {timeAgo(lastReport.created_at, now)}: {truncate(lastReport.report, 160)} </> : null}
+          <Link href="/agent" className="font-medium underline underline-offset-2">Open the agent</Link>
+        </p>
+      </Section>
 
       {nextQuestion ? (
         <Alert variant="info" title={nextQuestion.question} className="mb-8">
