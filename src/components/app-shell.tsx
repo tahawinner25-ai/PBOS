@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 import { Brand } from '@/components/brand';
 import { DisplaySettings } from '@/components/display-settings';
+import { FeedbackButton } from '@/components/feedback-button';
 import { NavLinks } from '@/components/nav-links';
 
 /** Sidebar on large screens, a scrolling tab bar under the header on small ones. */
@@ -20,6 +21,7 @@ export function AppShell({ name, niche, children }: { name: string | null; niche
               <ExternalLink aria-hidden="true" className="size-4" />
               Media kit preview
             </Link>
+            <FeedbackButton />
             <DisplaySettings />
             <div className="border-t border-border pt-3">
               <p className="truncate font-medium">{name ?? 'Your profile'}</p>
