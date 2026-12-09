@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { auth } from '@clerk/nextjs/server';
 import { AuthSetupError, isTokenRejected } from '@/lib/auth-errors';
 import { clerkConfigured, supabaseConfigured } from '@/lib/env';
+import { headlessCreator } from '@/lib/headless-context';
 import { createClient, type ServerSupabase } from '@/lib/supabase/server';
 import type { CreatorProfile } from '@/lib/types';
 
@@ -54,6 +55,8 @@ export async function requireCreator(): Promise<CreatorContext | null> {
 
 /** For actions and API routes: never redirects. */
 export async function getCreatorContext(): Promise<CreatorContext | null> {
+  const background = headlessCreator();
+  if (background) return background;
   const ctx = await getSessionContext();
   if (!ctx.configured || !ctx.user || !ctx.profile) return null;
   return { supabase: ctx.supabase, user: ctx.user, profile: ctx.profile };
