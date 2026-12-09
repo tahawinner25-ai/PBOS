@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   if (!hourly.allowed) return json({ error: 'Hourly limit reached for the Studio assistant. Try again later.' }, 429, { 'Retry-After': String(hourly.retryAfterSec) });
 
   if (!studioAiReady()) {
-    return json({ error: 'The AI assistant is not set up on this server yet (no DeepSeek key is configured). Editing by hand and the chat editor still work.', code: 'ai_unavailable' }, 503);
+    return json({ error: 'The AI assistant is not set up on this server yet (no AI key is configured). Editing by hand and the chat editor still work.', code: 'ai_unavailable' }, 503);
   }
 
   // Daily cap through the shared counter. It is bumped only when the request will really reach the model.

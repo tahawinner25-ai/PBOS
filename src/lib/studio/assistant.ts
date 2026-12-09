@@ -77,7 +77,7 @@ export function buildUserMessage(request: string, snapshot: EditSnapshot): strin
 function explainFailure(reason: string, detail: string | undefined): AssistantResult {
   switch (reason) {
     case 'not_configured':
-      return fail('ai_unavailable', 'The AI assistant is not set up on this server yet (no DeepSeek key is configured). Editing by hand and the chat editor still work.');
+      return fail('ai_unavailable', 'The AI assistant is not set up on this server yet (no AI key is configured). Editing by hand and the chat editor still work.');
     case 'timeout':
       return fail('timeout', 'The AI took too long to answer. Nothing was changed. Try again, or ask for something smaller.');
     case 'http_error': {

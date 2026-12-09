@@ -111,6 +111,20 @@ export function parseIntent(raw: string, sources: Source[], current: Brief | nul
 	return { kind: "edit", brief: makeBrief(sources, raw) };
 }
 
+/** Words that clearly ask to build a whole new cut from the footage. */
+const BUILD_CUT = /\b(edit (?:it|this|them|these|my (?:video|videos|footage|clips)) for me|edit it|first cut|auto[- ]?edit|start over|from scratch|rebuild|make (?:me )?a (?:video|reel|short|trailer|highlight|montage|teaser))\b/i;
+
+/**
+ * True when the built-in editor would throw away the current timeline and rebuild it from a vague sentence. That is only
+ * right when the creator asked for a new cut (or there is nothing on the timeline yet); otherwise the request needed the
+ * AI planner and the honest answer is that nothing was changed.
+ */
+export function wouldRebuildByAccident(raw: string, hasClips: boolean, hasEdit: boolean): boolean {
+	if (!hasClips) return false;
+	const intent = parseIntent(raw, [], hasEdit ? { text: "", target: 0, pace: "balanced", mode: "scenes" } : null);
+	return intent.kind === "edit" && !BUILD_CUT.test(raw);
+}
+
 export function revise(prev: Brief, change: "shorter" | "longer" | "faster" | "calmer"): Brief {
 	let { text, target } = prev;
 	if (change === "shorter") target = Math.max(5, Math.round(target * 0.7));
