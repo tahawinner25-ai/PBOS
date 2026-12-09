@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { computeFounderMetrics, founderIds } from '../src/lib/founder-metrics';
+
+const DAY = 86_400_000;
+const now = Date.parse('2026-12-09T12:00:00Z');
+const at = (daysAgo: number) => new Date(now - daysAgo * DAY).toISOString();
+
+test('rates are null, not zero, when there is nothing to divide by', () => {
+  const m = computeFounderMetrics({ now, creators: [], activity: [], actions: [], paying: 0 });
+  assert.equal(m.activationRate, null);
+  assert.equal(m.week1Retention, null);
+  assert.equal(m.approvalRate, null);
+  assert.equal(m.paidConversion, null);
+});
+
+test('activation, weekly active and week-one retention', () => {
+  const m = computeFounderMetrics({
+    now,
+    creators: [{ creator_id: 'a', created_at: at(30) }, { creator_id: 'b', created_at: at(30) }, { creator_id: 'c', created_at: at(2) }],
+    activity: [
+      { creator_id: 'a', created_at: at(30) }, { creator_id: 'a', created_at: at(21) }, // a is active in week two: retained
+      { creator_id: 'b', created_at: at(29) },                                           // b only in week one: not retained
+      { creator_id: 'c', created_at: at(1) },                                            // c is new and active now
+      { creator_id: 'ghost', created_at: at(1) },                                        // unknown creator is ignored
+    ],
+    actions: [], paying: 1,
+  });
+  assert.equal(m.signups, 3);
+  assert.equal(m.signups7d, 1);
+  assert.equal(m.activated, 3);
+  assert.equal(m.weeklyActive, 1);
+  assert.equal(m.week1Cohort, 2);
+  assert.equal(m.week1Retention, 0.5);
+  assert.equal(m.paidConversion, 1 / 3);
+});
+
+test('approval and undo rates only count decided actions', () => {
+  const a = (tier: string, status: string) => ({ creator_id: 'a', created_at: at(1), tier, status });
+  const m = computeFounderMetrics({ now, creators: [{ creator_id: 'a', created_at: at(5) }], activity: [], paying: 0, actions: [a('change', 'approved'), a('change', 'approved'), a('change', 'dismissed'), a('change', 'pending'), a('create', 'done'), a('create', 'undone'), a('create', 'failed')] });
+  assert.equal(m.approvalDecided, 3);
+  assert.equal(m.approvalRate, 2 / 3);
+  assert.equal(m.undoRate, 0.5);
+});
+
+test('founder ids parse from a comma list and default to nobody', () => {
+  assert.deepEqual(founderIds(' user_1, user_2 ,'), ['user_1', 'user_2']);
+  assert.deepEqual(founderIds(undefined), []);
+});
