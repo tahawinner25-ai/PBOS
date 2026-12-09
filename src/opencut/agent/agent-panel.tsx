@@ -14,6 +14,7 @@ import { createOpenCutHost } from "./host";
 import type { HostAsset } from "./host-types";
 import { applyStudioPlan } from "./plan-bridge";
 import { createStudioAgent } from "./studio-agent";
+import { wouldRebuildByAccident } from "./brain";
 import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
@@ -256,7 +257,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				}
 				if (answer.code === "ai_unavailable") {
 					setAiReady(false);
-					push({ role: "assistant", text: "The AI planner is not set up on this server yet (no DeepSeek key), so I will use the built-in editor, which follows simple instructions like “shorter”, “15 seconds” or “calmer”." });
+					push({ role: "assistant", text: "The AI planner is not set up on this server yet (no AI key), so I will use the built-in editor, which follows simple instructions like “shorter”, “15 seconds” or “calmer”." });
 				} else if (answer.code === "provider_error") {
 					// The AI provider is refusing this server (bad key, no balance, wrong model). Say so, then keep going with the built-in editor.
 					push({ role: "assistant", text: `${answer.error} I will use the built-in editor for this request instead.` });
@@ -265,6 +266,10 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					return;
 				}
 				setBusy("Working…");
+			}
+			if (!local && wouldRebuildByAccident(t, hasClips, agent.hasEdit())) {
+				push({ role: "assistant", text: "I could not turn that into a safe edit without the AI planner, and I did not want to guess and rebuild your timeline. Nothing was changed. Try a plainer request (for example “cut it to 15 seconds”, “make it vertical”, “remove the silences”), or say “edit it for me” if you want a brand new first cut." });
+				return;
 			}
 			const reply = await agent.say(t, (progress) => setBusy(progress));
 			setEdited(agent.hasEdit());
