@@ -145,7 +145,7 @@ test('every new catalog tool is understood by the chat', async () => {
   const wanted: Record<string, 'quick' | 'look'> = {
     cut_first: 'quick', cut_last: 'quick', keep_first: 'quick', remove_clip: 'quick', vertical: 'quick', square: 'quick', wide: 'quick', reverse: 'quick', move_clip: 'quick',
     mute: 'quick', volume_down: 'quick', title: 'quick', hook: 'quick', outro: 'quick', lower_third: 'quick',
-    look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
+    blur: 'quick', add_music: 'quick', add_sfx: 'quick', slow_motion: 'quick', speed_up: 'quick', look_vintage: 'look', look_vivid: 'look', look_cool: 'look', look_faded: 'look', look_contrast: 'look', look_none: 'look',
   };
   for (const [id, how] of Object.entries(wanted)) {
     const tool = STUDIO_TOOLS.find((t) => t.id === id);
@@ -176,4 +176,76 @@ test('questions about the timeline are answered instantly and change nothing', a
   const count = quickEdit('how many clips are there', three);
   assert.ok(count && count.kind === 'reply' && /3 clips/.test(count.text));
   assert.ok(infoReply([three[0]], 'count').kind === 'reply');
+});
+
+test('speed: slow motion, fast forward, a number, one clip; the length follows the speed', async () => {
+  const { detectSpeedRequest } = await import('../src/lib/studio/quick-edits');
+  const { validateProposal, snapshotRevision } = await import('../src/lib/studio/edit-proposal');
+  assert.deepEqual(detectSpeedRequest('slow motion'), { speed: 0.5, clip: null });
+  assert.deepEqual(detectSpeedRequest('make it 2x speed'), { speed: 2, clip: null });
+  assert.deepEqual(detectSpeedRequest('speed up clip 2 to 3x'), { speed: 3, clip: 1 });
+  assert.deepEqual(detectSpeedRequest('half speed'), { speed: 0.5, clip: null });
+  assert.equal(detectSpeedRequest('normal speed')?.speed, 1);
+  assert.equal(detectSpeedRequest('slow zoom in'), null);
+  assert.equal(detectSpeedRequest('add a title'), null);
+  const q = quickEdit('slow motion on clip 1', three);
+  assert.ok(q && q.kind === 'edit' && q.operations.length === 1 && q.operations[0].op === 'set_speed');
+  const tooMuch = quickEdit('20x speed', three);
+  assert.ok(tooMuch && tooMuch.kind === 'reply' && /0\.25x to 4x/.test(tooMuch.text));
+  // A real proposal: clip a (10 s) at 2x takes 5 s, so the edit is 20 s, not 25 s.
+  const snap = { aspect: null, clips: three, texts: [], look: null, complex: false };
+  const ok = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 2 }] }, snap);
+  assert.ok(ok.ok && ok.edit.seconds === 20);
+  const slow = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 0.5 }] }, snap);
+  assert.ok(slow.ok && slow.edit.seconds === 35);
+  for (const speed of [0, 0.1, 5, NaN, '2']) {
+    assert.equal(validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed }] }, snap).ok, false, String(speed));
+  }
+  // Captions can use the new, longer timeline.
+  const late = validateProposal({ version: 1, revision: snapshotRevision(snap), summary: 'x', operations: [{ op: 'set_speed', clipId: 'a', speed: 0.5 }, { op: 'add_text', text: 'late', start: 30, end: 34 }] }, snap);
+  assert.ok(late.ok && late.edit.texts.length === 1);
+});
+
+test('music and sound effects: requests, validation, and what is sent', async () => {
+  const { detectSoundRequest } = await import('../src/lib/studio/quick-edits');
+  const { validateProposal, snapshotRevision } = await import('../src/lib/studio/edit-proposal');
+  assert.deepEqual(detectSoundRequest('add calm lofi music'), { kind: 'music', query: 'calm lofi music', start: 0 });
+  assert.deepEqual(detectSoundRequest('add background music'), { kind: 'music', query: 'background music instrumental', start: 0 });
+  assert.deepEqual(detectSoundRequest('add a whoosh sound at 3 seconds'), { kind: 'sfx', query: 'whoosh', start: 3 });
+  assert.equal(detectSoundRequest('make it louder'), null);
+  assert.equal(detectSoundRequest('add a title'), null);
+  const q = quickEdit('add upbeat music', three);
+  assert.ok(q && q.kind === 'edit' && q.operations[0].op === 'add_audio' && /free library/.test(q.summary));
+  const late = quickEdit('add a pop sound at 90 seconds', three);
+  assert.ok(late && late.kind === 'reply');
+  const snap = { aspect: null, clips: three, texts: [], look: null, complex: false };
+  const rev = snapshotRevision(snap);
+  const ok = validateProposal({ version: 1, revision: rev, summary: 'x', operations: [{ op: 'add_audio', kind: 'music', query: 'calm lofi', start: 0 }, { op: 'add_audio', kind: 'sfx', query: 'whoosh', start: 5, volume: 0.9 }] }, snap);
+  assert.ok(ok.ok && ok.edit.audio.length === 2 && ok.edit.audio[0].volume === 0.2 && ok.edit.audio[1].volume === 0.9);
+  const badOps = [
+    { op: 'add_audio', kind: 'video', query: 'x y', start: 0 }, { op: 'add_audio', kind: 'music', query: 'a', start: 0 }, { op: 'add_audio', kind: 'music', query: 'ok query', start: 99 },
+    { op: 'add_audio', kind: 'music', query: 'ok query', start: -1 }, { op: 'add_audio', kind: 'music', query: 'ok query', start: 0, volume: 5 }, { op: 'add_audio', kind: 'music', query: 'https://evil.example/x.mp3', start: 0, volume: 'loud' },
+  ];
+  for (const o of badOps) assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: [o] }, snap).ok, false, JSON.stringify(o));
+  const many = Array.from({ length: 5 }, () => ({ op: 'add_audio', kind: 'sfx', query: 'pop sound', start: 1 }));
+  assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: many }, snap).ok, false);
+});
+
+test('blur: requests and validation', async () => {
+  const { detectBlurRequest } = await import('../src/lib/studio/quick-edits');
+  const { validateProposal, snapshotRevision } = await import('../src/lib/studio/edit-proposal');
+  assert.deepEqual(detectBlurRequest('blur the first 3 seconds'), { start: 0, end: 3 });
+  assert.deepEqual(detectBlurRequest('blur from 2 to 5 seconds'), { start: 2, end: 5 });
+  assert.deepEqual(detectBlurRequest('blur the video'), { start: 0, end: null });
+  assert.equal(detectBlurRequest('blur the background'), null);
+  assert.equal(detectBlurRequest('add a title'), null);
+  const q = quickEdit('blur the first 3 seconds', three);
+  assert.ok(q && q.kind === 'edit' && q.operations[0].op === 'add_effect');
+  const snap = { aspect: null, clips: three, texts: [], look: null, complex: false };
+  const rev = snapshotRevision(snap);
+  const ok = validateProposal({ version: 1, revision: rev, summary: 'x', operations: [{ op: 'add_effect', effect: 'blur', start: 0, end: 99 }] }, snap);
+  assert.ok(ok.ok && ok.edit.effects[0].end === 25 && ok.edit.effects[0].intensity === 15);
+  for (const o of [{ op: 'add_effect', effect: 'glitch' }, { op: 'add_effect', effect: 'blur', start: 5, end: 2 }, { op: 'add_effect', effect: 'blur', intensity: 500 }, { op: 'add_effect', effect: 'blur', start: 40, end: 50 }]) {
+    assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: [o] }, snap).ok, false, JSON.stringify(o));
+  }
 });

@@ -43,6 +43,9 @@ The only operations you may use (anything else is rejected):
 {"op":"set_volume","clipId":"<id>","volume":<0 to 2, 1 is the original level>}
 {"op":"set_aspect","aspect":"9:16" | "1:1" | "16:9"}
 {"op":"zoom_clip","clipId":"<id>","scale":<1.02 to 1.6>}  (a slow push-in over the clip, for emphasis)
+{"op":"set_speed","clipId":"<id>","speed":<0.25 to 4>}  (slow motion below 1, fast forward above 1; changes how long the clip is on the timeline; pitch is kept)
+{"op":"add_effect","effect":"blur","intensity":<1 to 100, default 15>,"start":<seconds on the timeline>,"end":<seconds on the timeline>}  (blurs the whole picture for that time range, for example a soft intro; blur is the only effect)
+{"op":"add_audio","kind":"music"|"sfx","query":"<2 to 60 letters, e.g. calm lofi, whoosh>","start":<seconds on the timeline>,"volume":<0.02 to 1; default 0.2 for music, 0.8 for effects>}  (free CC0 music or a sound effect, found by the search words when the creator applies it; you cannot hear it, so choose words from the creator's request)
 {"op":"fade_clip","clipId":"<id>","fadeIn":<0 to 2 seconds>,"fadeOut":<0 to 2 seconds>}  (fade from / to black at the clip edges)
 {"op":"set_look","look":"warm"|"cool"|"cinematic"|"vivid"|"black_and_white"|"vintage"|"faded"|"high_contrast"|"none"}  (a colour look on the whole video; "none" removes it)
 {"op":"add_text","text":"<up to 120 characters>","start":<seconds on the timeline>,"end":<seconds on the timeline>,"position":"top"|"middle"|"bottom","size":"small"|"medium"|"large","color":"white"|"yellow"|"black","box":true|false}

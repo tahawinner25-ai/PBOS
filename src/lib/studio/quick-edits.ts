@@ -4,7 +4,8 @@
  * Pure. It only reads the clip numbers and builds operations; every operation still goes through the normal
  * validation (`validateProposal`), and the creator still has to press Apply. No media, names or text leave the browser.
  */
-import { cleanText, MAX_TEXT_CHARS, MAX_VOLUME, MIN_CLIP_SECONDS, type Aspect, type EditOperation, type SnapshotClip } from './edit-proposal';
+import { cleanSoundQuery, type SoundKind } from './sounds';
+import { cleanText, MAX_TEXT_CHARS, MAX_SPEED, MAX_VOLUME, MIN_CLIP_SECONDS, MIN_SPEED, type Aspect, type EditOperation, type SnapshotClip } from './edit-proposal';
 
 export type QuickEdit =
   | { kind: 'edit'; summary: string; operations: EditOperation[]; note?: string }
@@ -30,6 +31,94 @@ function clipNumber(text: string): number | null {
   const b = text.match(new RegExp(`\\b(${words.join('|')})\\s+clip\\b`, 'i'));
   if (b) return words.indexOf(b[1].toLowerCase());
   return null;
+}
+
+/* ------------------------------- speed ------------------------------- */
+
+/** "slow motion", "2x speed", "speed up clip 2", "half speed", "normal speed". Null when the message is not about speed. */
+export function detectSpeedRequest(text: string): { speed: number; clip: number | null } | null {
+  const t = text.toLowerCase();
+  let speed: number | null = null;
+  const times = t.match(/\b(\d+(?:\.\d+)?)\s*(?:x|times)\b(?:\s*(?:speed|faster))?/);
+  if (/\bnormal speed\b|\bregular speed\b|\bundo (?:the )?speed\b/.test(t)) speed = 1;
+  else if (/\bhalf[- ]speed\b/.test(t)) speed = 0.5;
+  else if (/\b(?:double|2x) speed\b|\btwice as fast\b/.test(t)) speed = 2;
+  else if (times && /\b(speed|faster|fast|slower|slow)\b/.test(t)) {
+    const n = parseFloat(times[1]);
+    speed = /\b(slower|slow)\b/.test(t) && n > 1 ? 1 / n : n;
+  } else if (/\b(slow motion|slow-?mo|slo-?mo)\b|\bslow (?:it|this|that|the (?:video|clip|clips)) down\b|\bslow down\b|\bmake (?:it|this) slower\b/.test(t)) speed = 0.5;
+  else if (/\btime-?lapse\b|\bfast[- ]forward\b/.test(t)) speed = 3;
+  else if (/\bspeed (?:it |this |the (?:video|clip|clips) )?up\b|\bmake (?:it|this) faster\b|\bfaster\b/.test(t)) speed = 1.5;
+  if (speed === null) return null;
+  return { speed: Math.round(speed * 1000) / 1000, clip: clipNumber(text) };
+}
+
+export function speedEdit(clips: SnapshotClip[], want: { speed: number; clip: number | null }): QuickEdit {
+  if (want.speed < MIN_SPEED || want.speed > MAX_SPEED) return { kind: 'reply', text: `Speed can be set from ${MIN_SPEED}x to ${MAX_SPEED}x. Say, for example, "slow motion" (0.5x) or "2x speed".` };
+  if (want.clip !== null && (want.clip < 0 || want.clip >= clips.length)) return { kind: 'reply', text: `There is no clip ${want.clip + 1}: the timeline has ${clips.length}.` };
+  const targets = want.clip === null ? clips : [clips[want.clip]];
+  const operations: EditOperation[] = targets.map((c) => ({ op: 'set_speed', clipId: c.id, speed: want.speed }));
+  const what = want.speed === 1 ? 'Play at normal speed' : want.speed < 1 ? `Slow down to ${want.speed}x` : `Speed up to ${want.speed}x`;
+  return { kind: 'edit', summary: `${what}: ${want.clip === null ? (clips.length === 1 ? 'the clip' : `all ${clips.length} clips`) : `clip ${want.clip + 1}`}. The video gets ${want.speed < 1 ? 'longer' : want.speed > 1 ? 'shorter' : 'its normal length'}; the voice keeps its pitch.`, operations };
+}
+
+/* ------------------------------- blur ------------------------------- */
+
+/** "blur the video", "blur the first 3 seconds", "blur from 2 to 5 seconds". */
+export function detectBlurRequest(text: string): { start: number; end: number | null } | null {
+  const t = text.toLowerCase();
+  if (!/\b(blur|blurry|defocus)\b/.test(t) || /\bbackground\b/.test(t)) return null;
+  const range = t.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\s*(?:to|until|-)\s*(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\b/);
+  if (range) return { start: parseFloat(range[1]), end: parseFloat(range[2]) };
+  const first = t.match(/\bfirst\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)\b/);
+  if (first) return { start: 0, end: parseFloat(first[1]) };
+  return { start: 0, end: null };
+}
+
+export function blurEdit(clips: SnapshotClip[], want: { start: number; end: number | null }): QuickEdit {
+  const t = total(clips);
+  const end = want.end === null ? t : Math.min(want.end, t);
+  if (want.start >= t || end <= want.start) return { kind: 'reply', text: `The video is ${Math.round(t * 10) / 10} s long, so that blur range does not fit.` };
+  return { kind: 'edit', summary: `Blur the whole picture from ${round3(want.start)} s to ${round3(end)} s. Blur is the only effect the Studio has; it softens everything in the frame, not just the background.`, operations: [{ op: 'add_effect', effect: 'blur', intensity: 15, start: want.start, end }] };
+}
+
+/* ------------------------------- music and sound effects ------------------------------- */
+
+const SFX_WORDS = ['whoosh', 'swoosh', 'pop', 'click', 'ding', 'boom', 'explosion', 'applause', 'clap', 'laugh', 'laughter', 'camera', 'shutter', 'notification', 'transition', 'riser', 'impact', 'swish', 'bell', 'beep', 'record scratch', 'drum roll', 'cheer', 'whistle', 'glitch', 'typing', 'cash register', 'door', 'thunder', 'rain'];
+
+/** "add music", "add calm lofi music", "add a whoosh sound at 3 seconds". Null when the message is not about sound. */
+export function detectSoundRequest(text: string): { kind: SoundKind; query: string; start: number } | null {
+  const t = text.toLowerCase().trim();
+  if (!/\b(add|put|use|want|need|include|insert|play|give me)\b/.test(t) && !/\b(background music|soundtrack|sound effect|sfx)\b/.test(t)) return null;
+  const at = t.match(/\bat\s+(\d+(?:\.\d+)?)\s*(?:s|secs?|seconds?)?\b/);
+  const start = at ? Math.min(parseFloat(at[1]), 3600) : 0;
+  if (/\b(sound effect|sfx|sound)\b/.test(t) || SFX_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(t))) {
+    if (/\bmusic\b|\bsoundtrack\b|\bsong\b/.test(t) && !/\bsound effect|sfx\b/.test(t)) return musicRequest(t, start);
+    const named = SFX_WORDS.find((w) => new RegExp(`\\b${w}\\b`).test(t));
+    const m = t.match(/\b(?:add|put|use|insert|play|give me)\s+(?:a|an|the|some)?\s*([a-z' -]{2,40}?)\s+(?:sound effect|sound|sfx)\b/);
+    const query = cleanSoundQuery(named ?? m?.[1] ?? '');
+    return query ? { kind: 'sfx', query, start } : null;
+  }
+  if (/\b(music|soundtrack|song|beat|lofi|lo-fi)\b/.test(t)) return musicRequest(t, start);
+  return null;
+}
+
+function musicRequest(t: string, start: number): { kind: SoundKind; query: string; start: number } | null {
+  const m = t.match(/\b(?:add|put|use|want|need|include|insert|play|give me)\s+(?:some|a|an|the)?\s*([a-z' -]{0,40}?)\s*(?:background music|music|soundtrack|song|beat)\b/);
+  const style = (m?.[1] ?? '').replace(/\b(background|nice|good|some)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const query = cleanSoundQuery(style ? `${style} music` : 'background music instrumental');
+  return query ? { kind: 'music', query, start } : null;
+}
+
+export function soundEdit(clips: SnapshotClip[], want: { kind: SoundKind; query: string; start: number }): QuickEdit {
+  const t = total(clips);
+  if (want.start >= t) return { kind: 'reply', text: `The video is ${Math.round(t * 10) / 10} s long, so a sound cannot start at ${want.start} s.` };
+  const volume = want.kind === 'music' ? 0.2 : 0.8;
+  return {
+    kind: 'edit',
+    summary: `${want.kind === 'music' ? 'Add background music' : 'Add a sound effect'} for “${want.query}” at ${want.start} s, volume ${Math.round(volume * 100)}%. PBOS searches a free library of CC0 / public-domain sounds (no credit needed) when you press Apply; only these search words are sent.`,
+    operations: [{ op: 'add_audio', kind: want.kind, query: want.query, start: want.start, volume }],
+  };
 }
 
 /* ------------------------------- questions about the timeline ------------------------------- */
@@ -237,6 +326,12 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
   const info = detectInfoRequest(text);
   if (info) return infoReply(clips, info);
 
+  const blur = detectBlurRequest(text);
+  if (blur) return blurEdit(clips, blur);
+
+  const sound = detectSoundRequest(text);
+  if (sound) return soundEdit(clips, sound);
+
   const textReq = detectTextRequest(text);
   if (textReq) return textEdit(clips, textReq);
 
@@ -254,5 +349,8 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
 
   const vol = detectVolumeRequest(text);
   if (vol) return volumeEdit(clips, vol);
+
+  const speed = detectSpeedRequest(text);
+  if (speed) return speedEdit(clips, speed);
   return null;
 }

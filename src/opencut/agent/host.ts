@@ -10,13 +10,14 @@ import { insertCaptionChunksAsTextTrack } from "@/opencut/subtitles/insert";
 import { buildCaptionChunks } from "@/opencut/transcription/caption";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
-import { buildElementFromMedia, buildTextElement } from "@/opencut/timeline/element-utils";
+import { buildEffectElement, buildElementFromMedia, buildLibraryAudioElement, buildTextElement } from "@/opencut/timeline/element-utils";
+import { buildConstantRetime } from "@/opencut/retime";
 import { captionStyleFor } from "@/lib/studio/caption-style";
 import type { SubtitleStyleOverrides } from "@/opencut/subtitles/types";
 import { SetLookCommand, getLook } from "@/opencut/look/look-store";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
-import type { Aspect, HostAsset, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
+import type { Aspect, HostAsset, HostAudio, HostEffect, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
 
 const CANVAS: Record<Aspect, { width: number; height: number }> = {
 	"9:16": { width: 1080, height: 1920 },
@@ -96,14 +97,17 @@ export function createOpenCutHost(): StudioHost {
 			const start = Math.max(0, Math.min(c.start, full));
 			const end = Math.max(start, Math.min(c.end, full));
 			if (end - start < 0.05) continue;
+			// A speed change plays the same source span in span / speed seconds on the timeline (images have no speed).
+			const speed = asset.type === "video" && c.speed && c.speed > 0 && c.speed !== 1 ? c.speed : 1;
+			const onTimeline = (end - start) / speed;
 			const base = buildElementFromMedia({
 				mediaId: asset.id,
 				mediaType: asset.type,
 				name: asset.name,
-				duration: secs(end - start),
+				duration: secs(onTimeline),
 				startTime: secs(at),
 			});
-			const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full) } as typeof base;
+			const element = { ...base, trimStart: secs(start), trimEnd: secs(Math.max(0, full - end)), sourceDuration: secs(full), ...(speed !== 1 ? { retime: buildConstantRetime({ rate: speed, maintainPitch: true }) } : {}) } as typeof base;
 			if (element.type === "video" && c.volume !== undefined) {
 				if (c.volume <= 0) (element as { isSourceAudioEnabled: boolean }).isSourceAudioEnabled = false;
 				else (element as { params: Record<string, unknown> }).params = { ...element.params, volume: volumeToDb(c.volume) };
@@ -113,11 +117,11 @@ export function createOpenCutHost(): StudioHost {
 			if (c.fadeIn || c.fadeOut || (c.zoom && c.zoom > 1)) {
 				const inserted = allElements().find((e) => !before.has(e.id));
 				if (inserted) {
-					if (c.fadeIn || c.fadeOut) fade(inserted.trackId, inserted.id, end - start, c.fadeIn ?? 0, c.fadeOut ?? 0);
-					if (c.zoom && c.zoom > 1) pushIn(inserted.trackId, inserted.id, end - start, c.zoom);
+					if (c.fadeIn || c.fadeOut) fade(inserted.trackId, inserted.id, onTimeline, c.fadeIn ?? 0, c.fadeOut ?? 0);
+					if (c.zoom && c.zoom > 1) pushIn(inserted.trackId, inserted.id, onTimeline, c.zoom);
 				}
 			}
-			at += end - start;
+			at += onTimeline;
 		}
 		return at;
 	}
@@ -202,6 +206,53 @@ export function createOpenCutHost(): StudioHost {
 					startTime: secs(t.start),
 				});
 				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
+			}
+		},
+
+		async addEffect(fx: HostEffect) {
+			try {
+				const base = buildEffectElement({ effectType: fx.effect, startTime: secs(fx.start), duration: secs(Math.max(0.1, fx.end - fx.start)) });
+				const element = { ...base, params: { ...base.params, intensity: fx.intensity } } as typeof base;
+				editor().timeline.insertElement({ element, placement: { mode: "auto", trackType: "effect" } });
+				return true;
+			} catch {
+				return false;
+			}
+		},
+
+		async addSound(a: HostAudio) {
+			try {
+				const ed = editor();
+				const total = toSeconds(ed.timeline.getTotalDuration());
+				if (total <= 0 || a.start >= total) return { ok: false as const, reason: "there is no video at that time." };
+				const found = await fetch(`/api/sounds/search?kind=${a.kind}&q=${encodeURIComponent(a.query)}`);
+				if (!found.ok) {
+					const body = (await found.json().catch(() => ({}))) as { error?: string };
+					return { ok: false as const, reason: body.error ?? "the free sound library did not answer." };
+				}
+				const list = ((await found.json()) as { results?: Array<{ uuid?: string; name?: string; duration?: number; previewUrl?: string }> }).results ?? [];
+				const pick = list.find((r) => r.previewUrl && typeof r.duration === "number" && r.duration > 0);
+				if (!pick?.previewUrl) return { ok: false as const, reason: "no free sound matched those words. Try different words." };
+				const file = await fetch(pick.previewUrl);
+				if (!file.ok) {
+					const body = (await file.json().catch(() => ({}))) as { error?: string };
+					return { ok: false as const, reason: body.error ?? "the sound could not be downloaded." };
+				}
+				const context = new AudioContext();
+				let buffer: AudioBuffer;
+				try {
+					buffer = await context.decodeAudioData(await file.arrayBuffer());
+				} finally {
+					void context.close();
+				}
+				const full = buffer.duration;
+				const length = Math.max(0.1, Math.min(full, total - a.start));
+				const base = buildLibraryAudioElement({ sourceUrl: pick.previewUrl, name: String(pick.name ?? a.query).slice(0, 60), duration: secs(full), startTime: secs(a.start), buffer });
+				const element = { ...base, duration: secs(length), trimEnd: secs(Math.max(0, full - length)), params: { ...base.params, volume: volumeToDb(a.volume) } } as typeof base;
+				ed.timeline.insertElement({ placement: { mode: "auto", trackType: "audio" }, element });
+				return { ok: true as const, name: String(pick.name ?? a.query).slice(0, 60), seconds: length };
+			} catch {
+				return { ok: false as const, reason: "the sound could not be added." };
 			}
 		},
 

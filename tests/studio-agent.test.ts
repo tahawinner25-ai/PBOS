@@ -27,6 +27,8 @@ function fakeHost() {
     async replaceClips(clips) { push(); state.sequence = clips; state.aspect = '16:9'; return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async buildSequence(clips) { push(); state.sequence = clips; state.aspect = '16:9'; /* like OpenCut: the first clip resets the canvas */ return clips.reduce((n, c) => n + (c.end - c.start), 0); },
     async addTexts(t) { push(); state.texts = t; },
+    async addEffect() { return true; },
+    async addSound(a) { return { ok: true, name: a.query, seconds: 1 }; },
     setAspect(a) { state.aspect = a; },
     setLook(l) { state.look = l; },
     async speechCaptions() { return 0; },
