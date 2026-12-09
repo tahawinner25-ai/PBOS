@@ -71,7 +71,7 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
       <Section title="Planned, not connected yet" description="These are not available. Nothing here connects, posts or reads data until it is built and switched on." className="mt-10">
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           <li className="p-3 text-sm"><p className="font-medium">Facebook Pages <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Planned</span></p><p className="text-muted-foreground">Posting to a Page needs Meta app review before it can be offered to everyone.</p></li>
-          <li className="p-3 text-sm"><p className="font-medium">X <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Planned</span></p><p className="text-muted-foreground">Posting through X needs an X developer plan, which has a cost. It is waiting for a decision on which creators need it first.</p></li>
+          <li className="p-3 text-sm"><p className="font-medium">WhatsApp <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Planned</span></p><p className="text-muted-foreground">Messaging through the WhatsApp Business Platform needs a Meta business account and approved message templates before it can be offered.</p></li>
         </ul>
       </Section>
 
