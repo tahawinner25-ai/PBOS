@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { testAiConnection } from '@/actions/agent';
 import { ActionButton } from '@/components/action-button';
 import { AgentWorkspace } from '@/components/agent-workspace';
+import { AutopilotPanel, type InboxRun } from '@/components/autopilot-panel';
 import { PageHeader, Section } from '@/components/page-header';
 import { RunLoopButton } from '@/components/run-loop-button';
 import { Badge } from '@/components/ui/badge';
@@ -41,7 +42,13 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
   const ctx = await requireCreator();
   if (!ctx) return null;
   const { profile, supabase } = ctx;
-  const [data, actions] = await Promise.all([loadAgentData(supabase, profile), loadActions(supabase, profile.id, 40)]);
+  const [data, actions, ap, runs] = await Promise.all([
+    loadAgentData(supabase, profile),
+    loadActions(supabase, profile.id, 40),
+    supabase.from('agent_autopilot').select('goal, level, paused').eq('creator_id', profile.id).maybeSingle(),
+    supabase.from('agent_autopilot_runs').select('id, status, report, made, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(7),
+  ]);
+  const autopilot = (ap.data as { goal: string; level: string; paused: boolean } | null) ?? { goal: '', level: 'off', paused: false };
   const plan = buildDailyPlan(data, new Date());
 
   return (
@@ -53,6 +60,12 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
       />
 
       <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} initialAsk={ask} /></div>
+
+      <div className="mb-10">
+        <Section title="Goal and background work" description="Set a goal and let the agent prepare work for you while you are away. You stay in control: it only prepares, you approve.">
+          <AutopilotPanel initial={autopilot} runs={(runs.data ?? []) as InboxRun[]} />
+        </Section>
+      </div>
 
       <Section title="Right now" description="Computed from your records each time you open this page.">
         {plan.flags.length === 0 ? (

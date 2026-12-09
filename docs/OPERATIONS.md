@@ -34,3 +34,18 @@ Supabase's free plan does not give you downloadable backups, so take your own:
 3. Run the backup weekly and keep the last few copies somewhere private (the file holds user data and encrypted tokens). Never commit it: `backups/` is git-ignored.
 
 Not yet done: the restore test has not been run (it needs a database password and a second project that only you can create).
+
+## Background agent (goal + "Prepare" mode)
+
+Creators set a goal on the Agent page and may switch the agent to **Prepare**. About once a day (`RUN_EVERY_HOURS` in
+`src/lib/agent/autopilot.ts`) the scheduled job `/api/cron/agent-autopilot` (every 10 minutes from
+`.github/workflows/cron.yml`, one creator per call, `CRON_SECRET` required) runs the PBOS Agent for that creator and
+stores a report in `agent_autopilot_runs`, shown in the Inbox on the Agent page.
+
+- A background run may use only the tools in `HEADLESS_TOOLS`: reads, web search, and tools that create new private
+  records (ideas, scripts, hook variants, unapproved publish drafts, images, text drafts). It cannot post, email, change an
+  existing record, render video or read the inbox.
+- It uses the service role through `runAsCreator` (`src/lib/headless-context.ts`); every action it calls already filters
+  by the creator's id. Runs count against the plan's agent allowance and the global daily budget.
+- The creator can pause or turn it off at any time. Level `autopilot` (posting on its own) does not exist yet.
+- Needs migration `0017_agent_autopilot.sql`, `SUPABASE_SERVICE_ROLE_KEY`, an AI key and the GitHub secrets `PBOS_URL` and `CRON_SECRET`.

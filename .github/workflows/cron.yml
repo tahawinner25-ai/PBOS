@@ -8,6 +8,7 @@ on:
     - cron: '*/5 * * * *'   # publish due Instagram posts, park stuck jobs
     - cron: '17 * * * *'    # hourly: refresh tokens
     - cron: '43 5 * * *'    # daily: sync analytics
+    - cron: '*/10 * * * *'  # background agent runs (one creator per call)
   workflow_dispatch:
 
 permissions: {}
@@ -23,6 +24,7 @@ jobs:
           case "${{ github.event.schedule }}" in
             "*/5 * * * *") echo "paths=/api/cron/publish /api/cron/sweep" >> "$GITHUB_OUTPUT" ;;
             "17 * * * *")  echo "paths=/api/cron/refresh-tokens" >> "$GITHUB_OUTPUT" ;;
+            "*/10 * * * *") echo "paths=/api/cron/agent-autopilot" >> "$GITHUB_OUTPUT" ;;
             "43 5 * * *")  echo "paths=/api/cron/sync-analytics" >> "$GITHUB_OUTPUT" ;;
             *)             echo "paths=/api/cron/publish /api/cron/sweep /api/cron/refresh-tokens /api/cron/sync-analytics" >> "$GITHUB_OUTPUT" ;;
           esac
