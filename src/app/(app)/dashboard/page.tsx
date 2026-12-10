@@ -46,16 +46,6 @@ export default async function DashboardPage() {
   // Only the platform and status columns: enough to show what is connected, never a token.
   const { data: connRows } = await supabase.from('social_connections').select('platform,status').eq('creator_id', profile.id);
   const active = new Set((connRows ?? []).filter((r: { status: string }) => r.status === 'active').map((r: { platform: string }) => r.platform));
-  const checklist = buildChecklist({
-    hasName: Boolean(profile.name),
-    hasNiche: Boolean(profile.niche),
-    ideas: data.ideas.length,
-    deals: data.deals.length,
-    posts: data.posts.length,
-    loopRan: Boolean(run),
-    aiReady: aiReady(),
-    connected: { youtube: active.has('youtube'), instagram: active.has('instagram'), gmail: active.has('gmail') },
-  });
 
   // What the agent has done and what still waits for the creator (counts and one report only; never record contents).
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
@@ -63,13 +53,25 @@ export default async function DashboardPage() {
     supabase.from('agent_actions').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('status', 'pending'),
     supabase.from('agent_actions').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('tier', 'create').eq('status', 'done').gte('created_at', weekAgo),
     supabase.from('studio_orders').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id).eq('status', 'queued'),
-    supabase.from('agent_autopilot').select('level, paused').eq('creator_id', profile.id).maybeSingle(),
+    supabase.from('agent_autopilot').select('level, paused, goal').eq('creator_id', profile.id).maybeSingle(),
     supabase.from('agent_autopilot_runs').select('report, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
   const waiting = pendingRes.count ?? 0;
   const madeThisWeek = doneRes.count ?? 0;
   const studioWaiting = ordersRes.count ?? 0;
-  const background = (apRes.data as { level: string; paused: boolean } | null);
+  const background = (apRes.data as { level: string; paused: boolean; goal: string | null } | null);
+  const checklist = buildChecklist({
+    hasName: Boolean(profile.name),
+    hasNiche: Boolean(profile.niche),
+    ideas: data.ideas.length,
+    deals: data.deals.length,
+    posts: data.posts.length,
+    loopRan: Boolean(run),
+    goalSet: Boolean(background?.goal?.trim()),
+    aiReady: aiReady(),
+    connected: { youtube: active.has('youtube'), instagram: active.has('instagram'), gmail: active.has('gmail') },
+  });
+
   const lastReport = (reportRes.data as { report: string; created_at: string } | null);
 
   const goal = goalSummary(profile);
