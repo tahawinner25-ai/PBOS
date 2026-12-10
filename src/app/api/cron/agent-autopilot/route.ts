@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
-import { autopilotMessage, HEADLESS_TOOLS, isDue, RUN_EVERY_HOURS } from '@/lib/agent/autopilot';
+import { autopilotMessage, isDue, RUN_EVERY_HOURS } from '@/lib/agent/autopilot';
+import { TASK_TOOLS } from '@/lib/agent/tasks';
 import { runAgent } from '@/lib/agent/runner';
 import { runAsCreator } from '@/lib/headless-context';
 import { aiReady, makeToolLlm, makeWebSearch } from '@/lib/server/ai';
@@ -42,6 +43,7 @@ async function handle(request: Request) {
     .limit(5);
   if (due.error) { console.error('[cron/agent-autopilot] list failed:', due.error.code); return json({ ok: false }, 500); }
 
+  let ran = 0;
   for (const row of (due.data ?? []) as Array<{ creator_id: string; goal: string; last_run_at: string | null }>) {
     if (!isDue(row.last_run_at, nowMs)) continue;
     // Claim the slot first so an overlapping call cannot run the same creator twice.
@@ -58,10 +60,10 @@ async function handle(request: Request) {
     try {
       const prof = await admin.from('creator_profile').select('*').eq('id', row.creator_id).maybeSingle();
       const profile = prof.data as CreatorProfile | null;
-      if (!profile) { await finish('failed', 'The profile could not be loaded.', 0, runId); return json({ ok: true, ran: 1, status: 'failed' }); }
+      if (!profile) { await finish('failed', 'The profile could not be loaded.', 0, runId); { ran += 1; if (Date.now() - nowMs > 40_000) return json({ ok: true, ran }); continue; } }
 
       const gate = await checkAllowance(admin, profile.id, 'agent_run');
-      if (!gate.allowed) { await finish('stopped', `Skipped today: ${gate.message}`, 0, runId); return json({ ok: true, ran: 1, status: 'stopped' }); }
+      if (!gate.allowed) { await finish('stopped', `Skipped today: ${gate.message}`, 0, runId); { ran += 1; if (Date.now() - nowMs > 40_000) return json({ ok: true, ran }); continue; } }
       const bumped = await admin.rpc('bump_api_usage', { p_creator: profile.id, p_provider: 'agent', p_bucket: 'run', p_day: new Date().toISOString().slice(0, 10), p_units: 1 });
       if (bumped.error) console.error('[cron/agent-autopilot] usage counter failed:', bumped.error.code);
 
@@ -69,7 +71,7 @@ async function handle(request: Request) {
       const result = await runAsCreator(ctx, async () => {
         const now = () => new Date();
         const data = await loadAgentData(ctx.supabase, profile);
-        const tools = buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }).filter((t) => HEADLESS_TOOLS.includes(t.spec.name));
+        const tools = buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }).filter((t) => TASK_TOOLS.includes(t.spec.name));
         return runAgent({
           llm: makeToolLlm(),
           system: agentSystem(profile, now().toISOString().slice(0, 10)),
@@ -82,16 +84,16 @@ async function handle(request: Request) {
           dataNumbers: dataNumbersFor(data, now()),
         });
       });
-      if (!result.ok) { await finish('failed', 'The AI service could not finish this run. It will try again tomorrow.', result.actions.length, runId); return json({ ok: true, ran: 1, status: 'failed' }); }
+      if (!result.ok) { await finish('failed', 'The AI service could not finish this run. It will try again tomorrow.', result.actions.length, runId); { ran += 1; if (Date.now() - nowMs > 40_000) return json({ ok: true, ran }); continue; } }
       await finish(result.stopped === 'done' ? 'done' : 'stopped', result.reply, result.actions.length, runId);
-      return json({ ok: true, ran: 1, status: 'done' });
+      { ran += 1; if (Date.now() - nowMs > 40_000) return json({ ok: true, ran }); continue; }
     } catch (err) {
       console.error('[cron/agent-autopilot]', err instanceof Error ? err.message : 'unknown');
       await finish('failed', 'The run hit an error. It will try again tomorrow.', 0, runId);
-      return json({ ok: true, ran: 1, status: 'failed' });
+      { ran += 1; if (Date.now() - nowMs > 40_000) return json({ ok: true, ran }); continue; }
     }
   }
-  return json({ ok: true, ran: 0 });
+  return json({ ok: true, ran });
 }
 export const GET = handle;
 export const POST = handle;

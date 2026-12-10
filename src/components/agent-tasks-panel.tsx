@@ -24,7 +24,7 @@ export function AgentTasksPanel({ tasks }: { tasks: TaskRow[] }) {
       <div className="space-y-3 rounded-lg border p-4">
         <label className="block text-sm font-medium" htmlFor="task-text">Give the agent a task</label>
         <textarea id="task-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={TASK_MAX} rows={2}
-          placeholder="Example: Draft 3 hook variants for my newest idea, and line up a follow-up email to any brand deal that has gone quiet for a week."
+          placeholder="Example: Every morning, search YouTube for what is working in my niche, check my inbox for brand replies, and line up follow-up emails for me to approve."
           className="w-full rounded-md border bg-background p-2 text-sm" />
         <div className="flex flex-wrap items-center gap-3">
           <select aria-label="How often" value={repeat} onChange={(e) => setRepeat(e.target.value)} className="rounded-md border bg-background p-1.5 text-sm">
@@ -33,7 +33,7 @@ export function AgentTasksPanel({ tasks }: { tasks: TaskRow[] }) {
           <button type="button" disabled={pending} onClick={() => run(() => addAgentTask({ instruction: text, repeat }), true)} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60">{pending ? 'Working…' : 'Add task'}</button>
           {msg && <p role="status" className={msg.ok ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>{msg.text}</p>}
         </div>
-        <p className="text-xs text-muted-foreground">Runs in the background within a few minutes, even when you are away. It can make drafts, ideas and images. Emails, posts and changes to existing records only appear as cards waiting for your approval. Each run counts toward your agent allowance.</p>
+        <p className="text-xs text-muted-foreground">Starts right away and keeps working while you are away or asleep. It can search the web and YouTube, search your Gmail (read only), and make ideas, scripts, drafts and images. Emails, posts and changes to existing records only appear as cards waiting for your approval. Each run counts toward your agent allowance.</p>
       </div>
 
       {tasks.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (

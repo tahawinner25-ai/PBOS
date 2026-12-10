@@ -1,12 +1,14 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { dbFail, fail, ok, withCreator } from '@/lib/action-helpers';
 import { cleanInstruction, isRepeat, MAX_ACTIVE_TASKS, TASK_MIN } from '@/lib/agent/tasks';
+import { runDueTasks } from '@/lib/server/agent-task-runner';
 import { rules } from '@/lib/validation';
 import type { ActionResult } from '@/lib/types';
 
-/** Hands the agent a task. It runs in the background within a few minutes and leaves a report; changes wait for approval. */
+/** Hands the agent a task. It starts right away in the background and leaves a report; changes wait for approval. */
 export async function addAgentTask(input: { instruction: string; repeat: string }): Promise<ActionResult> {
   return withCreator(async ({ supabase, profile }) => {
     const instruction = cleanInstruction(input.instruction);
@@ -17,8 +19,10 @@ export async function addAgentTask(input: { instruction: string; repeat: string 
     if ((count ?? 0) >= MAX_ACTIVE_TASKS) return fail(`You can have ${MAX_ACTIVE_TASKS} active tasks. Pause or delete one first.`);
     const { error } = await supabase.from('agent_tasks').insert({ creator_id: profile.id, instruction, repeat: input.repeat, status: 'active', next_run_at: new Date().toISOString() });
     if (error) return dbFail('addAgentTask insert', error);
+    // Start it now, after this response is sent, so it does not wait for a scheduler. The schedulers remain the backstop.
+    after(async () => { try { await runDueTasks({ creatorId: profile.id, many: false }); } catch { /* the scheduler will pick it up */ } });
     revalidatePath('/agent');
-    return ok('Task added. The agent will start it within a few minutes and leave a report here.');
+    return ok('Task added. The agent is starting it now and will leave a report here (refresh in a minute).');
   });
 }
 
@@ -29,8 +33,9 @@ export async function setAgentTaskActive(id: string, active: boolean): Promise<A
     const patch = active ? { status: 'active', next_run_at: new Date().toISOString() } : { status: 'paused', next_run_at: null };
     const { error } = await supabase.from('agent_tasks').update(patch).eq('id', idRes.value).eq('creator_id', profile.id);
     if (error) return dbFail('setAgentTaskActive', error);
+    if (active) after(async () => { try { await runDueTasks({ creatorId: profile.id, many: false }); } catch { /* the scheduler will pick it up */ } });
     revalidatePath('/agent');
-    return ok(active ? 'Task will run again within a few minutes.' : 'Task paused.');
+    return ok(active ? 'Task is starting again now.' : 'Task paused.');
   });
 }
 
