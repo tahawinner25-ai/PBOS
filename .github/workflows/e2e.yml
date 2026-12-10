@@ -1,0 +1,52 @@
+# Opens the deployed site in a real browser (desktop and phone sizes) and checks the public pages.
+# Run it by hand (Actions > Browser smoke test > Run workflow) after a deploy, or let the daily run catch regressions.
+# Uses the PBOS_URL secret (https://your-domain, no trailing slash) unless you type another address when running it.
+name: Browser smoke test
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Address to test (leave empty to use the PBOS_URL secret)'
+        required: false
+  schedule:
+    - cron: '25 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pick the address
+        id: url
+        env:
+          INPUT_URL: ${{ github.event.inputs.url }}
+          SECRET_URL: ${{ secrets.PBOS_URL }}
+        run: |
+          u="${INPUT_URL:-$SECRET_URL}"
+          if [ -z "$u" ]; then echo "No address: set the PBOS_URL secret or type one when running."; echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; echo "url=$u" >> "$GITHUB_OUTPUT"; fi
+      - name: Install
+        if: steps.url.outputs.skip == 'false'
+        working-directory: e2e
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Run
+        if: steps.url.outputs.skip == 'false'
+        working-directory: e2e
+        env:
+          BASE_URL: ${{ steps.url.outputs.url }}
+        run: npx playwright test
+      - name: Keep the report and screenshots
+        if: always() && steps.url.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
