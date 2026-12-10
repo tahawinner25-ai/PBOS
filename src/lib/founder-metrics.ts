@@ -75,3 +75,15 @@ export function computeFounderMetrics(i: FounderInput): FounderMetrics {
 export function founderIds(env: string | undefined): string[] {
   return (env ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 }
+
+export type StudioRun = { outcome: string; created_at: string };
+
+/** Studio assistant outcomes in the last `days` days: how many requests, how many failed, and why. */
+export function studioHealth(runs: StudioRun[], now: number, days = 7) {
+  const recent = runs.filter((r) => now - Date.parse(r.created_at) <= days * DAY);
+  const byOutcome: Record<string, number> = {};
+  for (const r of recent) byOutcome[r.outcome] = (byOutcome[r.outcome] ?? 0) + 1;
+  const total = recent.length;
+  const ok = byOutcome.ok ?? 0;
+  return { total, ok, failed: total - ok, successRate: rate(ok, total), byOutcome };
+}

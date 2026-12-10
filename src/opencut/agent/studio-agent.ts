@@ -54,18 +54,22 @@ export function createStudioAgent(host: StudioHost, analyze: Analyze): StudioAge
 		progress?.("Choosing the best moments and ordering the story…");
 		const cuts = planCuts(sources(), next);
 		if (!cuts.length) return "I could not find usable moments in that footage.";
+		// A reel, short, story or TikTok is vertical: switch the canvas to 9:16 so the export is ready to post.
+		const vertical = /\b(reel|reels|tiktok|shorts?|stor(?:y|ies)|vertical|9:16)\b/i.test(next.text);
 		const length = await host.group(async () => {
 			const fades = fadesFor(cuts, next.pace);
 			const total = await host.buildSequence(cuts.map((c, i) => ({ assetId: c.sourceId, start: c.start, end: c.end, volume: 1, ...fades[i] })));
 			host.seek(0);
 			return total;
 		});
+		// Building the sequence resets the canvas to the first clip, so the vertical canvas is set after it.
+		if (vertical) await host.setAspect("9:16");
 		brief = next;
 		const dark = sources().filter((s) => s.tags?.includes("dark")).map((s) => s.name);
 		const onBeat = next.mode === "peaks" && sources().some((s) => (s.analysis?.peaks.length ?? 0) > 0);
 		const softEdges = next.pace === "smooth" ? "Added a dip through black between cuts" : "Added a fade in and out at the start and end";
 		return (
-			`Done. Your video is ${fmt(length)} long, ${cuts.length} cuts, ${next.pace} pace.\n\nWhat I did:\n• ${onBeat ? "Cut around the loud hits in the audio" : "Picked the best moments"}: ${describePlan(cuts)}\n• ${softEdges}.\n\n` +
+			`Done. Your video is ${fmt(length)} long, ${cuts.length} cuts, ${next.pace} pace${vertical ? ", vertical 9:16" : ""}.\n\nWhat I did:\n• ${onBeat ? "Cut around the loud hits in the audio" : "Picked the best moments"}: ${describePlan(cuts)}\n• ${softEdges}.\n\n` +
 			`Tell me what to change ("shorter", "more energetic", "calmer", "cut on the beat"), or press play.\n` +
 			`Not yet: colour correction and style filters. This editor only has blur, so I do not touch colour.` +
 			(dark.length ? ` ${dark.length === 1 ? `"${dark[0]}" looks dark` : `${dark.length} clips look dark`}; you can brighten ${dark.length === 1 ? "it" : "them"} by hand.` : "")
