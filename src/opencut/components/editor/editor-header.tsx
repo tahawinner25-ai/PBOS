@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { SaveStatus } from "@/opencut/core/managers/save-manager";
 import { toast } from "sonner";
 import { CommandIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -32,6 +33,7 @@ export function EditorHeader({ storageKey = "pbos.studio.project" }: { storageKe
 	return (
 		<header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3">
 			<EditableProjectName />
+			<SaveIndicator />
 			<nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Studio actions">
 				<Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setDialog("shortcuts")}>
 					<HugeiconsIcon icon={CommandIcon} className="size-4" />
@@ -52,6 +54,28 @@ export function EditorHeader({ storageKey = "pbos.studio.project" }: { storageKe
 			/>
 			<ShortcutsDialog isOpen={dialog === "shortcuts"} onOpenChange={(open) => setDialog(open ? "shortcuts" : null)} />
 		</header>
+	);
+}
+
+const SAVE_TEXT: Record<SaveStatus, string> = {
+	saved: "Saved in this browser",
+	saving: "Saving…",
+	unsaved: "Unsaved changes",
+	error: "Could not save: free up space or retry",
+};
+
+/** Tells the creator, truthfully, whether their edits are stored. Edits are kept in this browser, so they survive leaving the app. */
+function SaveIndicator() {
+	const editor = useEditor();
+	const [status, setStatus] = useState<SaveStatus>(() => editor.save.getStatus());
+	useEffect(() => {
+		setStatus(editor.save.getStatus());
+		return editor.save.subscribeStatus(setStatus);
+	}, [editor]);
+	return (
+		<p role="status" aria-live="polite" className={cn("hidden min-w-0 flex-1 truncate text-xs sm:block", status === "error" ? "text-destructive" : "text-muted-foreground")}>
+			{SAVE_TEXT[status]}
+		</p>
 	);
 }
 
