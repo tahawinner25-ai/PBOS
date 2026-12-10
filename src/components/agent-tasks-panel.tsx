@@ -1,0 +1,60 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { addAgentTask, deleteAgentTask, setAgentTaskActive } from '@/actions/agent-tasks';
+import { TASK_MAX } from '@/lib/agent/tasks';
+
+export type TaskRow = { id: string; instruction: string; repeat: string; status: string; next_run_at: string | null; last_run_at: string | null; last_status: string | null; last_report: string; last_made: number };
+
+const WHEN: Record<string, string> = { once: 'One time', daily: 'Every day', weekly: 'Every week' };
+
+export function AgentTasksPanel({ tasks }: { tasks: TaskRow[] }) {
+  const [text, setText] = useState('');
+  const [repeat, setRepeat] = useState('once');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const run = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, clear = false) => start(async () => {
+    const r = await fn();
+    setMsg(r.ok ? { ok: true, text: r.message ?? 'Done.' } : { ok: false, text: r.error ?? 'Failed.' });
+    if (r.ok && clear) setText('');
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-3 rounded-lg border p-4">
+        <label className="block text-sm font-medium" htmlFor="task-text">Give the agent a task</label>
+        <textarea id="task-text" value={text} onChange={(e) => setText(e.target.value)} maxLength={TASK_MAX} rows={2}
+          placeholder="Example: Draft 3 hook variants for my newest idea, and line up a follow-up email to any brand deal that has gone quiet for a week."
+          className="w-full rounded-md border bg-background p-2 text-sm" />
+        <div className="flex flex-wrap items-center gap-3">
+          <select aria-label="How often" value={repeat} onChange={(e) => setRepeat(e.target.value)} className="rounded-md border bg-background p-1.5 text-sm">
+            <option value="once">One time</option><option value="daily">Every day</option><option value="weekly">Every week</option>
+          </select>
+          <button type="button" disabled={pending} onClick={() => run(() => addAgentTask({ instruction: text, repeat }), true)} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60">{pending ? 'Working…' : 'Add task'}</button>
+          {msg && <p role="status" className={msg.ok ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>{msg.text}</p>}
+        </div>
+        <p className="text-xs text-muted-foreground">Runs in the background within a few minutes, even when you are away. It can make drafts, ideas and images. Emails, posts and changes to existing records only appear as cards waiting for your approval. Each run counts toward your agent allowance.</p>
+      </div>
+
+      {tasks.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (
+        <ul className="space-y-3">
+          {tasks.map((t) => (
+            <li key={t.id} className="rounded-md border p-3 text-sm">
+              <p className="font-medium">{t.instruction}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {WHEN[t.repeat] ?? t.repeat} · {t.status === 'active' ? (t.next_run_at ? `next run ${new Date(t.next_run_at).toLocaleString()}` : 'queued') : t.status === 'finished' ? 'finished' : 'paused'}
+                {t.last_run_at ? ` · last run ${new Date(t.last_run_at).toLocaleString()}${t.last_status ? ` (${t.last_status === 'done' ? 'finished' : t.last_status === 'stopped' ? 'stopped early' : 'failed'}, ${t.last_made} item${t.last_made === 1 ? '' : 's'})` : ' (running)'}` : ''}
+              </p>
+              {t.last_report ? <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{t.last_report}</p> : null}
+              <div className="mt-2 flex gap-3 text-xs">
+                {t.status === 'active' ? <button type="button" className="underline" onClick={() => run(() => setAgentTaskActive(t.id, false))}>Pause</button>
+                  : <button type="button" className="underline" onClick={() => run(() => setAgentTaskActive(t.id, true))}>{t.status === 'finished' ? 'Run again' : 'Resume'}</button>}
+                <button type="button" className="underline" onClick={() => run(() => deleteAgentTask(t.id))}>Delete</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
