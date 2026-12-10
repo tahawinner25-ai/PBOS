@@ -53,7 +53,7 @@ export function LandingSheets() {
           <Field label="Deals">A deal has sat in one stage for a week.</Field>
           <Field label="Revenue">An invoice is past its due date.</Field>
         </dl>
-        <p className="sheet-note">Nothing is read from social platforms. You enter what you want checked.</p>
+        <p className="sheet-note">The rules run on records in your workspace: ones you enter, and numbers synced from accounts you connect, each labelled by where it came from. They never invent data.</p>
       </Slot>
 
       <Slot index={1} name="Flag">

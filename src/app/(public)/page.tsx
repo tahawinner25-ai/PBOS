@@ -5,6 +5,8 @@ import { LandingSheets } from '@/components/landing-sheets';
 import { PublicShell } from '@/components/public-shell';
 import { Button } from '@/components/ui/button';
 import { clerkConfigured } from '@/lib/env';
+import { MAX_STEP, MONTHS_PER_STEP, formatUsd, stepCents } from '@/lib/billing';
+import { LIMITS, MAX_PRICE_CENTS } from '@/lib/plans';
 
 export const metadata: Metadata = {
   title: { absolute: 'PBOS: the Personal Brand Operating System for creators' },
@@ -26,6 +28,13 @@ const PILLARS = [
   { name: 'Studio', text: 'Cut, join and caption short videos in your browser, then export for Reels, Shorts or a feed post. Your footage stays on your device while you edit. Only a finished video you choose to save is uploaded.' },
 ] as const;
 
+const cap = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n} ${unit}`);
+const PLANS = [
+  { name: 'Free', price: '$0', note: 'No card needed.', lines: [cap(LIMITS.free.agent_run, 'agent requests a month'), cap(LIMITS.free.image, 'AI images a week'), cap(LIMITS.free.render, 'agent video render a month')] },
+  { name: 'Pro', price: `from ${formatUsd(stepCents(0))}`, note: 'a month, getting cheaper', lines: [cap(LIMITS.pro.agent_run, 'agent requests a month'), cap(LIMITS.pro.image, 'AI images a week'), cap(LIMITS.pro.render, 'agent video renders a month')] },
+  { name: 'Max', price: formatUsd(MAX_PRICE_CENTS), note: 'a month, fixed', lines: [cap(LIMITS.max.agent_run, 'agent requests'), cap(LIMITS.max.image, 'AI images'), cap(LIMITS.max.render, 'agent video renders')] },
+] as const;
+
 const WONT = [
   'Publish, send or pay for anything without your approval.',
   'Send emails or invoices, or collect payment.',
@@ -35,9 +44,9 @@ const WONT = [
 ] as const;
 
 const FAQ = [
-  { q: 'Who is PBOS for?', a: 'Creators running their own brand. Each account is a private workspace for one creator; other creators can never see your records.' },
+  { q: 'Who is PBOS for?', a: 'Creators running their own brand, especially people who make short videos and want help planning, editing and posting them. Each account is a private workspace for one creator; other creators can never see your records. It is not built for agencies managing many clients or for teams sharing one workspace.' },
   { q: 'Does it connect to Instagram and YouTube?', a: 'Yes. You can connect both to publish what you approve and to sync your numbers. You choose the permissions on Google’s and Meta’s own consent screens, and you can disconnect and delete the synced data at any time. TikTok is not connected; you log those numbers yourself.' },
-  { q: 'Will it post or email for me?', a: 'It posts to YouTube or Instagram only after you approve that specific post. It never sends email: it drafts, and you send.' },
+  { q: 'Will it post or email for me?', a: 'It posts to YouTube or Instagram only after you approve that specific post. It never sends email: it drafts, and you send. In the film, “Send” means sending an approved post out, not email.' },
   { q: 'Where does the AI come in?', a: 'The checks are plain rules run on your records. AI words the findings and writes drafts. The in-app agent can also do work for you: it reads your workspace and makes new ideas, drafts, images and ad copy, and anything that would change an existing record waits for your approval. It cannot publish, send, pay or delete. Its reply is checked against your data before you see it, and if the check fails PBOS shows a plain account of what was actually done instead.' },
   { q: 'Is my data private?', a: 'Every record belongs to your account and is protected by row-level security in the database. Connection tokens are encrypted and never sent to your browser. You can download everything or delete your account in Settings. The privacy policy has the details.' },
   { q: 'What does the revenue forecast mean?', a: 'The weighted pipeline multiplies each open deal’s value by a fixed probability for its stage: 10% prospecting, 40% negotiating, 80% contracted. It is an estimate, not guaranteed income.' },
@@ -160,6 +169,30 @@ export default function LandingPage() {
                 <li key={w}>{w}</li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-8 border-t border-border">
+          <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+            <h2 id="pricing-heading" className="mb-2 text-3xl">
+              Pricing
+            </h2>
+            <p className="mb-6 max-w-2xl text-muted-foreground">Every plan has every feature. The plans differ only in how much you can use. You can start free and no card is needed.</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {PLANS.map((p) => (
+                <div key={p.name} className="rounded-lg border border-border p-4">
+                  <h3 className="text-lg font-medium">{p.name}</h3>
+                  <p className="mt-1 text-2xl font-semibold">{p.price}</p>
+                  <p className="mb-3 text-sm text-muted-foreground">{p.note}</p>
+                  <ul className="space-y-1 text-sm">
+                    {p.lines.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 max-w-2xl text-sm text-muted-foreground">Pro gets cheaper the longer you stay: every {MONTHS_PER_STEP} paid months the price drops by {formatUsd(stepCents(0) - stepCents(1))}, down to {formatUsd(stepCents(MAX_STEP))}. Cancel any time. Small daily safety limits apply to every plan to stop abuse and runaway costs.</p>
           </div>
         </section>
 
