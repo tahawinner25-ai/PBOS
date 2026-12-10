@@ -19,6 +19,7 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
+import { DEFAULT_WISH, detectClipWish, findHighlights, isClipRequest, keepWindowOperations, wantsVertical, type ClipWish, type Highlight } from "@/lib/studio/clip-finder";
 import { detectFade, detectLook, detectZoom, isBalanceRequest, detectGenerateRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
@@ -48,6 +49,8 @@ type Message = {
 const SPEECH_CAPTIONS_ACTION = "Generate captions from speech";
 const GENERATE_ACTION = "Generate it (sends the description to the video provider)";
 const FILLER_ACTION = "Find the ums and uhs";
+const CLIP_ACTION = "Find my best clips";
+const CLIP_PICK = "Use clip ";
 const HANDOFF_ACTION = "Open the Agent with a note about this edit";
 const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
@@ -96,6 +99,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		void listStudioOrders().then((r) => { if (alive && r.ok && r.data) setOrders(r.data.orders); }).catch(() => {});
 		return () => { alive = false; };
 	}, []);
+	const clipWish = useRef<{ wish: ClipWish; vertical: boolean }>({ wish: DEFAULT_WISH, vertical: false });
+	const clipFound = useRef<{ highlights: Highlight[]; total: number } | null>(null);
 	const generatePrompt = useRef<string | null>(null);
 	const agentAsk = useRef<string | null>(null);
 	const captionPrefs = useRef<CaptionPrefs>(DEFAULT_CAPTION_PREFS);
@@ -148,6 +153,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			if (t === SPEECH_CAPTIONS_ACTION) { await runSpeechCaptions(); return; }
 			if (t === GENERATE_ACTION) { await runGenerate(); return; }
 			if (t === FILLER_ACTION) { await proposeFillerCuts(); return; }
+			if (t === CLIP_ACTION) { await runFindClips(); return; }
+			if (t.startsWith(CLIP_PICK)) { proposeClip(Number(t.slice(CLIP_PICK.length)) - 1); return; }
 			if (t === HANDOFF_ACTION) { handOffToAgent(agentAsk.current ?? undefined); return; }
 
 			if (!local) {
@@ -172,6 +179,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					});
 					return;
 				}
+				if (isClipRequest(t)) { await offerClips(t, hasClips); return; }
 				if (isFillerRequest(t)) {
 					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can find the ums and uhs." }); return; }
 					push({
@@ -313,6 +321,67 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		} catch (e) {
 			push({ role: "assistant", text: `Could not make captions: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
 		}
+	}
+
+	async function offerClips(t: string, hasClips: boolean) {
+		clipWish.current = { wish: detectClipWish(t), vertical: wantsVertical(t) };
+		clipFound.current = null;
+		if (!hasClips) {
+			const video = host.assets().find((a) => a.kind === "video");
+			if (!video) { push({ role: "assistant", text: "Import the long video first (drag it in, or use the import button), and then I can find the best clips in it." }); return; }
+			await host.group(async () => {
+				await host.buildSequence([{ assetId: video.id, start: 0, end: video.duration, volume: 1 }]);
+				host.seek(0);
+			});
+			setEdited(true);
+		}
+		const { wish, vertical } = clipWish.current;
+		push({
+			role: "assistant",
+			text: `I can find the strongest ${wish.count} moment${wish.count === 1 ? "" : "s"} of about ${Math.round(wish.minSeconds)} to ${Math.round(wish.maxSeconds)} seconds${vertical ? " and make each one vertical (9:16)" : ""}. I pick them from what is said: the strongest opening lines, dense speech, no long dead pauses, and every clip starts and ends on a full sentence. I cannot judge the pictures, so check each one. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB). Nothing changes until you pick a clip and press Apply.`,
+			actions: [{ label: CLIP_ACTION, say: CLIP_ACTION }],
+		});
+	}
+
+	async function runFindClips() {
+		setBusy("Starting…");
+		try {
+			const words = await host.speechWords((step) => setBusy(step));
+			if (words.length === 0) { push({ role: "assistant", text: "I could not hear any speech, so I cannot pick clips from what is said. Nothing was changed." }); return; }
+			const total = host.timelineSeconds();
+			const found = findHighlights(words, clipWish.current.wish, total);
+			if (found.length === 0) { push({ role: "assistant", text: "I could not find a stretch of speech of that length that starts and ends on a full sentence. Try a shorter length (for example “find 3 clips of 20 seconds”) or a longer video." }); return; }
+			clipFound.current = { highlights: found, total };
+			push({
+				role: "assistant",
+				text: `Here are the ${found.length} strongest moment${found.length === 1 ? "" : "s"} I heard:\n\n` +
+					found.map((h, i) => `Clip ${i + 1}: ${formatSeconds(h.start)}–${formatSeconds(h.end)} (${Math.round(h.end - h.start)}s)\n“${h.hook}”${h.reasons.length ? `\n${h.reasons.slice(0, 3).join(", ")}` : ""}`).join("\n\n") +
+					"\n\nPick one and I will show the exact cut before changing anything.",
+				actions: found.map((_, i) => ({ label: `${CLIP_PICK}${i + 1}`, say: `${CLIP_PICK}${i + 1}` })),
+			});
+		} catch (e) {
+			push({ role: "assistant", text: `Could not listen to the speech: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
+		}
+	}
+
+	function proposeClip(index: number) {
+		const found = clipFound.current;
+		const pick = found?.highlights[index];
+		if (!found || !pick) { push({ role: "assistant", text: "Ask me to find the best clips first." }); return; }
+		const view = readTimelineView(host);
+		const totalNow = view.snapshot.clips.reduce((n, c) => n + (c.end - c.start), 0);
+		if (Math.abs(totalNow - found.total) > 0.5) { push({ role: "assistant", text: "The timeline changed since I picked these clips. Undo back to the full video, or ask me to find the clips again." }); return; }
+		const vertical = clipWish.current.vertical;
+		const ops = keepWindowOperations(view.snapshot.clips, pick, vertical ? "9:16" : undefined);
+		if (!ops) { push({ role: "assistant", text: "I could not cut that clip safely on this timeline. Nothing was changed." }); return; }
+		const answer = proposalFromOperations(
+			host,
+			`Keep ${formatSeconds(pick.start)}–${formatSeconds(pick.end)} (${Math.round(pick.end - pick.start)}s) as your clip${vertical ? ", vertical 9:16" : ""}.`,
+			ops,
+			"Chosen from the words and pauses, not from the pictures. Undo brings the full video back so you can try another clip. After applying, say “Generate captions from speech” to add captions.",
+		);
+		if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+		else push({ role: "assistant", text: answer.error });
 	}
 
 	async function proposeFillerCuts() {
