@@ -177,3 +177,16 @@ test('PBOS agent plan: the plan aspect survives the timeline resetting the canva
   await applyStudioPlan(host, plan(), async (v) => file(`${v.id}.mp4`));
   assert.equal(state.aspect, '9:16');
 });
+
+test('a reel is built vertical (after the build resets the canvas), a film is not', async () => {
+  const a = fakeHost();
+  for (const n of ['night.mp4', 'beach.mp4']) await a.host.importFile(file(n));
+  const reply = await createStudioAgent(a.host, analyze).say('fast tiktok reel');
+  assert.equal(a.state.aspect, '9:16');
+  assert.match(reply, /vertical 9:16/);
+
+  const b = fakeHost();
+  for (const n of ['night.mp4', 'beach.mp4']) await b.host.importFile(file(n));
+  await createStudioAgent(b.host, analyze).say('calm cinematic film, 20 seconds');
+  assert.equal(b.state.aspect, '16:9');
+});

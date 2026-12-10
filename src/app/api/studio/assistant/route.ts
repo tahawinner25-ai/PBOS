@@ -17,6 +17,17 @@ function dailyLimit(): number {
   return Number.isFinite(n) && n > 0 && n <= 500 ? n : 40;
 }
 
+/** Stores only the outcome (never the request or the timeline) so failures can be counted. Best effort: it never breaks a request. */
+async function recordOutcome(admin: ReturnType<typeof createAdminClient>, creatorId: string, outcome: string): Promise<void> {
+  if (!admin) return;
+  try {
+    const { error } = await admin.from('studio_ai_runs').insert({ creator_id: creatorId, outcome });
+    if (error) console.error('[api/studio/assistant] outcome log failed:', error.code);
+  } catch {
+    /* ignore */
+  }
+}
+
 const STATUS: Record<AssistantCode, number> = {
   bad_request: 400,
   unsupported: 422,
@@ -62,11 +73,13 @@ export async function POST(request: Request) {
 
   try {
     const result = await proposeEdit({ request: body.request, snapshot: body.snapshot, llm: makeStudioLlm() });
+    await recordOutcome(admin, ctx.profile.id, result.ok ? 'ok' : result.code);
     if (!result.ok) return json({ error: result.message, code: result.code }, STATUS[result.code]);
     return json({ proposal: result.proposal, lines: result.lines, seconds: result.seconds });
   } catch (err) {
     // Only the error's type is logged: never the request, the timeline or the key.
     console.error('[api/studio/assistant]', err instanceof Error ? err.name : 'unknown');
+    await recordOutcome(admin, ctx.profile.id, 'error');
     return json({ error: 'The assistant could not finish. Nothing was changed. Try again in a moment.' }, 500);
   }
 }

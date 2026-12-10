@@ -47,3 +47,14 @@ test('founder ids parse from a comma list and default to nobody', () => {
   assert.deepEqual(founderIds(' user_1, user_2 ,'), ['user_1', 'user_2']);
   assert.deepEqual(founderIds(undefined), []);
 });
+
+import { studioHealth } from '../src/lib/founder-metrics';
+test('studio health counts failures by cause in the last 7 days only', () => {
+  const r = (outcome: string, daysAgo: number) => ({ outcome, created_at: new Date(now - daysAgo * DAY).toISOString() });
+  const h = studioHealth([r('ok', 1), r('ok', 2), r('provider_error', 1), r('provider_error', 3), r('timeout', 0), r('ok', 20)], now);
+  assert.equal(h.total, 5);
+  assert.equal(h.failed, 3);
+  assert.equal(h.successRate, 2 / 5);
+  assert.deepEqual(h.byOutcome, { ok: 2, provider_error: 2, timeout: 1 });
+  assert.equal(studioHealth([], now).successRate, null);
+});
