@@ -3,6 +3,7 @@ import { invokeAction } from "@/opencut/actions";
 import { useEditor } from "@/opencut/editor/use-editor";
 import { useKeybindingsStore } from "@/opencut/actions/keybindings-store";
 import { isTypableDOMElement } from "@/opencut/utils/browser";
+import { isStudioParked } from "@/opencut/editor/parked";
 
 /**
  * a composable that hooks to the caller component's
@@ -24,7 +25,7 @@ export function useKeybindingsListener() {
 		const handleKeyDown = (ev: KeyboardEvent) => {
 			const normalizedKey = (ev.key ?? "").toLowerCase();
 
-			if (overlayDepth > 0 || isLoadingProject || isRecording) {
+			if (isStudioParked() || overlayDepth > 0 || isLoadingProject || isRecording) {
 				return;
 			}
 

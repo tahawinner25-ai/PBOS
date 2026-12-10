@@ -9,6 +9,7 @@ import { BatchCommand } from "@/opencut/commands";
 import { DEFAULT_NEW_ELEMENT_DURATION } from "@/opencut/timeline/creation";
 import { mediaTimeFromSeconds } from "@/opencut/wasm";
 import { isTypableDOMElement } from "@/opencut/utils/browser";
+import { isStudioParked } from "@/opencut/editor/parked";
 import type { MediaType } from "@/opencut/media/types";
 
 const MEDIA_MIME_PREFIXES: MediaType[] = ["image", "video", "audio"];
@@ -40,6 +41,7 @@ export function usePasteMedia() {
 
 	useEffect(() => {
 		const handlePaste = async (event: ClipboardEvent) => {
+			if (isStudioParked()) return;
 			const activeElement = document.activeElement as HTMLElement;
 
 			if (activeElement && isTypableDOMElement({ element: activeElement })) {

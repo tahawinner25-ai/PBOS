@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { AppShell } from '@/components/app-shell';
 import { ClerkShell } from '@/components/clerk-shell';
+import { StudioHostProvider } from '@/components/studio-host';
 import { SetupNeeded } from '@/components/setup-needed';
 import { requireCreator } from '@/lib/auth';
 
@@ -19,9 +20,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <ClerkShell>
-      <AppShell name={ctx.profile.name} niche={ctx.profile.niche}>
-        {children}
-      </AppShell>
+      <StudioHostProvider>
+        <AppShell name={ctx.profile.name} niche={ctx.profile.niche}>
+          {children}
+        </AppShell>
+      </StudioHostProvider>
     </ClerkShell>
   );
 }

@@ -50,3 +50,24 @@ stores a report in `agent_autopilot_runs`, shown in the Inbox on the Agent page.
 - The creator can pause or turn it off at any time. Level `autopilot` (posting on its own) does not exist yet.
 - Tasks: creators can also hand the agent one-off or daily/weekly tasks (Agent page > Tasks for your agent). `/api/cron/agent-tasks` runs one due task per call (same 10-minute schedule) with the tools in `TASK_TOOLS` (`src/lib/agent/tasks.ts`): reads, new private records, and approval cards for changes, emails and posts. It never sends, posts or changes anything itself. Max 10 active tasks per creator; each run uses one agent request. Needs migration `0022_agent_tasks.sql`.
 - Needs migration `0017_agent_autopilot.sql`, `SUPABASE_SERVICE_ROLE_KEY`, an AI key and the GitHub secrets `PBOS_URL` and `CRON_SECRET`.
+
+## A steadier schedule with Supabase (optional, untested)
+
+GitHub's scheduler can run late and skip runs. If background runs feel slow, Supabase can call the same endpoints every minute
+with `pg_cron` and `pg_net` (turn both on under Database > Extensions). In the Supabase SQL editor, replace the two placeholders
+yourself (the secret is the same value as `CRON_SECRET` in Vercel; do not paste it anywhere else):
+
+```sql
+select vault.create_secret('<your site address, no trailing slash>', 'pbos_url');
+select vault.create_secret('<your CRON_SECRET value>', 'pbos_cron_secret');
+
+select cron.schedule('pbos-agent-tasks', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'pbos_url') || '/api/cron/agent-tasks',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'pbos_cron_secret')),
+    timeout_milliseconds := 5000);
+$$);
+```
+
+Repeat with `agent-autopilot` (every 10 minutes: `'*/10 * * * *'`), `publish` and `sweep` (every 5 minutes). `pg_net` stops waiting after
+5 seconds, so confirm in the Agent page that a task started this way still finishes its report. If it does not, keep the GitHub schedule.
