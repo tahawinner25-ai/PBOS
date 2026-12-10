@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { dbFail, fail, ok, withCreator } from '@/lib/action-helpers';
 import { cleanInstruction, isRepeat, MAX_ACTIVE_TASKS, TASK_MIN } from '@/lib/agent/tasks';
-import * as rules from '@/lib/validation';
+import { rules } from '@/lib/validation';
 import type { ActionResult } from '@/lib/types';
 
 /** Hands the agent a task. It runs in the background within a few minutes and leaves a report; changes wait for approval. */
