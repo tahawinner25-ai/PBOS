@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
-import { StudioApp } from '@/components/studio-app';
+import { StudioSlot } from '@/components/studio-host';
 import { requireCreator } from '@/lib/auth';
 import { loadEditPlan } from '@/lib/server/agent-plans';
 import type { LibraryVideo, StudioPlan } from '@/lib/studio/types';
@@ -41,14 +41,12 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      {/* The editor's own styles (Tailwind 4, compiled separately from PBOS's Tailwind 3). */}
-      <link rel="stylesheet" href="/studio/opencut.css" precedence="default" />
       <PageHeader
         title="Studio"
         description="Import your videos and tell the assistant what you want, or edit by hand on the timeline. Your footage stays in this browser while you edit."
       />
       <div className="h-[calc(100dvh-13rem)] min-h-[600px]">
-        <StudioApp library={library} plan={plan} planRequested={Boolean(planId)} />
+        <StudioSlot library={library} plan={plan} planRequested={Boolean(planId)} />
       </div>
     </>
   );

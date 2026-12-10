@@ -88,6 +88,9 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const [busy, setBusy] = useState<string | null>(null);
 	const [edited, setEdited] = useState(false);
 	const [planLoaded, setPlanLoaded] = useState(false);
+	// The Studio stays mounted while the creator visits other pages, so a NEW plan from the agent must be offered again.
+	const planKey = plan ? plan.clips.map((c) => `${c.video.id}:${c.start}:${c.end}`).join("|") + `#${plan.texts.length}` : "";
+	useEffect(() => { setPlanLoaded(false); }, [planKey]);
 	const [loadingLibrary, setLoadingLibrary] = useState<string | null>(null);
 	const [draft, setDraft] = useState("");
 	const [orders, setOrders] = useState<StudioOrder[]>([]);
