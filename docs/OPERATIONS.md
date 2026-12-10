@@ -48,4 +48,5 @@ stores a report in `agent_autopilot_runs`, shown in the Inbox on the Agent page.
 - It uses the service role through `runAsCreator` (`src/lib/headless-context.ts`); every action it calls already filters
   by the creator's id. Runs count against the plan's agent allowance and the global daily budget.
 - The creator can pause or turn it off at any time. Level `autopilot` (posting on its own) does not exist yet.
+- Tasks: creators can also hand the agent one-off or daily/weekly tasks (Agent page > Tasks for your agent). `/api/cron/agent-tasks` runs one due task per call (same 10-minute schedule) with the tools in `TASK_TOOLS` (`src/lib/agent/tasks.ts`): reads, new private records, and approval cards for changes, emails and posts. It never sends, posts or changes anything itself. Max 10 active tasks per creator; each run uses one agent request. Needs migration `0022_agent_tasks.sql`.
 - Needs migration `0017_agent_autopilot.sql`, `SUPABASE_SERVICE_ROLE_KEY`, an AI key and the GitHub secrets `PBOS_URL` and `CRON_SECRET`.
