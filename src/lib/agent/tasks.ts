@@ -12,8 +12,11 @@ export const MAX_ACTIVE_TASKS = 10;
 export const REPEATS = ['once', 'daily', 'weekly'] as const;
 export type Repeat = (typeof REPEATS)[number];
 
-/** Background tasks may also queue these changes for approval, and make these extra private records. Not: Stripe invoices, inbox search, renders. */
-const EXTRA_TOOLS = ['draft_ad', 'log_post', 'plan_video', 'plan_clip', 'add_deal', 'add_invoice', 'search_youtube',
+/**
+ * Background tasks may also search YouTube and the creator's Gmail (read-only, capped per run and per day, results treated as
+ * untrusted data), queue these changes for approval, and make these extra private records. Not: Stripe invoices, renders.
+ */
+const EXTRA_TOOLS = ['draft_ad', 'log_post', 'plan_video', 'plan_clip', 'add_deal', 'add_invoice', 'search_youtube', 'search_emails',
   'move_deal', 'set_invoice_status', 'set_idea_status', 'schedule_idea', 'update_idea', 'update_deal', 'send_email', 'publish_post', 'log_metrics'];
 export const TASK_TOOLS: readonly string[] = [...HEADLESS_TOOLS, ...EXTRA_TOOLS];
 
