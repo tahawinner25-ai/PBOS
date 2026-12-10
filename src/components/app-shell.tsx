@@ -4,6 +4,7 @@ import { UserButton } from '@clerk/nextjs';
 import { Brand } from '@/components/brand';
 import { DisplaySettings } from '@/components/display-settings';
 import { FeedbackButton } from '@/components/feedback-button';
+import { MobileNav } from '@/components/mobile-nav';
 import { NavLinks } from '@/components/nav-links';
 
 /** Sidebar on large screens, a scrolling tab bar under the header on small ones. */
@@ -36,20 +37,19 @@ export function AppShell({ name, niche, children }: { name: string | null; niche
 
       <div className="min-w-0">
         <div className="border-b border-border bg-card/40 lg:hidden">
-          <div className="flex items-center justify-between px-4 pt-3">
+          <div className="flex items-center justify-between px-4 pb-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <Brand href="/dashboard" />
             <div className="flex items-center gap-3">
               <DisplaySettings align="right" className="[&>div]:bottom-auto [&>div]:top-full [&>div]:mb-0 [&>div]:mt-2" />
               <UserButton />
             </div>
           </div>
-          <nav aria-label="Main">
-            <NavLinks orientation="horizontal" />
-          </nav>
+          <div className="h-3" />
         </div>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:py-12 lg:pb-12">
           {children}
         </main>
+        <MobileNav />
       </div>
     </div>
   );
