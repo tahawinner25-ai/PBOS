@@ -155,6 +155,29 @@ function EditorRuntimeBindings() {
 		editor.command.isRippleEnabled = rippleEditingEnabled;
 	}, [editor, rippleEditingEnabled]);
 
+	// Save the moment the creator leaves: tab hidden, page closed, or navigating to another PBOS page (unmount).
+	// Also ask the browser not to evict the stored project and media when it is short on space.
+	useEffect(() => {
+		const flush = () => {
+			void editor.save.flushIfDirty();
+		};
+		const onVisibility = () => {
+			if (document.visibilityState === "hidden") flush();
+		};
+		document.addEventListener("visibilitychange", onVisibility);
+		window.addEventListener("pagehide", flush);
+		try {
+			void navigator.storage?.persist?.();
+		} catch {
+			/* not supported: the project is still saved, just evictable */
+		}
+		return () => {
+			document.removeEventListener("visibilitychange", onVisibility);
+			window.removeEventListener("pagehide", flush);
+			flush();
+		};
+	}, [editor]);
+
 	useEffect(() => {
 		const handleBeforeUnload = (event: BeforeUnloadEvent) => {
 			if (!editor.save.getIsDirty()) return;
