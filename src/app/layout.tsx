@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   title: { default: 'PBOS: Personal Brand Operating System', template: '%s · PBOS' },
   description: DESCRIPTION,
   applicationName: 'PBOS',
+  appleWebApp: { capable: true, title: 'PBOS', statusBarStyle: 'black-translucent' },
+  icons: { apple: '/pwa-icon/180' },
   openGraph: {
     type: 'website',
     siteName: 'PBOS',
@@ -34,6 +36,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: '#101223',
 };
 
