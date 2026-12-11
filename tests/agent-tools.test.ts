@@ -285,3 +285,12 @@ test('a pending email card shows the recipient and the exact text; a dismissed o
   assert.equal(toFeedItem(row('dismissed')).draft, undefined);
   assert.equal(toFeedItem(row('approved')).canApprove, false);
 });
+
+test('generate_image accepts a known style, defaults to none, and rejects an unknown one', () => {
+  const prompt = 'A close-up of a ceramic mug on a wooden desk, soft window light, warm mood, shallow depth of field.';
+  const a = parseTool('generate_image', { prompt, aspect: 'square', style: 'cinematic' });
+  assert.ok(a.ok && (a.value as { style: string }).style === 'cinematic');
+  const b = parseTool('generate_image', { prompt, aspect: 'square' });
+  assert.ok(b.ok && (b.value as { style: string }).style === 'none');
+  assert.equal(parseTool('generate_image', { prompt, aspect: 'square', style: 'neon' }).ok, false);
+});

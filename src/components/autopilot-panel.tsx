@@ -46,6 +46,7 @@ export function AutopilotPanel({ initial, runs }: { initial: { goal: string; lev
               <li key={r.id} className="rounded-md border p-3 text-sm">
                 <p className="mb-1 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()} · {r.status === 'done' ? 'finished' : r.status === 'stopped' ? 'stopped early' : 'failed'} · {r.made} item{r.made === 1 ? '' : 's'}</p>
                 <p className="whitespace-pre-wrap">{r.report || 'No report.'}</p>
+                {r.status === 'stopped' && /used all \d+/.test(r.report ?? '') ? <p className="mt-1 text-xs"><a href="/billing" className="font-medium underline">Skipped because your agent allowance is used up. See plans</a></p> : null}
               </li>
             ))}
           </ul>

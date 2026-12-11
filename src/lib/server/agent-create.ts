@@ -95,7 +95,7 @@ export async function createDraftJob({ supabase, profile }: CreatorContext, a: P
 }
 
 export async function createImageFor(a: GenerateImageArgs): Promise<ToolRunResult> {
-  const res = await generateImage(form({ prompt: a.prompt, aspect: a.aspect, quality: 'medium' }));
+  const res = await generateImage(form({ prompt: a.prompt, aspect: a.aspect, quality: 'medium', style: a.style }));
   if (!res.ok) return bad(res.error);
   return made('media', res.data!.id, '/library', { note: 'The image is in the media library, labelled AI-generated. It has not been used in any post.' });
 }

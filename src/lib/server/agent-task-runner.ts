@@ -2,7 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
 import { runAgent } from '@/lib/agent/runner';
-import { isRepeat, nextRunAfter, taskMessage, TASK_TOOLS } from '@/lib/agent/tasks';
+import { cleanHour, isRepeat, nextRunAfter, taskMessage, TASK_TOOLS } from '@/lib/agent/tasks';
 import { runAsCreator } from '@/lib/headless-context';
 import { aiReady, makeToolLlm, makeWebSearch } from '@/lib/server/ai';
 import { checkAllowance } from '@/lib/server/allowance';
@@ -14,7 +14,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { CreatorContext } from '@/lib/auth';
 import type { CreatorProfile } from '@/lib/types';
 
-type Row = { id: string; creator_id: string; instruction: string; repeat: string; next_run_at: string };
+type Row = { id: string; creator_id: string; instruction: string; repeat: string; next_run_at: string; run_hour: number | null };
 
 /** After this much time in one call, no NEW task is started (a run can take up to 4 minutes; the function limit is 5). */
 const START_NEW_RUN_BEFORE_MS = 40_000;
@@ -37,7 +37,7 @@ export async function runDueTasks(opts: { creatorId?: string; many: boolean }): 
   for (;;) {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    let q = admin.from('agent_tasks').select('id, creator_id, instruction, repeat, next_run_at').eq('status', 'active').lte('next_run_at', nowIso);
+    let q = admin.from('agent_tasks').select('id, creator_id, instruction, repeat, next_run_at, run_hour').eq('status', 'active').lte('next_run_at', nowIso);
     if (opts.creatorId) q = q.eq('creator_id', opts.creatorId);
     const due = await q.order('next_run_at', { ascending: true }).limit(3);
     if (due.error) { console.error('[agent-tasks] list failed:', due.error.code); return { ran, reason: 'list failed' }; }
@@ -45,7 +45,7 @@ export async function runDueTasks(opts: { creatorId?: string; many: boolean }): 
     let didOne = false;
     for (const row of (due.data ?? []) as Row[]) {
       const repeat = isRepeat(row.repeat) ? row.repeat : 'once';
-      const nextMs = nextRunAfter(repeat, nowMs);
+      const nextMs = nextRunAfter(repeat, nowMs, cleanHour(row.run_hour));
       const claim = await admin.from('agent_tasks')
         .update({ last_run_at: nowIso, next_run_at: nextMs === null ? null : new Date(nextMs).toISOString(), status: nextMs === null ? 'finished' : 'active' })
         .eq('id', row.id).eq('status', 'active').eq('next_run_at', row.next_run_at).select('id');

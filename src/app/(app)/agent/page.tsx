@@ -48,7 +48,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
     loadActions(supabase, profile.id, 40),
     supabase.from('agent_autopilot').select('goal, level, paused').eq('creator_id', profile.id).maybeSingle(),
     supabase.from('agent_autopilot_runs').select('id, status, report, made, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(7),
-    supabase.from('agent_tasks').select('id, instruction, repeat, status, next_run_at, last_run_at, last_status, last_report, last_made').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(20),
+    supabase.from('agent_tasks').select('id, instruction, repeat, status, run_hour, next_run_at, last_run_at, last_status, last_report, last_made').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(20),
   ]);
   const autopilot = (ap.data as { goal: string; level: string; paused: boolean } | null) ?? { goal: '', level: 'off', paused: false };
   const plan = buildDailyPlan(data, new Date());

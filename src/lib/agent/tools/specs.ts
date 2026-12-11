@@ -1,4 +1,5 @@
 import { CONTENT_MIX, DEAL_STAGES, FORMATS, IDEA_STATUSES, INVOICE_STATUSES, PLATFORMS } from '../../constants';
+import { IMAGE_STYLES, STYLE_IDS, isStyleId, type StyleId } from '@/lib/images/styles';
 import { AD_AUDIENCE_MAX, AD_FORMAT_KEYS, AD_OFFER_MAX, AD_OFFER_MIN, OBJECTIVES } from '../../ads';
 import { BODY_MAX, BODY_MIN, SUBJECT_MAX, SUBJECT_MIN, isEmailAddress } from '../../email-address';
 import { DESTINATIONS } from '../../publish-form';
@@ -294,18 +295,19 @@ const createPublishDraft: ToolSpec<PublishDraftArgs> = {
   summary: (a) => `${DESTINATIONS.find((d) => d.value === a.destination)?.label ?? 'Post'} draft: “${short(a.title || a.caption)}” (not approved)`,
 };
 
-export type GenerateImageArgs = { prompt: string; aspect: keyof typeof ASPECTS };
+export type GenerateImageArgs = { prompt: string; aspect: keyof typeof ASPECTS; style: StyleId };
 const generateImage: ToolSpec<GenerateImageArgs> = {
   name: 'generate_image', tier: 'create', href: '/library',
   description: 'Generate one AI image into the media library, labelled AI-generated. Counts against the creator’s daily image allowance, so only call it when an image was asked for or clearly needed. Do not ask for text in the image, logos, or real people.',
-  input: { type: 'object', properties: { prompt: { type: 'string', description: `${IMAGE_PROMPT_MIN} to ${IMAGE_PROMPT_MAX} characters` }, aspect: { type: 'string', enum: Object.keys(ASPECTS) } }, required: ['prompt', 'aspect'], additionalProperties: false },
-  parse: (raw) => withSchema(raw, ['prompt', 'aspect'], (o) => {
+  input: { type: 'object', properties: { prompt: { type: 'string', description: `${IMAGE_PROMPT_MIN} to ${IMAGE_PROMPT_MAX} characters` }, aspect: { type: 'string', enum: Object.keys(ASPECTS) }, style: { type: 'string', enum: STYLE_IDS, description: 'Optional look preset: thumbnail, instagram, story, product, cinematic, illustration, minimal. Omit for none.' } }, required: ['prompt', 'aspect'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['prompt', 'aspect', 'style'], (o) => {
     const p = text(IMAGE_PROMPT_MIN, IMAGE_PROMPT_MAX)(o.prompt, 'prompt');
     if (!p.ok) return err(p.error);
     if (typeof o.aspect !== 'string' || !(o.aspect in ASPECTS)) return err(`aspect must be one of: ${Object.keys(ASPECTS).join(', ')}.`);
-    return good({ prompt: p.value, aspect: o.aspect as keyof typeof ASPECTS });
+    if (o.style != null && !isStyleId(o.style)) return err(`style must be one of: ${STYLE_IDS.join(', ')}.`);
+    return good({ prompt: p.value, aspect: o.aspect as keyof typeof ASPECTS, style: isStyleId(o.style) ? o.style : 'none' });
   }),
-  summary: (a) => `Image (${a.aspect}): “${short(a.prompt)}”`,
+  summary: (a) => `Image (${a.aspect}${a.style !== 'none' ? `, ${IMAGE_STYLES[a.style].label}` : ''}): “${short(a.prompt)}”`,
 };
 
 export type DraftAdArgs = { format: string; objective: string; offer: string; audience: string | null };
