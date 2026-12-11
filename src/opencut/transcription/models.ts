@@ -11,10 +11,16 @@ export const TRANSCRIPTION_MODELS: TranscriptionModel[] = [
 		description: "Fastest, lower accuracy",
 	},
 	{
+		id: "whisper-base",
+		name: "Base",
+		huggingFaceId: "onnx-community/whisper-base",
+		description: "Fast, good for clear speech (default)",
+	},
+	{
 		id: "whisper-small",
 		name: "Small",
 		huggingFaceId: "onnx-community/whisper-small",
-		description: "Good balance of speed and accuracy",
+		description: "More accurate on accents and noise, slower",
 	},
 	{
 		id: "whisper-medium",

@@ -2,8 +2,10 @@ import 'server-only';
 import { createCompatLlmCaller } from '@/lib/agent/openai-compat';
 import type { LlmCall } from '@/lib/agent/llm';
 import { studioAiSettings } from '@/lib/studio/ai-settings';
-import { withFallback } from '@/lib/studio/llm-fallback';
+import { withFallback, type FallbackMemory } from '@/lib/studio/llm-fallback';
 import { aiReady, callLlm } from '@/lib/server/ai';
+
+const memory: FallbackMemory = { skipPrimaryUntil: 0 };
 
 export { studioAiSettings } from '@/lib/studio/ai-settings';
 
@@ -20,5 +22,5 @@ export function makeStudioLlm(env: Record<string, string | undefined> = process.
   const primary: LlmCall = s
     ? createCompatLlmCaller({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl, timeoutMs: 40_000, jsonMode: true, fetchImpl })
     : async () => ({ ok: false, reason: 'not_configured' });
-  return withFallback(primary, main);
+  return withFallback(primary, main, memory);
 }
