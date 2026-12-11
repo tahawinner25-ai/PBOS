@@ -167,7 +167,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					captionPrefs.current = detectCaptionPrefs(t);
 					push({
 						role: "assistant",
-						text: `I can write captions from the speech in your video, styled ${describeCaptionPrefs(captionPrefs.current)}. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB) and it can take a few minutes. The captions land on their own track and one undo removes them. It works best with clear speech.`,
+						text: `I can write captions from the speech in your video, styled ${describeCaptionPrefs(captionPrefs.current)}. It runs in your browser with a speech model (Whisper): your audio is not uploaded. The first time, the model downloads from Hugging Face (a one-time download of a small model, usually under a minute on a normal connection). The captions land on their own track and one undo removes them. It works best with clear speech.`,
 						actions: [{ label: SPEECH_CAPTIONS_ACTION, say: SPEECH_CAPTIONS_ACTION }],
 					});
 					return;
@@ -187,7 +187,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can find the ums and uhs." }); return; }
 					push({
 						role: "assistant",
-						text: "I can find the ums and uhs and show you the cuts before anything changes. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB). It works best with clear speech in one language.",
+						text: "I can find the ums and uhs and show you the cuts before anything changes. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads once from Hugging Face. It works best with clear speech in one language.",
 						actions: [{ label: FILLER_ACTION, say: FILLER_ACTION }],
 					});
 					return;
@@ -341,7 +341,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 		const { wish, vertical } = clipWish.current;
 		push({
 			role: "assistant",
-			text: `I can find the strongest ${wish.count} moment${wish.count === 1 ? "" : "s"} of about ${Math.round(wish.minSeconds)} to ${Math.round(wish.maxSeconds)} seconds${vertical ? " and make each one vertical (9:16)" : ""}. I pick them from what is said: the strongest opening lines, dense speech, no long dead pauses, and every clip starts and ends on a full sentence. I cannot judge the pictures, so check each one. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads from Hugging Face (about 250 MB). Nothing changes until you pick a clip and press Apply.`,
+			text: `I can find the strongest ${wish.count} moment${wish.count === 1 ? "" : "s"} of about ${Math.round(wish.minSeconds)} to ${Math.round(wish.maxSeconds)} seconds${vertical ? " and make each one vertical (9:16)" : ""}. I pick them from what is said: the strongest opening lines, dense speech, no long dead pauses, and every clip starts and ends on a full sentence. I cannot judge the pictures, so check each one. It listens with a speech model (Whisper) in your browser: your audio is not uploaded. The first time, the model downloads once from Hugging Face. Nothing changes until you pick a clip and press Apply.`,
 			actions: [{ label: CLIP_ACTION, say: CLIP_ACTION }],
 		});
 	}

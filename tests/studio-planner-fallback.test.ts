@@ -37,3 +37,20 @@ test('without AI, a vague request never rebuilds an existing timeline', () => {
   assert.equal(wouldRebuildByAccident('make it punchy', false, false), false, 'empty timeline: building a first cut is the point');
   assert.equal(wouldRebuildByAccident('undo', true, true), false);
 });
+
+test('after the primary provider is rejected it is skipped for a while, then tried again', async () => {
+  const { withFallback, SKIP_PRIMARY_MS } = await import('../src/lib/studio/llm-fallback');
+  let primaryCalls = 0;
+  let fallbackCalls = 0;
+  const primary = async () => { primaryCalls += 1; return { ok: false as const, reason: 'http_error' as const, detail: '401 bad key' }; };
+  const fallback = async () => { fallbackCalls += 1; return { ok: true as const, text: '{}' } as never; };
+  let t = 1000;
+  const call = withFallback(primary as never, fallback as never, { skipPrimaryUntil: 0 }, () => t);
+  await call({} as never);
+  await call({} as never);
+  assert.equal(primaryCalls, 1);
+  assert.equal(fallbackCalls, 2);
+  t += SKIP_PRIMARY_MS + 1;
+  await call({} as never);
+  assert.equal(primaryCalls, 2);
+});

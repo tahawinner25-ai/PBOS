@@ -37,14 +37,24 @@ export function createStudioAgent(host: StudioHost, analyze: Analyze): StudioAge
 
 	async function ensureAnalysed(progress?: (s: string) => void) {
 		const todo = host.assets().filter((a) => a.kind === "video" && !analyses.has(a.id));
-		for (const [i, a] of todo.entries()) {
-			progress?.(`Watching and listening to "${a.name}" (${i + 1}/${todo.length})…`);
-			try {
-				analyses.set(a.id, await analyze(a));
-			} catch {
-				// A clip that cannot be sampled is still edited, just without scene or motion information.
+		if (!todo.length) return;
+		let done = 0;
+		const label = todo.length === 1 ? `"${todo[0].name}"` : `${todo.length} clips`;
+		progress?.(`Watching and listening to ${label}…`);
+		// A few videos at a time: each one is mostly waiting on the browser's video decoder, so they overlap well.
+		const queue = [...todo];
+		const worker = async () => {
+			for (let a = queue.shift(); a; a = queue.shift()) {
+				try {
+					analyses.set(a.id, await analyze(a));
+				} catch {
+					// A clip that cannot be sampled is still edited, just without scene or motion information.
+				}
+				done += 1;
+				if (todo.length > 1) progress?.(`Watching and listening… ${done}/${todo.length} clips`);
 			}
-		}
+		};
+		await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
 	}
 
 	async function edit(next: Brief, progress?: (s: string) => void): Promise<string> {

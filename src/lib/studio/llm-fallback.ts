@@ -9,11 +9,20 @@ export function providerUnusable(r: LlmResult): boolean {
   return status === 401 || status === 402 || status === 403 || status === 404;
 }
 
-/** Tries the primary caller, and only when that provider is unusable (not for a bad answer) tries the fallback once. */
-export function withFallback(primary: LlmCall, fallback: LlmCall | null): LlmCall {
+/** Remembers (per server process) that the primary provider just failed, so the next requests skip it instead of paying for a doomed call first. */
+export interface FallbackMemory { skipPrimaryUntil: number }
+export const SKIP_PRIMARY_MS = 5 * 60_000;
+
+/**
+ * Tries the primary caller, and only when that provider is unusable (not for a bad answer) tries the fallback once.
+ * With a `memory`, a primary that was unusable is skipped for 5 minutes and then tried again.
+ */
+export function withFallback(primary: LlmCall, fallback: LlmCall | null, memory?: FallbackMemory, now: () => number = Date.now): LlmCall {
   return async (args) => {
+    if (fallback && memory && now() < memory.skipPrimaryUntil) return fallback(args);
     const first = await primary(args);
     if (!fallback || !providerUnusable(first)) return first;
+    if (memory) memory.skipPrimaryUntil = now() + SKIP_PRIMARY_MS;
     return fallback(args);
   };
 }

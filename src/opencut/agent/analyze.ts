@@ -10,7 +10,9 @@ import type { HostAsset } from "./host-types";
 const SW = 32;
 const SH = 18;
 const CAPTURE_FACTOR = 4; // capture at 4x the signature size, then box-average down
-const MAX_AUDIO_BYTES = 400 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 250 * 1024 * 1024;
+/** About this many frames are sampled per video. Fewer seeks is the main cost saving; cuts and motion stay accurate at this density. */
+const MAX_SAMPLES = 120;
 
 function once(el: HTMLMediaElement, ev: string, ms = 4000): Promise<void> {
 	return new Promise((resolve) => {
@@ -38,10 +40,13 @@ async function loadVideo(url: string): Promise<HTMLVideoElement> {
 }
 
 async function seekTo(v: HTMLVideoElement, t: number) {
+	// fastSeek lands on the nearest keyframe, which is enough for a signature and much quicker than an exact seek.
+	const fast = (v as HTMLVideoElement & { fastSeek?: (t: number) => void }).fastSeek;
 	const target = Math.min(Math.max(0, t), Math.max(0, (v.duration || t) - 0.05));
 	if (Math.abs(v.currentTime - target) < 0.001) return;
-	v.currentTime = target;
-	await once(v, "seeked", 2500);
+	if (typeof fast === "function") fast.call(v, target);
+	else v.currentTime = target;
+	await once(v, "seeked", 1500);
 }
 
 async function audioEnvelope(file: File) {
@@ -64,13 +69,15 @@ export async function analyzeAsset(asset: HostAsset, onProgress?: (p: number) =>
 	try {
 		const video = await loadVideo(url);
 		const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : asset.duration;
-		const step = dur <= 60 ? 0.25 : dur / 240;
+		const step = Math.max(0.25, dur / MAX_SAMPLES);
 		const canvas = document.createElement("canvas");
 		canvas.width = SW * CAPTURE_FACTOR;
 		canvas.height = SH * CAPTURE_FACTOR;
 		const ctx = canvas.getContext("2d", { willReadFrequently: true });
 		if (!ctx) throw new Error("no 2d context");
 		ctx.imageSmoothingQuality = "high";
+		// The audio is decoded while the frames are being sampled, instead of after.
+		const audioPromise = audioEnvelope(asset.file);
 		const samples: { t: number; gray: Uint8Array; r: number; g: number; b: number; sat: number }[] = [];
 		let i = 0;
 		for (let t = 0; t < dur - 0.02; t += step, i++) {
@@ -80,7 +87,7 @@ export async function analyzeAsset(asset: HostAsset, onProgress?: (p: number) =>
 			samples.push({ t, gray: sig.gray, r: sig.r, g: sig.g, b: sig.b, sat: sig.sat });
 			if (i % 4 === 0) onProgress?.(0.8 * (t / dur));
 		}
-		const audio = await audioEnvelope(asset.file);
+		const audio = await audioPromise;
 		onProgress?.(0.95);
 		const cuts = samples.length ? detectCuts(samples, { sensitivity: 1 }) : [];
 		return {

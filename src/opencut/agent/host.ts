@@ -29,6 +29,14 @@ const TEXT_SIZE = { small: 5, medium: 8, large: 12 } as const;
 const TEXT_COLOR = { white: "#ffffff", yellow: "#ffd60a", black: "#000000" } as const;
 
 /** Level multiplier (0..1+) to OpenCut's decibel volume. */
+/** What the timeline's sound is made of right now. The same signature means the same speech, so it is only transcribed once. */
+function speechSignature(tracks: { main: { elements: unknown[] }; overlay: Array<{ elements: unknown[] }>; audio: Array<{ elements: unknown[] }> }): string {
+	const els = [tracks.main, ...tracks.overlay, ...tracks.audio].flatMap((t) => t.elements) as Array<Record<string, unknown>>;
+	return JSON.stringify(els.map((e) => [e.id, e.mediaId, e.startTime, e.duration, e.trimStart, e.trimEnd, e.volume ?? null, e.muted ?? null]));
+}
+type SpeechResult = Awaited<ReturnType<typeof transcriptionService.transcribe>>;
+let speechCache: { key: string; result: SpeechResult } | null = null;
+
 export function volumeToDb(volume: number): number {
 	if (volume <= 0) return VOLUME_DB_MIN;
 	return Math.max(VOLUME_DB_MIN, 20 * Math.log10(volume));
@@ -258,6 +266,11 @@ export function createOpenCutHost(): StudioHost {
 
 		async speechWords(onStep) {
 			const ed = editor();
+			const key = speechSignature(ed.scenes.getActiveScene().tracks);
+			if (speechCache?.key === key && speechCache.result.words) {
+				onStep?.("Using the speech I already heard…");
+				return speechCache.result.words.map((w) => ({ text: w.text, start: w.start, end: w.end }));
+			}
 			onStep?.("Extracting audio…");
 			const audioBlob = await extractTimelineAudio({
 				tracks: ed.scenes.getActiveScene().tracks,
@@ -271,6 +284,7 @@ export function createOpenCutHost(): StudioHost {
 				words: true,
 				onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
 			});
+			speechCache = { key, result };
 			return (result.words ?? []).map((w) => ({ text: w.text, start: w.start, end: w.end }));
 		},
 
@@ -278,18 +292,26 @@ export function createOpenCutHost(): StudioHost {
 			// The same steps as the Captions tab. Audio is decoded in this tab and Whisper runs in a worker here:
 			// no audio leaves the browser. The first run downloads the model files from Hugging Face.
 			const ed = editor();
-			onStep?.("Extracting audio…");
-			const audioBlob = await extractTimelineAudio({
-				tracks: ed.scenes.getActiveScene().tracks,
-				mediaAssets: ed.media.getAssets(),
-				totalDuration: ed.timeline.getTotalDuration(),
-			});
-			onStep?.("Preparing audio…");
-			const { samples } = await decodeAudioToFloat32({ audioBlob, sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE });
-			const result = await transcriptionService.transcribe({
-				audioData: samples,
-				onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
-			});
+			const key = speechSignature(ed.scenes.getActiveScene().tracks);
+			let result: SpeechResult;
+			if (speechCache?.key === key) {
+				onStep?.("Using the speech I already heard…");
+				result = speechCache.result;
+			} else {
+				onStep?.("Extracting audio…");
+				const audioBlob = await extractTimelineAudio({
+					tracks: ed.scenes.getActiveScene().tracks,
+					mediaAssets: ed.media.getAssets(),
+					totalDuration: ed.timeline.getTotalDuration(),
+				});
+				onStep?.("Preparing audio…");
+				const { samples } = await decodeAudioToFloat32({ audioBlob, sampleRate: DEFAULT_TRANSCRIPTION_SAMPLE_RATE });
+				result = await transcriptionService.transcribe({
+					audioData: samples,
+					onProgress: (p) => onStep?.(p.status === "loading-model" ? `Loading the speech model ${Math.round(p.progress)}%` : "Listening to the speech…"),
+				});
+				speechCache = { key, result };
+			}
 			onStep?.("Writing captions…");
 			const chunks = buildCaptionChunks({ segments: result.segments, ...(prefs?.words ? { wordsPerChunk: prefs.words } : {}) });
 			if (chunks.length === 0) return 0;
