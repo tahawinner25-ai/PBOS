@@ -6,6 +6,15 @@ import { TASK_MAX } from '@/lib/agent/tasks';
 
 export type TaskRow = { id: string; instruction: string; repeat: string; status: string; next_run_at: string | null; last_run_at: string | null; last_status: string | null; last_report: string; last_made: number };
 
+/** A run that was claimed but never reported back (the server stopped mid-run) must not look like it is still running. */
+const STALE_RUN_MS = 10 * 60_000;
+const runState = (t: TaskRow): string => {
+  if (!t.last_run_at) return '';
+  const when = new Date(t.last_run_at).toLocaleString();
+  if (!t.last_status) return Date.now() - Date.parse(t.last_run_at) > STALE_RUN_MS ? ` · last run ${when} (did not finish)` : ` · last run ${when} (running)`;
+  return ` · last run ${when} (${t.last_status === 'done' ? 'finished' : t.last_status === 'stopped' ? 'stopped early' : 'failed'}, ${t.last_made} item${t.last_made === 1 ? '' : 's'})`;
+};
+
 const WHEN: Record<string, string> = { once: 'One time', daily: 'Every day', weekly: 'Every week' };
 
 export function AgentTasksPanel({ tasks }: { tasks: TaskRow[] }) {
@@ -43,7 +52,7 @@ export function AgentTasksPanel({ tasks }: { tasks: TaskRow[] }) {
               <p className="font-medium">{t.instruction}</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {WHEN[t.repeat] ?? t.repeat} · {t.status === 'active' ? (t.next_run_at ? `next run ${new Date(t.next_run_at).toLocaleString()}` : 'queued') : t.status === 'finished' ? 'finished' : 'paused'}
-                {t.last_run_at ? ` · last run ${new Date(t.last_run_at).toLocaleString()}${t.last_status ? ` (${t.last_status === 'done' ? 'finished' : t.last_status === 'stopped' ? 'stopped early' : 'failed'}, ${t.last_made} item${t.last_made === 1 ? '' : 's'})` : ' (running)'}` : ''}
+                {runState(t)}
               </p>
               {t.last_report ? <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{t.last_report}</p> : null}
               <div className="mt-2 flex gap-3 text-xs">
