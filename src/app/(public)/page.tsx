@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Flight } from '@/components/flight';
+import { LandingProduct } from '@/components/landing-product';
 import { LandingSheets } from '@/components/landing-sheets';
 import { PublicShell } from '@/components/public-shell';
 import { Button } from '@/components/ui/button';
@@ -140,6 +141,16 @@ export default function LandingPage() {
                 {FILM_TRANSCRIPT}
               </p>
             </details>
+          </div>
+        </section>
+
+        <section aria-labelledby="product-heading" className="border-t border-border">
+          <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6">
+            <h2 id="product-heading" className="mb-2 text-3xl">
+              What it looks like
+            </h2>
+            <p className="mb-6 max-w-prose text-muted-foreground">Drawings of two screens with example wording, not screenshots of your data.</p>
+            <LandingProduct />
           </div>
         </section>
 
