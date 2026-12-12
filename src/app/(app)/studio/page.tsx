@@ -45,7 +45,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         title="Studio"
         description="Import your videos and tell the assistant what you want, or edit by hand on the timeline. Your footage stays in this browser while you edit."
       />
-      <div className="h-[calc(100dvh-13rem)] min-h-[600px]">
+      <div className="h-[calc(100dvh-13rem)] min-h-[600px] max-md:h-[calc(100dvh-17rem)] max-md:min-h-[460px]">
         <StudioSlot library={library} plan={plan} planRequested={Boolean(planId)} />
       </div>
     </>
