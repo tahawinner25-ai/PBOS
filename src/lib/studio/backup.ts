@@ -20,7 +20,7 @@ export function parseBackup(text: unknown): { ok: true; value: BackupJson; bytes
   const name = raw.metadata.name;
   if (typeof id !== 'string' || id.length < 1 || id.length > 100) return { ok: false, error: 'The project has no valid id.' };
   const cleanName = (typeof name === 'string' ? name : '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200) || 'Untitled project';
-  const value = { ...raw, metadata: { ...raw.metadata, name: cleanName, thumbnail: undefined } } as BackupJson;
+  const value = { ...raw, metadata: { ...raw.metadata, name: cleanName, thumbnail: undefined } } as unknown as BackupJson;
   const out = JSON.stringify(value);
   return { ok: true, value, bytes: out.length, name: cleanName };
 }
