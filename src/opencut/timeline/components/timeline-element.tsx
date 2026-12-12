@@ -578,6 +578,7 @@ function ElementInner({
 					<button
 						type="button"
 						tabIndex={-1}
+						data-touch-drag="true"
 						className="absolute inset-0 size-full flex flex-col"
 						onClick={(event) => onElementClick({ event, element })}
 						onMouseDown={(event) => onElementMouseDown({ event, element })}
@@ -647,6 +648,7 @@ function ResizeHandle({
 				"absolute top-0 bottom-0 w-2",
 				isLeft ? "-left-1 cursor-w-resize" : "-right-1 cursor-e-resize",
 			)}
+			data-touch-drag="true"
 			onMouseDown={(event) => onResizeStart({ event, element, track, side })}
 			onClick={(event) => event.stopPropagation()}
 			aria-label={`${isLeft ? "Left" : "Right"} resize handle`}
@@ -709,6 +711,7 @@ function KeyframeIndicators({
 			<button
 				key={indicator.time}
 				type="button"
+				data-touch-drag="true"
 				className="pointer-events-auto absolute top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-grab mr-0.5"
 				style={{ left: visualOffsetPx }}
 				onMouseDown={(event) =>
