@@ -167,6 +167,29 @@ class StorageService {
 		});
 	}
 
+	/** The stored (serialized) form of every project, for backing up the edit data to the account. No media files. */
+	async exportSerializedProjects(): Promise<SerializedProject[]> {
+		await this.ensureMigrations();
+		return (await this.projectsAdapter.getAll()).filter(
+			(p) => typeof p === "object" && p !== null && typeof p.metadata === "object" && p.metadata !== null,
+		);
+	}
+
+	/** Restores a backup as a NEW project, so it can never overwrite newer local work. Returns the new id. */
+	async importSerializedProject({ serialized }: { serialized: SerializedProject }): Promise<string> {
+		await this.ensureMigrations();
+		const id = crypto.randomUUID();
+		const now = new Date().toISOString();
+		await this.projectsAdapter.set({
+			key: id,
+			value: {
+				...serialized,
+				metadata: { ...serialized.metadata, id, name: `${serialized.metadata.name} (restored)`, updatedAt: now },
+			},
+		});
+		return id;
+	}
+
 	async loadProject({
 		id,
 	}: {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
+import { StudioBackupPanel } from '@/components/studio-backup-panel';
 import { StudioSlot } from '@/components/studio-host';
 import { requireCreator } from '@/lib/auth';
 import { loadEditPlan } from '@/lib/server/agent-plans';
@@ -48,6 +49,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
       <div className="h-[calc(100dvh-13rem)] min-h-[600px]">
         <StudioSlot library={library} plan={plan} planRequested={Boolean(planId)} />
       </div>
+      <StudioBackupPanel />
     </>
   );
 }
