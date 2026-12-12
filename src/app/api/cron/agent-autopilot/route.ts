@@ -5,7 +5,8 @@ import { TASK_TOOLS } from '@/lib/agent/tasks';
 import { runAgent } from '@/lib/agent/runner';
 import { runAsCreator } from '@/lib/headless-context';
 import { aiReady, makeToolLlm, makeWebSearch } from '@/lib/server/ai';
-import { checkAllowance } from '@/lib/server/allowance';
+import { checkAllowance, planOf } from '@/lib/server/allowance';
+import { BACKGROUND_PAID_NOTE, canRunInBackground } from '@/lib/plans';
 import { createActionStore } from '@/lib/server/agent-log';
 import { buildRuntimeTools, dataNumbersFor } from '@/lib/server/agent-tools';
 import { underGlobalLimit } from '@/lib/server/budget';
@@ -46,6 +47,12 @@ async function handle(request: Request) {
   let ran = 0;
   for (const row of (due.data ?? []) as Array<{ creator_id: string; goal: string; last_run_at: string | null }>) {
     if (!isDue(row.last_run_at, nowMs)) continue;
+    if (!canRunInBackground(await planOf(admin, row.creator_id))) {
+      // Free plan (or a downgrade): switch Prepare off once, with a note, instead of skipping it every day.
+      await admin.from('agent_autopilot').update({ paused: true }).eq('creator_id', row.creator_id);
+      await admin.from('agent_autopilot_runs').insert({ creator_id: row.creator_id, run_id: randomUUID(), status: 'stopped', report: `Paused: ${BACKGROUND_PAID_NOTE}`, made: 0 });
+      continue;
+    }
     // Claim the slot first so an overlapping call cannot run the same creator twice.
     const claim = await admin.from('agent_autopilot').update({ last_run_at: new Date(nowMs).toISOString(), last_run_status: 'running' })
       .eq('creator_id', row.creator_id).eq('level', 'prepare').eq('paused', false)
