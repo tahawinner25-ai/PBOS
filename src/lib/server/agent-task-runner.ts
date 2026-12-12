@@ -2,6 +2,8 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
 import { runAgent } from '@/lib/agent/runner';
+import { BACKGROUND_PAID_NOTE, canRunInBackground } from '@/lib/plans';
+import { planOf } from '@/lib/server/allowance';
 import { cleanHour, isRepeat, nextRunAfter, taskMessage, TASK_TOOLS } from '@/lib/agent/tasks';
 import { runAsCreator } from '@/lib/headless-context';
 import { aiReady, makeToolLlm, makeWebSearch } from '@/lib/server/ai';
@@ -45,6 +47,10 @@ export async function runDueTasks(opts: { creatorId?: string; many: boolean }): 
     let didOne = false;
     for (const row of (due.data ?? []) as Row[]) {
       const repeat = isRepeat(row.repeat) ? row.repeat : 'once';
+      if (opts.many && (repeat !== 'once' || row.run_hour !== null) && !canRunInBackground(await planOf(admin, row.creator_id))) {
+        await admin.from('agent_tasks').update({ status: 'paused', next_run_at: null, last_status: 'stopped', last_report: `Paused: ${BACKGROUND_PAID_NOTE}` }).eq('id', row.id).eq('status', 'active');
+        continue;
+      }
       const nextMs = nextRunAfter(repeat, nowMs, cleanHour(row.run_hour));
       const claim = await admin.from('agent_tasks')
         .update({ last_run_at: nowIso, next_run_at: nextMs === null ? null : new Date(nextMs).toISOString(), status: nextMs === null ? 'finished' : 'active' })

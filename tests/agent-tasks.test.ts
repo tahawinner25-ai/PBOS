@@ -50,3 +50,10 @@ test('a set hour lands on that UTC hour and does not drift when a run is late', 
   assert.equal(nextRunAfter('weekly', at('2026-12-11T09:40:00Z'), 9), at('2026-12-18T09:00:00Z'));
   assert.equal(nextRunAfter('once', at('2026-12-11T09:40:00Z'), 9), null);
 });
+
+test('background work is for the paid plans only', async () => {
+  const { canRunInBackground } = await import('../src/lib/plans');
+  assert.equal(canRunInBackground('free'), false);
+  assert.equal(canRunInBackground('pro'), true);
+  assert.equal(canRunInBackground('max'), true);
+});
