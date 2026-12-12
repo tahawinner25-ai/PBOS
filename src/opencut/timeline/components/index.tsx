@@ -76,6 +76,7 @@ import {
 	TimelineBookmarksRow,
 	useBookmarkDrag,
 } from "@/opencut/timeline/bookmarks/index";
+import { installTouchBridge } from "@/opencut/timeline/hooks/touch-bridge";
 import { useEdgeAutoScroll } from "@/opencut/timeline/hooks/use-edge-auto-scroll";
 import { useInitialScrollBottom } from "@/opencut/timeline/hooks/use-initial-scroll-bottom";
 import { useTimelineResize } from "@/opencut/timeline/hooks/use-timeline-resize";
@@ -214,6 +215,12 @@ export function Timeline() {
 	useEffect(() => {
 		minZoomLevelRef.current = minZoomLevel;
 	}, [minZoomLevel]);
+
+	// A finger drag on a clip, trim handle, keyframe, ruler or playhead drives the same controllers as a mouse drag.
+	useEffect(() => {
+		const root = timelineRef.current;
+		return root ? installTouchBridge(root) : undefined;
+	}, []);
 
 	// Pushes tracks scroll position to the two overflow:hidden followers
 	// (ruler and track labels). Called from the wheel handler (before paint,

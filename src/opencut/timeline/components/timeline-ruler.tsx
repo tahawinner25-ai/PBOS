@@ -121,6 +121,7 @@ export function TimelineRuler({
 			<div
 				role="none"
 				ref={rulerRef}
+				data-touch-drag="true"
 				className="relative cursor-default select-none"
 				style={{
 					height: TIMELINE_RULER_HEIGHT_PX,
