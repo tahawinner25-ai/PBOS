@@ -30,9 +30,29 @@ export function isRepeat(v: unknown): v is Repeat {
 
 const DAY = 86_400_000;
 
-/** When a task runs next after a run at `from`; null for a one-off. */
-export function nextRunAfter(repeat: Repeat, from: number): number | null {
-  return repeat === 'daily' ? from + DAY : repeat === 'weekly' ? from + 7 * DAY : null;
+/** A UTC hour of the day, 0 to 23, or null for "no set time". */
+export function cleanHour(v: unknown): number | null {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 23 ? v : null;
+}
+
+/** The next moment at `hour` (UTC) that is strictly after `from`. */
+export function nextAtHour(hour: number, from: number): number {
+  const d = new Date(from);
+  const today = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour);
+  return today > from ? today : today + DAY;
+}
+
+/**
+ * When a task runs next after a run at `from`; null for a one-off. Without an hour it is 24 hours / 7 days after the run.
+ * With an hour it lands on that hour (UTC) of the following day / the same weekday next week, so a late scheduler tick
+ * does not drift the task later each time.
+ */
+export function nextRunAfter(repeat: Repeat, from: number, hour: number | null = null): number | null {
+  if (repeat === 'once') return null;
+  const gap = repeat === 'daily' ? 1 : 7;
+  if (hour === null) return from + gap * DAY;
+  const d = new Date(from);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + gap, hour);
 }
 
 export function taskMessage(instruction: string): string {

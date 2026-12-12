@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanInstruction, isRepeat, nextRunAfter, taskMessage, TASK_MAX, TASK_TOOLS } from '../src/lib/agent/tasks';
+import { cleanHour, nextAtHour, cleanInstruction, isRepeat, nextRunAfter, taskMessage, TASK_MAX, TASK_TOOLS } from '../src/lib/agent/tasks';
 import { toolByName } from '../src/lib/agent/tools/specs';
 
 test('instructions are cleaned and capped', () => {
@@ -38,4 +38,15 @@ test('background work can research: web, YouTube and the inbox (read tools), but
     assert.ok(TASK_TOOLS.includes(name), name);
     assert.equal(toolByName(name)?.tier, 'read', name);
   }
+});
+
+test('a set hour lands on that UTC hour and does not drift when a run is late', () => {
+  assert.equal(cleanHour(9), 9); assert.equal(cleanHour(24), null); assert.equal(cleanHour(-1), null); assert.equal(cleanHour(1.5), null); assert.equal(cleanHour('9'), null);
+  const at = (iso: string) => Date.parse(iso);
+  assert.equal(nextAtHour(9, at('2026-12-11T08:00:00Z')), at('2026-12-11T09:00:00Z'));
+  assert.equal(nextAtHour(9, at('2026-12-11T09:00:00Z')), at('2026-12-12T09:00:00Z'));
+  // a daily run that fired late (09:40) still lands on 09:00 tomorrow, a weekly one on 09:00 in 7 days
+  assert.equal(nextRunAfter('daily', at('2026-12-11T09:40:00Z'), 9), at('2026-12-12T09:00:00Z'));
+  assert.equal(nextRunAfter('weekly', at('2026-12-11T09:40:00Z'), 9), at('2026-12-18T09:00:00Z'));
+  assert.equal(nextRunAfter('once', at('2026-12-11T09:40:00Z'), 9), null);
 });
