@@ -72,3 +72,10 @@ export function judge(plan: PlanId, feature: FeatureId, used: number, now: Date)
 }
 
 export const isPlanId = (v: unknown): v is PlanId => v === 'free' || v === 'pro' || v === 'max';
+
+/**
+ * Work the agent does while the creator is away (repeating tasks, a task at a set time, the daily Prepare run) is for the paid
+ * plans, within their limits. On Free the agent works when the creator tells it to: a one-time task starts right away.
+ */
+export const canRunInBackground = (plan: PlanId): boolean => plan !== 'free';
+export const BACKGROUND_PAID_NOTE = 'Repeating tasks, set times and daily Prepare run while you are away on Pro and Max, within their limits. On Free the agent works when you tell it to: a one-time task starts right away.';
