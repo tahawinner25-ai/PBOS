@@ -68,10 +68,9 @@ function useIsNarrow() {
 
 const MOBILE_TABS = [
 	{ id: "assistant", label: "Assistant" },
-	{ id: "preview", label: "Preview" },
-	{ id: "timeline", label: "Timeline" },
+	{ id: "edit", label: "Edit" },
 	{ id: "media", label: "Media" },
-	{ id: "properties", label: "Edit" },
+	{ id: "properties", label: "Adjust" },
 ] as const;
 type MobileTab = (typeof MOBILE_TABS)[number]["id"];
 
@@ -169,15 +168,18 @@ function EditorLayout({ library, plan, planRequested }: { library: LibraryVideo[
 					<div className={mobileTab === "assistant" ? "size-full" : "hidden"}>
 						<StudioAgentPanel library={library} plan={plan} planRequested={planRequested} />
 					</div>
-					<div className={mobileTab === "preview" ? "size-full p-2" : "hidden"}>
-						<PreviewPanel
-							overlayControls={overlayControls}
-							overlayInstances={overlaySource.instances}
-							onOverlayVisibilityChange={setOverlayVisibility}
-						/>
-					</div>
-					<div className={mobileTab === "timeline" ? "size-full p-2" : "hidden"}>
-						<Timeline />
+					{/* Preview on top, timeline below: the two things you look at together while cutting. */}
+					<div className={mobileTab === "edit" ? "flex size-full flex-col gap-2 p-2" : "hidden"}>
+						<div className="min-h-0 flex-[5]">
+							<PreviewPanel
+								overlayControls={overlayControls}
+								overlayInstances={overlaySource.instances}
+								onOverlayVisibilityChange={setOverlayVisibility}
+							/>
+						</div>
+						<div className="min-h-0 flex-[4] overflow-hidden">
+							<Timeline />
+						</div>
 					</div>
 					<div className={mobileTab === "media" ? "size-full p-2" : "hidden"}>
 						<AssetsPanel />
