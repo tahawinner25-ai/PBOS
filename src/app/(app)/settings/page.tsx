@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SignOutButton } from '@clerk/nextjs';
 import { currentUser } from '@clerk/nextjs/server';
+import { ConnectedApps } from '@/components/connected-apps';
+import { listConnectedApps } from '@/lib/server/oauth-store';
 import { AccountDanger } from '@/components/account-danger';
 import { PageHeader, Section } from '@/components/page-header';
 import { DemoControls, MediaKitAssistant, OfferForm, PersonaForm, ProfileForm, PublishControls } from '@/components/settings-forms';
@@ -28,6 +30,7 @@ export default async function SettingsPage() {
   if (!ctx) return null;
   const { supabase, profile } = ctx;
   const email = await accountEmail();
+  const apps = await listConnectedApps(profile.id);
 
   const { count, error } = await supabase
     .from('ideas')
@@ -98,6 +101,10 @@ export default async function SettingsPage() {
             <MediaKitAssistant />
           </div>
         </div>
+      </Section>
+
+      <Section id="connected-apps" title="Connected apps" description="Claude, ChatGPT and other AI apps you have allowed into PBOS.">
+        <ConnectedApps apps={apps} serverUrl={`${siteUrl()}/api/mcp`} />
       </Section>
 
       <Section id="demo" title="Demo data">
