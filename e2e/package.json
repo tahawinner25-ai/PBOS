@@ -1,0 +1,8 @@
+{
+  "name": "pbos-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser smoke tests for a deployed PBOS. Separate from the app so it adds nothing to the app's dependencies.",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@playwright/test": "1.49.1" }
+}
