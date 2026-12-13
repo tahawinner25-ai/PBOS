@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { FEATURES, FEATURE_IDS, judge, limitFor, windowResetAt, windowStartDay, isPlanId, type FeatureId, type PlanId, type Verdict } from '@/lib/plans';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { canRunInBackground, FEATURES, FEATURE_IDS, judge, limitFor, windowResetAt, windowStartDay, isPlanId, type FeatureId, type PlanId, type Verdict } from '@/lib/plans';
 import { isActiveStatus } from '@/lib/billing';
 
 /** The plan a creator is on right now: Pro or Max while the subscription is active, otherwise Free. */
@@ -10,6 +11,17 @@ export async function planOf(db: SupabaseClient, creatorId: string): Promise<Pla
   const row = data as { status: string; plan: string | null };
   if (!isActiveStatus(row.status)) return 'free';
   return isPlanId(row.plan) && row.plan !== 'free' ? row.plan : 'pro';
+}
+
+/**
+ * Whether this creator's plan lets the agent work while they are away. Reads the plan with the service client: the
+ * subscriptions table is not readable with a signed-in user's own access, so a user-scoped read would call a paying
+ * creator "free". If the service key is missing it says no.
+ */
+export async function backgroundAllowed(creatorId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return false;
+  return canRunInBackground(await planOf(admin, creatorId));
 }
 
 /** Units used by this creator for a feature since the start of its week or month. */
