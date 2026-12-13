@@ -11,6 +11,9 @@ import { Badge } from '@/components/ui/badge';
 import { toFeedItem } from '@/lib/agent/activity';
 import { buildDailyPlan } from '@/lib/agent/daily';
 import { requireCreator } from '@/lib/auth';
+import { describeBeat } from '@/lib/heartbeat';
+import { lastBeat } from '@/lib/server/heartbeat';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { aiReady } from '@/lib/server/ai';
 import { cleanAsk } from '@/lib/studio/agent-brief';
 import { loadActions } from '@/lib/server/agent-log';
@@ -52,6 +55,8 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
   ]);
   const autopilot = (ap.data as { goal: string; level: string; paused: boolean } | null) ?? { goal: '', level: 'off', paused: false };
   const plan = buildDailyPlan(data, new Date());
+  const admin = createAdminClient();
+  const beatState = describeBeat(admin ? await lastBeat(admin, 'agent-tasks') : null, Date.now());
 
   return (
     <>
@@ -71,6 +76,7 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
 
       <div className="mb-10">
         <Section title="Tasks for your agent" description="Hand it a job and walk away. It works in the background and leaves a report; anything that sends or changes something waits for you.">
+          <p role="status" className={`mb-3 text-sm ${beatState.state === 'ok' ? 'text-muted-foreground' : 'text-destructive'}`}>{beatState.text}</p>
           <AgentTasksPanel tasks={(taskRows.data ?? []) as TaskRow[]} />
         </Section>
       </div>
