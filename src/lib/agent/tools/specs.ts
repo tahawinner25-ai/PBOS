@@ -407,6 +407,7 @@ const planClip: ToolSpec<PlanClipArgs> = {
     prompt: { type: 'string', description: 'the shot in plain words, 10 to 600 characters: subject, camera movement, mood, no text or logos' },
     shape: { type: 'string', enum: ['9:16', '1:1', '16:9'], description: 'defaults to 9:16 (Shorts and Reels)' },
     seconds: { type: 'integer', minimum: 3, maximum: 8, description: 'clip length, defaults to 5' },
+    model: { type: 'string', enum: ['seedance-lite-t2v', 'seedance-pro-t2v', 'wan2.7-text-to-video', 'ltx-2-fast-text-to-video'], description: 'optional: seedance-lite-t2v is the cheapest and the default; seedance-pro-t2v or wan2.7-text-to-video for better quality; ltx-2-fast-text-to-video for a very fast draft (only 6, 8 or 10 seconds, picks its own shape). The creator can change it.' },
   }, required: ['title', 'prompt'], additionalProperties: false },
   parse: (raw, ctx) => withSchema(raw, [...CLIP_PLAN_KEYS], (o) => {
     const plan = cleanClipPlan(o);
@@ -414,7 +415,7 @@ const planClip: ToolSpec<PlanClipArgs> = {
     const bad = [...scanText(plan.value.title, ctx.allowedNumbers, 'title'), ...scanClaims(plan.value.prompt, 'prompt')];
     return bad.length ? err(`The plan was refused: ${bad.join('; ')}.`) : good(plan.value);
   }),
-  summary: (a) => `AI clip suggestion: “${short(a.title, 50)}” (${a.seconds} s, ${a.shape})`,
+  summary: (a) => `AI clip suggestion: “${short(a.title, 50)}” (${a.seconds} s, ${a.shape}${a.model ? `, ${a.model}` : ''})`,
 };
 
 export type QueueStudioOrderArgs = { brief: string };

@@ -15,11 +15,11 @@ const touch = () => ['/library', '/publish', '/video'].forEach((p) => revalidate
  * Saves a finished AI clip (started through /api/studio/generate) into the creator's private library, labelled as
  * AI-generated. Nothing is posted: the clip becomes available on the Publish page, which has its own approval step.
  */
-export async function saveGeneratedVideo(input: { id: string; prompt: string; model: string; aspect: string; duration: number }): Promise<ActionResult<{ id: string }>> {
+export async function saveGeneratedVideo(input: { id: string; prompt: string; model: string; aspect: string; duration: number; imageAssetId?: string }): Promise<ActionResult<{ id: string }>> {
   return withCreator<{ id: string }>(async ({ supabase, profile, user }) => {
     if (!generateReady()) return fail('Clip generation is not set up on this server yet.');
     if (!isRequestId(input.id)) return fail('That clip id is not valid.');
-    const checked = checkGenerateRequest({ model: input.model, prompt: input.prompt, aspect: input.aspect, duration: input.duration });
+    const checked = checkGenerateRequest({ model: input.model, prompt: input.prompt, aspect: input.aspect, duration: input.duration, imageAssetId: input.imageAssetId });
     if (!checked.ok) return fail(checked.error);
     const db = createAdminClient();
     if (!db) return fail('File storage is not set up on this deployment yet (SUPABASE_SERVICE_ROLE_KEY is missing).');

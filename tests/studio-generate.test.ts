@@ -48,3 +48,36 @@ test('generation requests are read from chat', () => {
   assert.equal(detectGenerateRequest('make it cinematic'), null);
   assert.equal(detectGenerateRequest('remove the clip of the intro'), null);
 });
+
+import { cleanClipPlan } from '../src/lib/agent/handoff';
+const IMG = '4a4a4a4a-4a4a-4a4a-8a4a-4a4a4a4a4a4a';
+
+test('each model keeps to its own lengths, shapes and payload', () => {
+  const wan = checkGenerateRequest({ model: 'wan2.7-text-to-video', prompt: 'a calm lake', aspect: '9:16', duration: 6 });
+  assert.ok(wan.ok);
+  if (wan.ok) assert.deepEqual(providerPayload(wan.request), { prompt: 'a calm lake', aspect_ratio: '9:16', duration: 6, resolution: '720p' });
+  const ltx = checkGenerateRequest({ model: 'ltx-2-fast-text-to-video', prompt: 'a calm lake', duration: 8 });
+  assert.ok(ltx.ok);
+  if (ltx.ok) assert.deepEqual(providerPayload(ltx.request), { prompt: 'a calm lake', duration: 8, generate_audio: false });
+  assert.equal(checkGenerateRequest({ model: 'ltx-2-fast-text-to-video', prompt: 'a calm lake', duration: 5 }).ok, false, 'LTX starts at 6 s');
+  assert.equal(checkGenerateRequest({ model: 'ltx-2-fast-text-to-video', prompt: 'a calm lake', duration: 7 }).ok, false);
+});
+
+test('image-to-video needs one of the creator\'s pictures, and text models refuse one', () => {
+  assert.equal(checkGenerateRequest({ model: 'happywan-image-to-video', prompt: 'slow push in' }).ok, false);
+  assert.equal(checkGenerateRequest({ model: 'happywan-image-to-video', prompt: 'slow push in', imageAssetId: 'http://evil.example/x.png' }).ok, false);
+  const ok = checkGenerateRequest({ model: 'happywan-image-to-video', prompt: 'slow push in', imageAssetId: IMG });
+  assert.ok(ok.ok);
+  if (ok.ok) assert.deepEqual(providerPayload(ok.request, 'https://signed.example.com/a.png?t=1'), { prompt: 'slow push in', image_url: 'https://signed.example.com/a.png?t=1', aspect_ratio: '16:9', duration: 5, resolution: '480p', audio: false });
+  assert.equal(checkGenerateRequest({ prompt: 'a calm lake', imageAssetId: IMG }).ok, false);
+});
+
+test('the agent may suggest a text model, never an image model or an unknown one', () => {
+  const base = { title: 'Lake', prompt: 'slow drone shot over a misty lake at sunrise' };
+  const ok = cleanClipPlan({ ...base, model: 'wan2.7-text-to-video', seconds: 6 });
+  assert.ok(ok.ok && ok.value.model === 'wan2.7-text-to-video');
+  assert.equal(cleanClipPlan({ ...base, model: 'happywan-image-to-video' }).ok, false);
+  assert.equal(cleanClipPlan({ ...base, model: 'veo3' }).ok, false);
+  assert.equal(cleanClipPlan({ ...base, model: 'ltx-2-fast-text-to-video', seconds: 5 }).ok, false);
+  assert.ok(cleanClipPlan(base).ok);
+});

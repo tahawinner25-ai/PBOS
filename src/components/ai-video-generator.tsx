@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import type { ClipPlan } from '@/lib/agent/handoff';
 import { Button } from '@/components/ui/button';
 import { Select, Textarea } from '@/components/ui/input';
-import { GENERATE_ASPECTS, GENERATE_MODELS, MAX_PROMPT_CHARS, type GenerateAspect, type GenerateModelId } from '@/lib/studio/generate';
+import { DEFAULT_MODEL, GENERATE_MODELS, MAX_PROMPT_CHARS, modelSpec, type GenerateAspect, type GenerateModelId } from '@/lib/studio/generate';
 
 const ASPECT_LABEL: Record<GenerateAspect, string> = { '9:16': 'Vertical 9:16 (Reels, Shorts, TikTok)', '16:9': 'Wide 16:9 (YouTube)', '1:1': 'Square 1:1' };
 
@@ -16,14 +16,20 @@ const ASPECT_LABEL: Record<GenerateAspect, string> = { '9:16': 'Vertical 9:16 (R
  * Describe a short clip, get a real AI-generated video back in the library, then use it in a post from the Publish page.
  * The written description (never any footage) is sent to the video provider, so the creator must tick the box first.
  */
-export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: boolean; /** Names of the settings that are not set on this deployment, so the notice says exactly what is missing. */ missing?: string[]; suggestion?: ClipPlan | null }) {
+export function AiVideoGenerator({ ready, missing = [], suggestion, images = [] }: { ready: boolean; /** The creator's own library pictures, for animating one. */ images?: { id: string; label: string }[]; /** Names of the settings that are not set on this deployment, so the notice says exactly what is missing. */ missing?: string[]; suggestion?: ClipPlan | null }) {
   const [prompt, setPrompt] = useState(suggestion?.prompt ?? '');
   const [aspect, setAspect] = useState<GenerateAspect>(suggestion?.shape ?? '9:16');
-  const [model, setModel] = useState<GenerateModelId>('seedance-lite-t2v');
+  const [model, setModel] = useState<GenerateModelId>(suggestion?.model ?? DEFAULT_MODEL);
   const [duration, setDuration] = useState(suggestion?.seconds ?? 5);
   const [agreed, setAgreed] = useState(false);
+  const [imageId, setImageId] = useState('');
+  const [imageAgreed, setImageAgreed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const spec = modelSpec(model);
+  const lengths: readonly number[] = spec.lengths;
+  const shapes: readonly GenerateAspect[] = spec.aspects;
 
   if (!ready) {
     return (
@@ -35,9 +41,9 @@ export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: b
 
   async function run() {
     setResult(null);
-    const request = { model, prompt: prompt.trim(), aspect, duration };
+    const request = { model, prompt: prompt.trim(), aspect: shapes.includes(aspect) ? aspect : shapes[0] ?? aspect, duration: lengths.includes(duration) ? duration : lengths[0], ...(spec.kind === 'i2v' ? { imageAssetId: imageId } : {}) };
     setBusy('Starting…');
-    const started = await startClip(request, (step) => setBusy(step));
+    const started = await startClip(request, (step) => setBusy(step), undefined, spec.kind === 'i2v');
     if (!started.ok) { setBusy(null); setResult({ ok: false, message: started.error }); return; }
     setBusy('Saving the clip to your library…');
     const saved = await saveGeneratedVideo({ id: started.id, ...request });
@@ -47,6 +53,8 @@ export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: b
   }
 
   const tooShort = prompt.trim().length < 3;
+  const needsImage = spec.kind === 'i2v';
+  const blocked = Boolean(busy) || !agreed || tooShort || (needsImage && (!imageId || !imageAgreed));
   return (
     <section aria-labelledby="ai-video-title" className="space-y-4 rounded-lg border border-border bg-card p-4">
       <div>
@@ -61,13 +69,13 @@ export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: b
       </label>
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="space-y-1.5 text-sm font-medium">Shape
-          <Select value={aspect} onChange={(e) => setAspect(e.target.value as GenerateAspect)} disabled={Boolean(busy)}>
-            {GENERATE_ASPECTS.map((a) => <option key={a} value={a}>{ASPECT_LABEL[a]}</option>)}
+          <Select value={shapes.includes(aspect) ? aspect : shapes[0] ?? ''} onChange={(e) => setAspect(e.target.value as GenerateAspect)} disabled={Boolean(busy) || shapes.length === 0}>
+            {shapes.length === 0 ? <option value="">Chosen by the model</option> : shapes.map((a) => <option key={a} value={a}>{ASPECT_LABEL[a]}</option>)}
           </Select>
         </label>
         <label className="space-y-1.5 text-sm font-medium">Length
-          <Select value={duration} onChange={(e) => setDuration(Number(e.target.value))} disabled={Boolean(busy)}>
-            {[3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} seconds</option>)}
+          <Select value={lengths.includes(duration) ? duration : lengths[0]} onChange={(e) => setDuration(Number(e.target.value))} disabled={Boolean(busy)}>
+            {lengths.map((n) => <option key={n} value={n}>{n} seconds</option>)}
           </Select>
         </label>
         <label className="space-y-1.5 text-sm font-medium">Model
@@ -76,12 +84,27 @@ export function AiVideoGenerator({ ready, missing = [], suggestion }: { ready: b
           </Select>
         </label>
       </div>
+      <p className="-mt-2 text-xs text-muted-foreground">{spec.note}</p>
+      {needsImage ? (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <label className="block space-y-1.5 text-sm font-medium">Picture to animate
+            <Select value={imageId} onChange={(e) => setImageId(e.target.value)} disabled={Boolean(busy)}>
+              <option value="">{images.length ? 'Choose a picture from your library' : 'No pictures in your library yet'}</option>
+              {images.map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+            </Select>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={imageAgreed} onChange={(e) => setImageAgreed(e.target.checked)} disabled={Boolean(busy)} />
+            <span>I agree that this one picture is sent to the outside video provider (through a link that expires in 10 minutes). No other media is sent.</span>
+          </label>
+        </div>
+      ) : null}
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={Boolean(busy)} />
-        <span>I understand that this description is sent to an outside video provider (Muapi), that each clip uses credits, and that there is a daily limit. My footage is never sent.</span>
+        <span>I understand that this description is sent to an outside video provider (Muapi), that each clip uses credits, and that there is a daily limit. My footage is never sent{needsImage ? ', only the picture I chose above' : ''}.</span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={() => void run()} disabled={Boolean(busy) || !agreed || tooShort}>{busy ? 'Working…' : 'Generate video'}</Button>
+        <Button type="button" onClick={() => void run()} disabled={blocked}>{busy ? 'Working…' : 'Generate video'}</Button>
         {busy ? <p className="text-sm text-muted-foreground" role="status">{busy} This usually takes one to three minutes. Keep this page open.</p> : null}
       </div>
       {result ? (

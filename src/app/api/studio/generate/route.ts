@@ -3,7 +3,7 @@ import { checkGenerateRequest, isRequestId } from '@/lib/studio/generate';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
-import { generateDailyLimit, generateReady, pollGeneration, submitGeneration } from '@/lib/server/studio-generate';
+import { generateDailyLimit, generateReady, imageLinkFor, pollGeneration, submitGeneration } from '@/lib/server/studio-generate';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +26,8 @@ export async function POST(request: Request) {
   if (body.consent !== true) return json({ error: 'Confirm that the description may be sent to the video provider.', code: 'consent_required' }, 400);
   const checked = checkGenerateRequest(body);
   if (!checked.ok) return json({ error: checked.error }, 400);
+  // Starting from a picture sends that picture (not only text) to the provider, so it needs its own agreement.
+  if (checked.request.imageAssetId && body.consentImage !== true) return json({ error: 'Confirm that the chosen picture may be sent to the video provider.', code: 'consent_required' }, 400);
 
   const burst = rateLimit(`studio-gen:${ctx.profile.id}`, 2, 60_000);
   if (!burst.allowed) return json({ error: `Too many requests in a minute. Wait ${burst.retryAfterSec}s.` }, 429, { 'Retry-After': String(burst.retryAfterSec) });
@@ -38,7 +40,14 @@ export async function POST(request: Request) {
     else if (Number(bumped.data ?? 0) > generateDailyLimit()) return json({ error: `You have used today’s ${generateDailyLimit()} generated clips. The allowance resets at midnight UTC.` }, 429);
   }
 
-  const started = await submitGeneration(checked.request);
+  let imageUrl: string | undefined;
+  if (checked.request.imageAssetId) {
+    if (!admin) return json({ error: 'File storage is not set up on this server.' }, 503);
+    const link = await imageLinkFor(admin, ctx.profile.id, checked.request.imageAssetId);
+    if (!link) return json({ error: 'That picture was not found in your library.' }, 400);
+    imageUrl = link;
+  }
+  const started = await submitGeneration(checked.request, imageUrl);
   if (!started.ok) {
     const msg = started.code === 'unauthorized' ? 'The video provider rejected this server’s key. Ask the site owner to check it.' : started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : 'The video provider could not start this clip. Nothing was added.';
     return json({ error: msg, code: started.code }, 502);
