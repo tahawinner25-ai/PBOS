@@ -20,3 +20,8 @@ The same validation as the PBOS Agent applies, including the "no invented figure
 - ChatGPT: Settings > Connectors > Developer mode > add a connector with the address.
 
 Both then open the PBOS approve screen. Nothing here needs a key or an environment variable beyond what PBOS already uses (`SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`).
+
+## Agents and confirming from the chat (added later)
+- `ask_pbos_agent` runs the PBOS main agent; `ask_studio_agent` runs it limited to video planning (plan_video, plan_edit, plan_clip, Studio orders). Both use the creator's daily agent allowance and rate limits (3 a minute, 20 an hour). Studio edits are applied in the creator's browser; media never goes through this server.
+- Changes, emails and posts still come back WAITING. `list_waiting_actions` shows them; `confirm_action(id)` runs one exactly as stored (same code as the Approve button, `src/lib/server/agent-approve.ts`).
+- `confirm_action` works only if the creator switched on "Let connected apps confirm waiting actions" in Settings (table `mcp_settings`, migration 0028, off by default). The app is told to show the exact item and get a clear yes first. If it is off, the creator presses Approve in PBOS.

@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { disconnectApp } from '@/actions/connected-apps';
+import { disconnectApp, setAllowConfirm } from '@/actions/connected-apps';
 import { Button } from '@/components/ui/button';
 
 export type AppRow = { clientId: string; name: string; connectedAt: string; lastUsedAt: string | null };
 
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
-export function ConnectedApps({ apps, serverUrl }: { apps: AppRow[]; serverUrl: string }) {
+export function ConnectedApps({ apps, serverUrl, allowConfirm }: { apps: AppRow[]; serverUrl: string; allowConfirm: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
@@ -28,6 +28,13 @@ export function ConnectedApps({ apps, serverUrl }: { apps: AppRow[]; serverUrl: 
         </div>
         <p className="mt-2 text-xs text-muted-foreground">In Claude: Settings, Connectors, Add custom connector, paste the address. In ChatGPT: Settings, Connectors, Developer mode, add a connector with the address. Then choose “Sign in with PBOS” when asked.</p>
       </div>
+      <label className="flex items-start gap-3">
+        <input type="checkbox" className="mt-1" defaultChecked={allowConfirm} disabled={pending} onChange={(e) => start(async () => { const r = await setAllowConfirm(e.target.checked); setError(r.ok ? null : r.error); })} />
+        <span>
+          <span className="font-medium">Let connected apps confirm waiting actions</span>
+          <span className="block text-xs text-muted-foreground">Off by default. When on, Claude or ChatGPT shows you the exact email, post or change, and after you say yes in that chat, PBOS runs it from the saved card. You do not have to open PBOS. Daily limits still apply.</span>
+        </span>
+      </label>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {apps.length === 0 ? (
         <p className="text-muted-foreground">No apps connected yet.</p>
