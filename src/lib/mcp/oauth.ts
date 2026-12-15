@@ -43,12 +43,7 @@ export function validateRegistration(body: Record<string, unknown>): { ok: true;
   if (!Array.isArray(uris) || uris.length < 1 || uris.length > MAX_REDIRECT_URIS || !uris.every(validRedirectUri)) {
     return { ok: false, error: 'invalid_redirect_uri', description: `Give 1 to ${MAX_REDIRECT_URIS} redirect_uris. Each must be https (or http on localhost), with no credentials or fragment.` };
   }
-  const method = body.token_endpoint_auth_method;
-  if (method !== undefined && method !== 'none') return { ok: false, error: 'invalid_client_metadata', description: 'Only public clients (token_endpoint_auth_method "none") with PKCE are supported.' };
-  const grants = body.grant_types;
-  if (grants !== undefined && (!Array.isArray(grants) || !grants.every((g) => g === 'authorization_code' || g === 'refresh_token'))) {
-    return { ok: false, error: 'invalid_client_metadata', description: 'Supported grant types: authorization_code, refresh_token.' };
-  }
+  // Apps differ in what they ask for (some name client_secret_post). Every client here is public and must use PKCE; the reply says so.
   const rawName = typeof body.client_name === 'string' ? body.client_name : '';
   const name = rawName.replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'An AI app';
   return { ok: true, value: { name, redirectUris: [...new Set(uris as string[])] } };

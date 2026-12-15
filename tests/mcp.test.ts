@@ -57,6 +57,7 @@ test('redirect URIs: https or loopback http only, no credentials or fragments', 
 
 test('registration: public clients, 1 to 5 valid redirect URIs', () => {
   assert.ok(validateRegistration({ client_name: 'Claude', redirect_uris: [REDIRECT] }).ok);
+  assert.ok(validateRegistration({ client_name: 'X', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'client_secret_post', grant_types: ['authorization_code', 'client_credentials'] }).ok, 'lenient about what the app asks for');
   assert.ok(!validateRegistration({ client_name: 'X', redirect_uris: [] }).ok);
   assert.ok(!validateRegistration({ client_name: 'X', redirect_uris: ['http://evil.com/x'] }).ok);
   assert.ok(!validateRegistration({ client_name: 'X', redirect_uris: Array(6).fill(REDIRECT) }).ok);

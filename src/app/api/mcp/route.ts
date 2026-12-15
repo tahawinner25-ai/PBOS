@@ -81,6 +81,10 @@ export async function POST(request: Request) {
 }
 
 /** Streamable HTTP lets a server refuse the optional GET stream. */
-export function GET() {
+export function GET(request: Request) {
+  // A person pasting the address into a browser gets a plain explanation; apps get the 405 the protocol allows.
+  if ((request.headers.get('accept') ?? '').includes('text/html')) {
+    return new NextResponse('This is the PBOS connector address. Do not open it in a browser: paste it into Claude (Settings, Connectors, Add custom connector) or ChatGPT (Settings, Connectors, Developer mode).', { status: 200, headers: { ...noStore, 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
   return new NextResponse(null, { status: 405, headers: { ...noStore, Allow: 'POST, OPTIONS' } });
 }
