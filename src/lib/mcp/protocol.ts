@@ -6,7 +6,9 @@ export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as 
 export const SERVER_INFO = { name: 'pbos', title: 'PBOS', version: '1.0.0' } as const;
 export const INSTRUCTIONS =
   'PBOS is the creator\'s own workspace. Read tools show their ideas, posts, deals and invoices. Create tools make private drafts. ' +
-  'Anything that changes an existing record, sends an email or publishes a post is only QUEUED as an approval card: nothing happens until the creator approves it inside PBOS. ' +
+  'ask_pbos_agent and ask_studio_agent hand a whole job to the creator\'s PBOS agents. ' +
+  'Anything that changes an existing record, sends an email or publishes a post is only QUEUED and marked WAITING: it has NOT happened. ' +
+  'Show the creator the exact summary, and only after they clearly say yes in this chat call confirm_action with that id (if confirming is switched off, tell them to press Approve in PBOS). Never confirm on your own. ' +
   'Never state a number that did not come from a tool result or from the creator.';
 
 export type McpTool = {

@@ -39,11 +39,12 @@ export default async function AuthorizePage({ searchParams: searchParamsPromise 
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
         <li>read your ideas, posts, deals, invoices and agent reports</li>
         <li>make private drafts: ideas, scripts, notes, deals, invoices</li>
-        <li>ask PBOS to change something, which only waits for your approval inside PBOS</li>
+        <li>hand work to the PBOS main agent and the Studio agent (they use your daily allowance)</li>
+        <li>ask PBOS to change something: it waits for your approval, in PBOS or, if you switch it on in Settings, in the chat of the app after you say yes</li>
       </ul>
       <h2 className="mt-6 text-lg">It will not be able to</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-        <li>send an email, post anywhere, or change an existing record without you pressing Approve in PBOS</li>
+        <li>send an email, post anywhere, or change an existing record without your yes</li>
         <li>see your passwords, your connected accounts’ keys, or your billing details</li>
       </ul>
       <p className="mt-4 text-sm text-muted-foreground">You can disconnect it any time in Settings, under Connected apps.</p>

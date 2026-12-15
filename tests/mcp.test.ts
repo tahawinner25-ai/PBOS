@@ -174,3 +174,23 @@ test('MCP tools: creates run, are logged, and bad arguments are refused before r
   assert.equal(create.runs.length, 1);
   assert.equal(rows[0].tier, 'create');
 });
+
+test('MCP extras: they are listed and called through the same session, and a bad id cannot confirm anything', async () => {
+  const ran: unknown[] = [];
+  const rows: NewAction[] = [];
+  const store: ActionStore = { record: async (a) => { rows.push(a); return 'x'; } };
+  const deps = createMcpDeps({
+    tools: [], store, runId: 'r', now: () => new Date(), dataNumbers: new Set(),
+    extras: [{ tool: { name: 'confirm_action', description: 'd', inputSchema: { type: 'object' } }, run: async (a) => { ran.push(a); return { text: 'refused', isError: true }; } }],
+  });
+  assert.ok(deps.tools().some((t) => t.name === 'confirm_action'));
+  const out = await deps.call('confirm_action', { action_id: 'nope' });
+  assert.equal(out.isError, true);
+  assert.deepEqual(ran, [{ action_id: 'nope' }]);
+  assert.equal((await deps.call('not_a_tool', {})).isError, true);
+});
+
+test('MCP: the studio hand-off tools are offered as creates (plans the creator opens in Studio)', () => {
+  const names = session([]).deps.tools().map((t) => t.name);
+  for (const n of ['plan_video', 'plan_edit', 'plan_clip', 'queue_studio_order']) assert.ok(names.includes(n), n);
+});

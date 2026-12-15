@@ -11,7 +11,7 @@ import type { McpDeps, McpTool } from './protocol';
  * Nothing that searches the web or mail, spends money, renders or generates media is offered.
  */
 export const MCP_READ = ['get_overview', 'list_records', 'get_record', 'get_usage'] as const;
-export const MCP_CREATE = ['create_idea', 'write_script', 'add_hook_variants', 'write_draft', 'add_deal', 'add_invoice'] as const;
+export const MCP_CREATE = ['create_idea', 'write_script', 'add_hook_variants', 'write_draft', 'add_deal', 'add_invoice', 'plan_video', 'plan_edit', 'plan_clip', 'queue_studio_order'] as const;
 export const MCP_CHANGE = ['move_deal', 'set_invoice_status', 'set_idea_status', 'schedule_idea', 'update_idea', 'update_deal', 'send_email', 'publish_post'] as const;
 export const MCP_TOOL_NAMES: readonly string[] = [...MCP_READ, ...MCP_CREATE, ...MCP_CHANGE];
 
@@ -19,7 +19,11 @@ export const LIMITS = { creates: 8, changes: 8, resultChars: 7000 } as const;
 
 const clip = (s: string) => (s.length > LIMITS.resultChars ? `${s.slice(0, LIMITS.resultChars - 1)}…` : s);
 
+/** A tool that is not a plain PBOS tool: talking to an agent, or confirming a waiting card. Built by the server, which owns its limits. */
+export type McpExtra = { tool: McpTool; run(args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> };
+
 export type McpSessionInput = {
+  extras?: McpExtra[];
   tools: RuntimeTool[];
   store: ActionStore;
   runId: string;
@@ -61,10 +65,22 @@ export function createMcpDeps(input: McpSessionInput): McpDeps {
           annotations: tier === 'read' ? { readOnlyHint: true, openWorldHint: false } : { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
         });
       }
+      for (const e of input.extras ?? []) out.push(e.tool);
       return out;
     },
 
     async call(name, rawArgs): Promise<{ text: string; isError: boolean }> {
+      const extra = (input.extras ?? []).find((e) => e.tool.name === name);
+      if (extra) {
+        try {
+          const a = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? (rawArgs as Record<string, unknown>) : {};
+          const r = await extra.run(a);
+          return { text: clip(r.text), isError: r.isError };
+        } catch (err) {
+          console.error(`[mcp] ${name} threw:`, err instanceof Error ? err.message : 'unknown');
+          return { text: 'That step failed on the server. Nothing was changed.', isError: true };
+        }
+      }
       const tool = registry.get(name);
       const spec = toolByName(name);
       if (!tool || !spec || !MCP_TOOL_NAMES.includes(name)) return { text: `There is no tool called “${name}”.`, isError: true };

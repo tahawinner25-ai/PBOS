@@ -6,6 +6,7 @@ import { createMcpDeps } from '@/lib/mcp/session';
 import { siteUrl } from '@/lib/env';
 import { loadAgentData } from '@/lib/server/data';
 import { buildRuntimeTools, dataNumbersFor } from '@/lib/server/agent-tools';
+import { buildExtras } from '@/lib/server/mcp-extras';
 import { createActionStore } from '@/lib/server/agent-log';
 import { runAsCreator } from '@/lib/headless-context';
 import { creatorForAccessToken } from '@/lib/server/oauth-store';
@@ -16,9 +17,11 @@ import type { CreatorProfile } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300;
 export const OPTIONS = preflight;
 
+/** Only the names and descriptions matter for tools/list; the real tools are built when one is called. */
+const LIST_EXTRAS = buildExtras({} as CreatorContext, {} as never, []);
 const noStore = { 'Cache-Control': 'no-store', ...CORS };
 
 function unauthorized() {
@@ -64,6 +67,7 @@ export async function POST(request: Request) {
     const tools = data ? buildRuntimeTools({ ctx, data, now }) : [];
     const deps = createMcpDeps({
       tools,
+      extras: method === 'tools/call' && data ? buildExtras(ctx, data, tools) : LIST_EXTRAS,
       store: createActionStore(ctx.supabase, profile.id),
       runId: randomUUID(),
       now,

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { SignOutButton } from '@clerk/nextjs';
 import { currentUser } from '@clerk/nextjs/server';
 import { ConnectedApps } from '@/components/connected-apps';
+import { confirmAllowed } from '@/lib/server/mcp-extras';
 import { listConnectedApps } from '@/lib/server/oauth-store';
 import { AccountDanger } from '@/components/account-danger';
 import { PageHeader, Section } from '@/components/page-header';
@@ -31,6 +32,7 @@ export default async function SettingsPage() {
   const { supabase, profile } = ctx;
   const email = await accountEmail();
   const apps = await listConnectedApps(profile.id);
+  const allowConfirm = await confirmAllowed(profile.id);
 
   const { count, error } = await supabase
     .from('ideas')
@@ -104,7 +106,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section id="connected-apps" title="Connected apps" description="Claude, ChatGPT and other AI apps you have allowed into PBOS.">
-        <ConnectedApps apps={apps} serverUrl={`${siteUrl()}/api/mcp`} />
+        <ConnectedApps apps={apps} serverUrl={`${siteUrl()}/api/mcp`} allowConfirm={allowConfirm} />
       </Section>
 
       <Section id="demo" title="Demo data">
