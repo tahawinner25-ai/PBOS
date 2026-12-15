@@ -1,4 +1,5 @@
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { isRequestId, providerPayload, readPoll, safeResultUrl, type GenerateRequest, type PollOutcome } from '@/lib/studio/generate';
 
 const BASE = 'https://api.muapi.ai/api/v1';
@@ -25,9 +26,9 @@ async function call(path: string, init: RequestInit, timeoutMs: number): Promise
 }
 
 /** Starts a generation. Returns the provider's request id, or a safe error code. Never returns the key or provider text. */
-export async function submitGeneration(req: GenerateRequest): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' }> {
+export async function submitGeneration(req: GenerateRequest, imageUrl?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' }> {
   try {
-    const res = await call(req.model, { method: 'POST', body: JSON.stringify(providerPayload(req)) }, 25_000);
+    const res = await call(req.model, { method: 'POST', body: JSON.stringify(providerPayload(req, imageUrl)) }, 25_000);
     if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
     if (!res.ok) return { ok: false, code: 'provider_error' };
     const body = (await res.json()) as { request_id?: unknown; id?: unknown };
@@ -91,3 +92,15 @@ export async function downloadVideo(url: string, maxBytes = MAX_LIBRARY_VIDEO_BY
 
 /** The library bucket accepts objects up to 50 MiB. */
 export const MAX_LIBRARY_VIDEO_BYTES = 50 * 1024 * 1024;
+
+/**
+ * A 10 minute link to one of the creator's own library pictures, for image-to-video. Only an image that belongs to this
+ * creator can be linked. The link goes to the video provider, so callers must have the creator's explicit agreement first.
+ */
+export async function imageLinkFor(admin: SupabaseClient, creatorId: string, assetId: string): Promise<string | null> {
+  const { data, error } = await admin.from('media_assets').select('bucket, storage_path, kind').eq('id', assetId).eq('creator_id', creatorId).maybeSingle();
+  const row = data as { bucket: string; storage_path: string; kind: string } | null;
+  if (error || !row || row.kind !== 'image') return null;
+  const signed = await admin.storage.from(row.bucket).createSignedUrl(row.storage_path, 600);
+  return signed.error || !signed.data?.signedUrl ? null : signed.data.signedUrl;
+}

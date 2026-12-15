@@ -1,5 +1,5 @@
 import { MOTIONS, STORYBOARD, STYLES, isMotion, isShape, isStyle, totalSeconds, type Motion, type StyleKey } from '../storyboard/plan';
-import { GENERATE_ASPECTS, MAX_PROMPT_CHARS, MIN_DURATION, type GenerateAspect } from '../studio/generate';
+import { GENERATE_ASPECTS, GENERATE_MODELS, MAX_PROMPT_CHARS, MIN_DURATION, type GenerateAspect, type GenerateModelId } from '../studio/generate';
 import { COLORS, LIMITS as EDIT, POSITIONS, SIZES, type AspectKey, type FitMode, type Overlay } from '../studio/edl';
 
 /**
@@ -132,8 +132,8 @@ export function cleanEditPlan(raw: unknown): Checked<EditPlan> {
 
 /* ── one AI-generated clip ─────────────────────────────────────────────── */
 
-export type ClipPlan = { title: string; prompt: string; shape: GenerateAspect; seconds: number };
-export const CLIP_PLAN_KEYS = ['title', 'prompt', 'shape', 'seconds'] as const;
+export type ClipPlan = { title: string; prompt: string; shape: GenerateAspect; seconds: number; /** A suggested text-to-video model; the creator can change it. */ model?: GenerateModelId };
+export const CLIP_PLAN_KEYS = ['title', 'prompt', 'shape', 'seconds', 'model'] as const;
 export const CLIP_MAX_SECONDS = 8;
 
 /**
@@ -150,5 +150,12 @@ export function cleanClipPlan(raw: unknown): Checked<ClipPlan> {
   if (!(GENERATE_ASPECTS as readonly unknown[]).includes(shape)) return err('shape must be 9:16, 1:1 or 16:9.');
   const seconds = raw.seconds === undefined ? 5 : raw.seconds;
   if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < MIN_DURATION || seconds > CLIP_MAX_SECONDS) return err(`seconds must be a whole number from ${MIN_DURATION} to ${CLIP_MAX_SECONDS}.`);
-  return { ok: true, value: { title, prompt, shape: shape as GenerateAspect, seconds } };
+  let model: GenerateModelId | undefined;
+  if (raw.model !== undefined) {
+    const textModels = (Object.keys(GENERATE_MODELS) as GenerateModelId[]).filter((m) => GENERATE_MODELS[m].kind === 't2v');
+    if (typeof raw.model !== 'string' || !(textModels as string[]).includes(raw.model)) return err(`model must be one of: ${textModels.join(', ')}.`);
+    model = raw.model as GenerateModelId;
+    if (!(GENERATE_MODELS[model].lengths as readonly number[]).includes(seconds)) return err(`${model} makes clips of ${GENERATE_MODELS[model].lengths.join(', ')} seconds.`);
+  }
+  return { ok: true, value: { title, prompt, shape: shape as GenerateAspect, seconds, ...(model ? { model } : {}) } };
 }

@@ -97,3 +97,9 @@ The agent can add free music or a sound effect (`add_audio`): "add calm lofi mus
 ## Blur
 
 "Blur the first 3 seconds" or "blur from 2 to 5 seconds" adds the editor's Blur effect (`add_effect`) over that range. Blur is the only effect the editor's renderer has: its shaders are compiled into the renderer, so more effects (glitch, grain, vignette) need renderer work, not agent work. Colour looks, fades and zoom cover the rest.
+
+## Video models (Muapi) and animating a picture
+Models are listed in `src/lib/studio/generate.ts` (the id is the Muapi endpoint name, and only listed ids can be called): Seedance 1.0 Lite and Pro, Wan 2.7, LTX-2 Fast (6, 8 or 10 s, picks its own shape) and HappyWan image-to-video. Each uses the cheapest resolution it offers with sound off. The Video tab shows only each model's valid lengths and shapes. Adding a model means one entry there plus one case in `providerPayload`; check the provider's page for the exact fields first.
+
+- **Agent**: `plan_clip` may suggest a text model; the Video tab opens with it selected. The creator ticks the consent box and presses Generate, so the agent never spends credits.
+- **Image-to-video** (HappyWan): the creator picks one of their own library pictures and ticks a second box. The server makes a 10 minute signed link to that one picture and sends it to the provider with the prompt. Only the creator's own images can be linked. No other media is ever sent.
