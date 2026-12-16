@@ -72,7 +72,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await proposeEdit({ request: body.request, snapshot: body.snapshot, llm: makeStudioLlm() });
+    const result = await proposeEdit({ request: body.request, snapshot: body.snapshot, llm: makeStudioLlm(), context: { niche: ctx.profile.niche, positioning: ctx.profile.positioning, voice: ctx.profile.voice, audience: ctx.profile.audience_notes } });
     await recordOutcome(admin, ctx.profile.id, result.ok ? 'ok' : result.code);
     if (!result.ok) return json({ error: result.message, code: result.code }, STATUS[result.code]);
     return json({ proposal: result.proposal, lines: result.lines, seconds: result.seconds });

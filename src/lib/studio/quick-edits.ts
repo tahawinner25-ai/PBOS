@@ -354,3 +354,18 @@ export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null
   if (speed) return speedEdit(clips, speed);
   return null;
 }
+
+/**
+ * True when a request asks for several things or is long enough that the one-step shortcuts (which each match a single
+ * phrase) would answer only part of it or hijack it with a canned reply. Such requests go to the AI planner when it is available.
+ */
+export function isCompoundRequest(text: string): boolean {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  if (words > 9) return true;
+  return /,|;|\b(and then|then|also|plus|as well|with a|with an)\b/i.test(text) || /\b\w+\b.*\band\b.*\b(add|make|cut|trim|remove|put|give|use|set)\b/i.test(text);
+}
+
+/** A shortcut answered "tell me the words": the AI planner can suggest wording instead, so that reply is not final when the AI is ready. */
+export function asksForWording(q: QuickEdit): boolean {
+  return q.kind === 'reply' && /^Tell me the words\b/.test(q.text);
+}

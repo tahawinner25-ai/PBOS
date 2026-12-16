@@ -249,3 +249,14 @@ test('blur: requests and validation', async () => {
     assert.equal(validateProposal({ version: 1, revision: rev, summary: 'x', operations: [o] }, snap).ok, false, JSON.stringify(o));
   }
 });
+
+test('long or multi-part requests are compound, so the AI planner gets them; simple ones stay as shortcuts', async () => {
+  const { isCompoundRequest, asksForWording, quickEdit } = await import('../src/lib/studio/quick-edits');
+  const clips = [{ id: 'a', sourceDuration: 60, start: 0, end: 60, volume: 1 }] as never;
+  assert.equal(isCompoundRequest('make this a punchy 30 second Instagram reel with a hook'), true);
+  assert.equal(isCompoundRequest('cut the first 5 seconds and add upbeat music'), true);
+  assert.equal(isCompoundRequest('cut the first 5 seconds'), false);
+  assert.equal(isCompoundRequest('make it square'), false);
+  const q = quickEdit('add a hook', clips);
+  assert.equal(q !== null && asksForWording(q), true);
+});

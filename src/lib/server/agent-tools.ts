@@ -1,4 +1,5 @@
 import 'server-only';
+import { computeInsights } from '@/lib/agent/insights';
 import { verifyRecord } from '@/lib/agent/verify';
 import { createAd, createDealFor, createDraftJob, createIdeaFor, createImageFor, createInvoiceFor, createPostFor, planClipFor, planEditFor, queueStudioOrderFor, renderEditFor, planVideoFor, saveIdeaScript, saveIdeaVariants } from './agent-create';
 import { buildOverview } from '@/lib/agent/overview';
@@ -93,6 +94,8 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
       if (!data) return bad(`No ${a.kind.replace('_', ' ')} record with that id. Use an id from list_records.`);
       return { ok: true, text: recordResult(a.kind, data as unknown as Record<string, unknown>, viewCtx()) };
     },
+
+    get_insights: async () => ({ ok: true, text: JSON.stringify(computeInsights(env.data, env.now())) }),
 
     get_usage: async () => {
       const admin = createAdminClient();

@@ -8,7 +8,7 @@ Lets Claude, ChatGPT and other MCP apps use a creator's PBOS workspace. The crea
 - Tokens: 1 hour access (`pbos_at_…`), 30 day refresh (`pbos_rt_…`). Only SHA-256 hashes are stored (migration `0027_oauth_mcp.sql`, service key only, no grants for users).
 
 ## What an app can do (`src/lib/mcp/session.ts`)
-- Read: `get_overview`, `list_records`, `get_record`, `get_usage`.
+- Read: `get_overview`, `list_records`, `get_record`, `get_usage`, `get_insights` (what is working: views by platform and format, posting cadence, stuck ideas, unpaid money).
 - Create private records (logged, undoable on the Agent page): `create_idea`, `write_script`, `add_hook_variants`, `write_draft`, `add_deal`, `add_invoice`.
 - Change: `move_deal`, `set_invoice_status`, `set_idea_status`, `schedule_idea`, `update_idea`, `update_deal`, `send_email`, `publish_post` never run. They become pending approval cards the creator presses Approve on in PBOS.
 - Not offered: web, email or YouTube search, images, ads, renders, Stripe invoices, Studio or media of any kind.

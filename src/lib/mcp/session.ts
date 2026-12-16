@@ -10,7 +10,7 @@ import type { McpDeps, McpTool } from './protocol';
  *   change  never runs. It becomes a pending approval card the creator presses Approve on inside PBOS.
  * Nothing that searches the web or mail, spends money, renders or generates media is offered.
  */
-export const MCP_READ = ['get_overview', 'list_records', 'get_record', 'get_usage'] as const;
+export const MCP_READ = ['get_overview', 'list_records', 'get_record', 'get_usage', 'get_insights'] as const;
 export const MCP_CREATE = ['create_idea', 'write_script', 'add_hook_variants', 'write_draft', 'add_deal', 'add_invoice', 'plan_video', 'plan_edit', 'plan_clip', 'queue_studio_order'] as const;
 export const MCP_CHANGE = ['move_deal', 'set_invoice_status', 'set_idea_status', 'schedule_idea', 'update_idea', 'update_deal', 'send_email', 'publish_post'] as const;
 export const MCP_TOOL_NAMES: readonly string[] = [...MCP_READ, ...MCP_CREATE, ...MCP_CHANGE];

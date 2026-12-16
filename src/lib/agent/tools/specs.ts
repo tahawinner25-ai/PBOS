@@ -33,7 +33,7 @@ import type { ToolSchema } from '../tool-llm';
 export type Tier = 'read' | 'create' | 'change';
 
 export type ToolName =
-  | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'get_usage' | 'web_search' | 'search_youtube' | 'search_emails'
+  | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'get_usage' | 'get_insights' | 'web_search' | 'search_youtube' | 'search_emails'
   | 'create_idea' | 'write_script' | 'add_hook_variants' | 'create_publish_draft' | 'generate_image' | 'draft_ad' | 'write_draft' | 'log_post'
   | 'plan_video' | 'plan_edit' | 'plan_clip' | 'queue_studio_order' | 'add_deal' | 'add_invoice'
   | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit';
@@ -137,6 +137,14 @@ const getUsage: ToolSpec<Record<string, never>> = {
   input: { type: 'object', properties: {}, additionalProperties: false },
   parse: (raw) => withSchema(raw ?? {}, [], () => good({} as Record<string, never>)),
   summary: () => 'Checked the plan and what is left',
+};
+
+const getInsights: ToolSpec<Record<string, never>> = {
+  name: 'get_insights', tier: 'read', href: '/analytics',
+  description: 'What the creator\'s own numbers say, worked out for you: which platform and format get the most views and engagement over the last 90 days, the top 3 posts, how often they post, ideas stuck for over two weeks, unpaid and overdue invoice totals, and open deals by stage with their value. Use it for "how am I doing", "what should I make next", "what works for me" and before planning content, and quote its figures. It never guesses; when it says there is too little data, say so.',
+  input: { type: 'object', properties: {}, additionalProperties: false },
+  parse: (raw) => withSchema(raw ?? {}, [], () => good({} as Record<string, never>)),
+  summary: () => 'Worked out what is performing and what is stuck',
 };
 
 export const SEARCH_QUERY_MAX = 200;
@@ -786,7 +794,7 @@ const searchEmails: ToolSpec<SearchEmailsArgs> = {
 };
 
 export const TOOLS: ReadonlyArray<ToolSpec<any>> = [
-  getOverview, listRecords, getRecord, getConnections, getUsage, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
+  getOverview, listRecords, getRecord, getConnections, getUsage, getInsights, webSearch, searchYoutube, searchEmails, issueStripeInvoice,
   createIdea, writeScript, addHookVariants, createPublishDraft, generateImage, renderEdit, draftAd, writeDraft, logPost,
   planVideo, planEdit, planClip, queueStudioOrder, addDeal, addInvoice,
   moveDeal, setInvoiceStatus, setIdeaStatus, scheduleIdea, logMetrics, sendEmail, publishPost, updateIdea, updateDeal,

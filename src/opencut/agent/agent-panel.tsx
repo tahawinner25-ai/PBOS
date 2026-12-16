@@ -32,7 +32,7 @@ import { toolsByGroup } from "@/lib/studio/tools-catalog";
 import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
-import { quickEdit } from "@/lib/studio/quick-edits";
+import { asksForWording, isCompoundRequest, quickEdit } from "@/lib/studio/quick-edits";
 import { detectAgentRequest } from "@/lib/studio/agent-bridge";
 
 type Message = {
@@ -205,7 +205,9 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				// Frame shape, volume, cutting the edges, removing or moving clips, titles: all built in, no AI needed.
 				if (hasClips) {
 					const quick = quickEdit(t, view.snapshot.clips);
-					if (quick) {
+					// Long or multi-part requests, and "add a hook" without words, go to the AI planner when it is available instead of a one-step shortcut.
+					const aiTakes = aiReady !== false && quick !== null && (isCompoundRequest(t) || asksForWording(quick));
+					if (quick && !aiTakes) {
 						if (quick.kind === "reply") { push({ role: "assistant", text: quick.text }); return; }
 						const answer = proposalFromOperations(host, quick.summary, quick.operations, quick.note);
 						if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
