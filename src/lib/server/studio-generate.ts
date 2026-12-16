@@ -26,11 +26,19 @@ async function call(path: string, init: RequestInit, timeoutMs: number): Promise
 }
 
 /** Starts a generation. Returns the provider's request id, or a safe error code. Never returns the key or provider text. */
-export async function submitGeneration(req: GenerateRequest, imageUrl?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' }> {
+export async function submitGeneration(req: GenerateRequest, imageUrl?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' | 'no_credits' | 'rejected' }> {
   try {
     const res = await call(req.model, { method: 'POST', body: JSON.stringify(providerPayload(req, imageUrl)) }, 25_000);
     if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
-    if (!res.ok) return { ok: false, code: 'provider_error' };
+    if (!res.ok) {
+      // Log the status and the provider's short reason (never the prompt or the key) so a failure can be told apart later.
+      let why = '';
+      try { why = (await res.text()).replace(/\s+/g, ' ').slice(0, 160); } catch { /* status is enough */ }
+      console.error(`[generate] ${req.model} failed: HTTP ${res.status} ${why.replace(req.prompt, '[prompt]')}`);
+      if (res.status === 402 || /credit|balance|insufficient|quota/i.test(why)) return { ok: false, code: 'no_credits' };
+      if (res.status === 400 || res.status === 404 || res.status === 422) return { ok: false, code: 'rejected' };
+      return { ok: false, code: 'provider_error' };
+    }
     const body = (await res.json()) as { request_id?: unknown; id?: unknown };
     const id = body.request_id ?? body.id;
     return isRequestId(id) ? { ok: true, id } : { ok: false, code: 'provider_error' };

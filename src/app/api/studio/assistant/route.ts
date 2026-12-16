@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 90;
 
 /** Daily proposals per creator (STUDIO_AI_DAILY_LIMIT, default 40). Needs SUPABASE_SERVICE_ROLE_KEY to count them. */
 function dailyLimit(): number {

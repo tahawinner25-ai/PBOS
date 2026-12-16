@@ -29,7 +29,7 @@ export async function requestProposal(host: StudioHost, text: string): Promise<P
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ request: text, snapshot: view.snapshot }),
-			signal: AbortSignal.timeout(55_000),
+			signal: AbortSignal.timeout(85_000),
 		});
 		const data = (await res.json().catch(() => null)) as { error?: string; code?: string; proposal?: unknown } | null;
 		if (!res.ok || !data?.proposal) return { ok: false, error: data?.error ?? "The assistant could not answer. Nothing was changed.", code: data?.code };

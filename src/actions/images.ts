@@ -55,8 +55,10 @@ export async function generateImage(formData: FormData): Promise<ActionResult<{ 
     if (used > dailyLimit()) return fail(`You have used today's ${dailyLimit()} image generations. The allowance resets at midnight UTC.`);
 
     // APInex, then OpenAI, then the free service. A skipped provider is recorded (reason only, never the prompt) so a bad key or empty balance is visible.
+    let skipped = false;
     const result: ImageResult = await generateImageChain({ prompt: finalPrompt, aspect, quality }, {
-      onSkip: async (provider, reason) => { await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: `${provider}_fallback`, detail: { reason, where: 'library' } }); },
+      onSkip: async (provider, reason) => {
+        skipped = true; await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: `${provider}_fallback`, detail: { reason, where: 'library' } }); },
     });
     if (!result.ok) {
       await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_failed', detail: { reason: result.reason } });
@@ -79,7 +81,7 @@ export async function generateImage(formData: FormData): Promise<ActionResult<{ 
     }
     await db.from('integration_events').insert({ creator_id: profile.id, platform: 'image', type: 'image_generated', detail: { aspect, quality, style, model: result.model } });
     touch();
-    return { ok: true, message: 'Image added to your library, labelled as AI-generated.', data: { id: (row.data as { id: string }).id } };
+    return { ok: true, message: skipped && result.provider === 'pollinations' ? 'Image added to your library, labelled as AI-generated. It was made by the free fallback service, which is lower quality, because the paid image provider is unavailable (empty balance or a rejected key). The site owner can fix that in Vercel.' : 'Image added to your library, labelled as AI-generated.', data: { id: (row.data as { id: string }).id } };
   });
 }
 
