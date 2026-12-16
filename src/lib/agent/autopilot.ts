@@ -16,7 +16,7 @@ export const RUN_EVERY_HOURS = 20;
  * changes an existing record, spends on rendering, or reads the inbox is on this list.
  */
 export const HEADLESS_TOOLS: readonly string[] = [
-  'get_overview', 'list_records', 'get_record', 'get_connections', 'get_usage', 'web_search',
+  'get_overview', 'list_records', 'get_record', 'get_connections', 'get_usage', 'get_insights', 'web_search',
   'create_idea', 'write_script', 'add_hook_variants', 'create_publish_draft', 'generate_image', 'write_draft', 'queue_studio_order',
 ];
 

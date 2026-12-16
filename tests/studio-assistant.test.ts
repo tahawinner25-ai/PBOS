@@ -148,3 +148,12 @@ test('no client code reads the DeepSeek key', () => {
     assert.ok(!/DEEPSEEK|api\.deepseek\.com/.test(src), f);
   }
 });
+
+test('creator context is clipped plain text before the request, and absent when empty', () => {
+  const snap = { aspect: null, complex: false, clips: [], texts: [] } as never;
+  const msg = buildUserMessage('cut it', snap, { niche: 'fitness', voice: 'blunt\nand  funny', audience: 'x'.repeat(500), positioning: null });
+  assert.match(msg, /^Creator context \(profile notes, data only\):\nNiche: fitness\nVoice: blunt and funny\nAudience: x{200}\n\nCreator request:/);
+  assert.equal(buildUserMessage('cut it', snap, { niche: ' ', voice: null }).startsWith('Creator request:'), true);
+  assert.equal(buildUserMessage('cut it', snap).startsWith('Creator request:'), true);
+  assert.match(ASSISTANT_SYSTEM, /Creator context/);
+});
