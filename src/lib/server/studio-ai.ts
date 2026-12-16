@@ -13,14 +13,14 @@ export { studioAiSettings } from '@/lib/studio/ai-settings';
 export const studioAiReady = (env: Record<string, string | undefined> = process.env): boolean => studioAiSettings(env) !== null || aiReady();
 
 /**
- * A model caller that asks DeepSeek for a JSON object, with a 40 second limit. If DeepSeek is missing or rejects this server
+ * A model caller that asks DeepSeek for a JSON object, with a 55 second limit. If DeepSeek is missing or rejects this server
  * (bad key, no balance), it uses the main AI provider instead, so the planner does not go down with one key. Keys never leave this module.
  */
 export function makeStudioLlm(env: Record<string, string | undefined> = process.env, fetchImpl?: typeof fetch): LlmCall {
   const s = studioAiSettings(env);
   const main: LlmCall | null = aiReady() ? callLlm : null;
   const primary: LlmCall = s
-    ? createCompatLlmCaller({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl, timeoutMs: 40_000, jsonMode: true, fetchImpl })
+    ? createCompatLlmCaller({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl, timeoutMs: 55_000, jsonMode: true, fetchImpl })
     : async () => ({ ok: false, reason: 'not_configured' });
   return withFallback(primary, main, memory);
 }

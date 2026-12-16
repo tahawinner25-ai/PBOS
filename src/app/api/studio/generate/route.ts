@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   }
   const started = await submitGeneration(checked.request, imageUrl);
   if (!started.ok) {
-    const msg = started.code === 'unauthorized' ? 'The video provider rejected this server’s key. Ask the site owner to check it.' : started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : 'The video provider could not start this clip. Nothing was added.';
+    const msg = started.code === 'unauthorized' ? 'The video provider rejected this server’s key. Ask the site owner to check it.' : started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : started.code === 'no_credits' ? 'The video provider account is out of credits. The site owner needs to add credits at muapi.ai.' : started.code === 'rejected' ? 'The video provider did not accept this model or these settings. Try another model, and tell the site owner if it keeps happening.' : 'The video provider could not start this clip. Nothing was added.';
     return json({ error: msg, code: started.code }, 502);
   }
   return json({ id: started.id });
