@@ -36,3 +36,21 @@ test('insights: money and stuck ideas, and a plain warning when data is thin', (
   assert.equal(r.ideas.stalled_over_14_days[0].idea_id, 'i1');
   assert.match(r.note, /Fewer than 3 posts/);
 });
+
+test('insights: priorities are ranked rules over real records, and weekdays need two posts', () => {
+  const posts = [post('a', 'youtube', 'Short', 5000, 100, 2), post('b', 'youtube', 'Short', 5000, 100, 9), post('c', 'youtube', 'Short', 4500, 100, 16), post('d', 'youtube', 'Long', 500, 10, 3)];
+  const r = computeInsights(data({
+    posts: posts as never,
+    revenue: [{ id: 'r1', amount: 500, status: 'overdue', due_date: day(5), is_demo: false }] as never,
+    deals: [{ id: 'd1', brand: 'Acme', stage: 'negotiating', value: 1000, stage_updated_at: day(12), expected_close_date: null, is_demo: false }] as never,
+    ideas: [{ id: 'i2', status: 'scripted', hook: 'ready one', scheduled_for: null, updated_at: day(1), is_demo: false }] as never,
+  }), NOW);
+  const kinds = r.priorities.map((p) => p.kind);
+  assert.deepEqual(kinds.slice(0, 3), ['chase_invoice', 'follow_up_deal', 'schedule_idea']);
+  assert.equal(r.priorities[1].ref?.id, 'd1');
+  assert.ok(kinds.includes('make_more_of_winner'));
+  assert.ok(!kinds.includes('post_something'));
+  assert.ok(r.best_weekdays.every((d) => d.count >= 2));
+  const quiet = computeInsights(data(), NOW);
+  assert.deepEqual(quiet.priorities.map((p) => p.kind), ['post_something']);
+});

@@ -55,8 +55,27 @@ export function computeInsights(data: AgentData, now: Date) {
   const stage: Record<string, { count: number; value: number }> = {};
   for (const d of deals) { const s = (stage[d.stage] ??= { count: 0, value: 0 }); s.count += 1; s.value += d.value ?? 0; }
 
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const byDay = groupBy(measured, (p) => WEEKDAYS[new Date(p.published_at as string).getUTCDay()]);
+  const bestDays = Object.entries(byDay).filter(([, g]) => g.count >= 2).sort((a, b) => b[1].avg_views - a[1].avg_views).slice(0, 2).map(([day, g]) => ({ weekday_utc: day, ...g }));
+
+  // Rule-based to-do list, most urgent first. Each row names the record it is about, so the agent can act on it.
+  const priorities: Array<{ kind: string; text: string; ref?: { type: string; id: string } }> = [];
+  for (const r of overdue.slice(0, 3)) priorities.push({ kind: 'chase_invoice', text: `Invoice of ${round(r.amount, 2)} is overdue${r.due_date ? ` (due ${r.due_date.slice(0, 10)})` : ''}.`, ref: { type: 'revenue', id: r.id } });
+  for (const d of deals.filter((x) => ['prospecting', 'negotiating'].includes(x.stage) && t - Date.parse(x.stage_updated_at) > 7 * DAY).slice(0, 3)) priorities.push({ kind: 'follow_up_deal', text: `${d.brand ?? 'A deal'} has sat in ${d.stage} for ${Math.floor((t - Date.parse(d.stage_updated_at)) / DAY)} days.`, ref: { type: 'deal', id: d.id } });
+  for (const d of deals.filter((x) => x.expected_close_date && Date.parse(x.expected_close_date) < t).slice(0, 2)) priorities.push({ kind: 'deal_past_close_date', text: `${d.brand ?? 'A deal'} is past its expected close date (${d.expected_close_date?.slice(0, 10)}).`, ref: { type: 'deal', id: d.id } });
+  if (last === null || last > 7 * DAY) priorities.push({ kind: 'post_something', text: last === null ? 'No post in the last 90 days.' : `${Math.floor(last / DAY)} days since the last post.` });
+  for (const i of data.ideas.filter((x) => !x.is_demo && x.status === 'scripted' && !x.scheduled_for).slice(0, 3)) priorities.push({ kind: 'schedule_idea', text: `A scripted idea is ready to schedule: "${(i.hook ?? '').slice(0, 60)}".`, ref: { type: 'idea', id: i.id } });
+  const formats = groupBy(measured, (p) => p.format ?? 'unknown');
+  const allAvg = measured.length ? measured.reduce((n, p) => n + (p.views ?? 0), 0) / measured.length : 0;
+  const winner = Object.entries(formats).filter(([k, g]) => k !== 'unknown' && g.count >= 3 && allAvg > 0 && g.avg_views >= allAvg * 1.3).sort((a, b) => b[1].avg_views - a[1].avg_views)[0];
+  if (winner) priorities.push({ kind: 'make_more_of_winner', text: `${winner[0]} posts average ${winner[1].avg_views} views across ${winner[1].count} posts, above your average of ${Math.round(allAvg)}.` });
+  if (stalled.length) priorities.push({ kind: 'revive_or_drop_ideas', text: `${stalled.length} idea${stalled.length === 1 ? '' : 's'} untouched for over 14 days.`, ref: { type: 'idea', id: stalled[0].idea_id } });
+
   return {
     window: 'last 90 days of published posts',
+    priorities: priorities.slice(0, 8),
+    best_weekdays: bestDays,
     posts: { published: posts.length, with_view_numbers: measured.length, by_platform: groupBy(measured, (p) => p.platform ?? 'unknown'), by_format: groupBy(measured, (p) => p.format ?? 'unknown'), top },
     cadence: { posts_per_week_newest_first: weekly, days_since_last_post: last === null ? null : Math.floor(last / DAY) },
     ideas: { by_status: ideaStatus, stalled_over_14_days: stalled },
