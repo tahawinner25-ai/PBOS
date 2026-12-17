@@ -4,6 +4,7 @@ import { PageHeader, Section } from '@/components/page-header';
 import { requireCreator } from '@/lib/auth';
 import { computeFounderMetrics, founderIds, studioHealth, type StudioRun, type ActionStamp, type Stamp } from '@/lib/founder-metrics';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { AiCheckPanel } from '@/components/ai-check';
 
 export const metadata: Metadata = { title: 'Founder metrics', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -70,6 +71,10 @@ export default async function FounderPage() {
           ))}
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">Rows are read up to {CAP.toLocaleString()} per table. Time saved, acquisition cost and gross margin are not measured here: they need data PBOS does not collect yet.</p>
+      </Section>
+
+      <Section title="AI providers" description="Sends one tiny test request to each text provider. No creator data is sent." className="mt-10">
+        <AiCheckPanel />
       </Section>
 
       <Section title="Feedback from creators" description="The latest 25, newest first. No names or emails are shown." className="mt-10">
