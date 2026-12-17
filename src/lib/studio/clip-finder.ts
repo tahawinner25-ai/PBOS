@@ -211,3 +211,52 @@ export function reelOperations(clips: SnapshotClip[], windows: Array<{ start: nu
   if (aspect) ops.push({ op: 'set_aspect', aspect });
   return ops.length > MAX_OPERATIONS ? null : ops;
 }
+
+/* --------------------------- scene-change transitions (measured in the browser) --------------------------- */
+
+export const isSceneTransitionRequest = (text: string): boolean =>
+  /\b(transitions?|smooth(?:ly)? (?:the )?cuts?|(?:at|on|between) (?:the )?(?:scene|shot)s?(?: changes?)?|scene changes?)\b/i.test(text) && !/\b(fade|zoom|caption|subtitle)s?\b/i.test(text);
+
+export interface SceneCut { t: number; strength?: number }
+
+/**
+ * Splits clips where the picture changes scene (cuts measured by the browser, in source seconds) and dips through black
+ * at every seam between pieces. Only numbers measured on the creator's own device are used; nothing goes to a server.
+ * Null when there is nothing to do or it would not fit in one proposal.
+ */
+export function sceneTransitionOps(clips: SnapshotClip[], cuts: Record<string, SceneCut[]>, transitionSeconds = 0.4): { operations: EditOperation[]; scenes: number } | null {
+  if (clips.length === 0 || clips.length > 20 || clips.some((c) => (c.speed ?? 1) !== 1)) return null;
+  const budget = Math.max(0, Math.floor((MAX_OPERATIONS + 1 - clips.length) / 2));
+  type Cand = { clip: number; t: number; strength: number };
+  const cands: Cand[] = [];
+  clips.forEach((c, clip) => {
+    const own = (cuts[c.id] ?? []).filter((x) => x.t > c.start + 0.8 && x.t < c.end - 0.8).sort((a, b) => (b.strength ?? 0) - (a.strength ?? 0));
+    const kept: number[] = [];
+    for (const x of own) if (kept.every((k) => Math.abs(k - x.t) >= 1.5)) { kept.push(x.t); cands.push({ clip, t: Math.round(x.t * 1000) / 1000, strength: x.strength ?? 0 }); }
+  });
+  const chosen = cands.sort((a, b) => b.strength - a.strength).slice(0, budget);
+  const byClip = new Map<number, number[]>();
+  for (const x of chosen) byClip.set(x.clip, [...(byClip.get(x.clip) ?? []), x.t].sort((a, b) => a - b));
+  const operations: EditOperation[] = [];
+  const pieces: Array<{ id: string; length: number }> = [];
+  clips.forEach((c, clip) => {
+    const at = byClip.get(clip) ?? [];
+    let id = c.id;
+    let from = c.start;
+    for (const t of at) {
+      operations.push({ op: 'split_clip', clipId: id, at: t });
+      pieces.push({ id, length: t - from });
+      id = `${id}.2`;
+      from = t;
+    }
+    pieces.push({ id, length: c.end - from });
+  });
+  let seams = 0;
+  for (let i = 0; i < pieces.length - 1; i++) {
+    if (pieces[i].length < transitionSeconds * 2 || pieces[i + 1].length < transitionSeconds * 2) continue;
+    operations.push({ op: 'add_transition', clipId: pieces[i].id, seconds: transitionSeconds });
+    seams += 1;
+  }
+  if (seams === 0 || operations.length > MAX_OPERATIONS) return null;
+  return { operations, scenes: chosen.length };
+}

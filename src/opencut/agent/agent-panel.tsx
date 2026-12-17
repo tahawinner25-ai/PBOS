@@ -19,7 +19,7 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
-import { DEFAULT_WISH, detectClipWish, findHighlights, isClipRequest, keepWindowOperations, reelOperations, wantsVertical, type ClipWish, type Highlight } from "@/lib/studio/clip-finder";
+import { DEFAULT_WISH, detectClipWish, findHighlights, isClipRequest, keepWindowOperations, reelOperations, isSceneTransitionRequest, sceneTransitionOps, wantsVertical, type ClipWish, type Highlight } from "@/lib/studio/clip-finder";
 import { detectFade, detectLook, detectZoom, isBalanceRequest, detectGenerateRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
@@ -199,6 +199,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 					await proposeSilenceCuts();
 					return;
 				}
+				if (isSceneTransitionRequest(t) && hasClips) { await proposeSceneTransitions(); return; }
 				if (isBalanceRequest(t)) {
 					if (!hasClips) { push({ role: "assistant", text: "Build a first cut on the timeline first (Edit it for me), then I can balance the audio." }); return; }
 					await proposeBalance();
@@ -368,6 +369,31 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			});
 		} catch (e) {
 			push({ role: "assistant", text: `Could not listen to the speech: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
+		}
+	}
+
+	async function proposeSceneTransitions() {
+		setBusy("Looking for scene changes in your video (on this device)…");
+		try {
+			const view = readTimelineView(host);
+			const cuts: Record<string, Array<{ t: number; strength?: number }>> = {};
+			const analysed = new Map<string, Array<{ t: number; strength?: number }>>();
+			for (const clip of view.snapshot.clips) {
+				const assetId = view.assetByClip.get(clip.id);
+				if (!assetId) continue;
+				if (!analysed.has(assetId)) {
+					const asset = host.assets().find((a) => a.id === assetId);
+					analysed.set(assetId, asset && asset.kind === "video" ? (await analyzeAsset(asset)).cuts : []);
+				}
+				cuts[clip.id] = analysed.get(assetId) ?? [];
+			}
+			const plan = sceneTransitionOps(view.snapshot.clips, cuts);
+			if (!plan) { push({ role: "assistant", text: "I did not find scene changes or clip seams long enough for a transition, so nothing was changed." }); return; }
+			const answer = proposalFromOperations(host, `Dip through black at ${plan.operations.filter((o) => o.op === "add_transition").length} scene changes${plan.scenes ? ` (${plan.scenes} found inside your clips)` : ""}.`, plan.operations, "Scene changes are measured from the pictures in your browser: nothing is uploaded. It is a dip through black, not a crossfade, because the editor cannot overlap clips.");
+			if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+			else push({ role: "assistant", text: answer.error });
+		} catch (e) {
+			push({ role: "assistant", text: `Could not look for scene changes: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed.` });
 		}
 	}
 

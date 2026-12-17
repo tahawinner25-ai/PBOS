@@ -10,14 +10,14 @@ import { insertCaptionChunksAsTextTrack } from "@/opencut/subtitles/insert";
 import { buildCaptionChunks } from "@/opencut/transcription/caption";
 import { DEFAULT_TRANSCRIPTION_SAMPLE_RATE } from "@/opencut/transcription/audio";
 import { processMediaAssets } from "@/opencut/media/processing";
-import { buildEffectElement, buildElementFromMedia, buildLibraryAudioElement, buildTextElement } from "@/opencut/timeline/element-utils";
+import { buildEffectElement, buildElementFromMedia, buildGraphicElement, buildLibraryAudioElement, buildTextElement } from "@/opencut/timeline/element-utils";
 import { buildConstantRetime } from "@/opencut/retime";
 import { captionStyleFor } from "@/lib/studio/caption-style";
 import type { SubtitleStyleOverrides } from "@/opencut/subtitles/types";
 import { SetLookCommand, getLook } from "@/opencut/look/look-store";
 import { VOLUME_DB_MIN } from "@/opencut/timeline/audio-constants";
 import { mediaTimeFromSeconds, mediaTimeToSeconds } from "@/opencut/wasm";
-import type { Aspect, HostAsset, HostAudio, HostEffect, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
+import type { Aspect, HostShape, HostAsset, HostAudio, HostEffect, HostClip, HostText, HostTimeline, HostTimelineClip, StudioHost } from "./host-types";
 
 const CANVAS: Record<Aspect, { width: number; height: number }> = {
 	"9:16": { width: 1080, height: 1920 },
@@ -95,6 +95,21 @@ export function createOpenCutHost(): StudioHost {
 				: kind === "slide_up"
 					? [k("opacity", 0, 0), k("opacity", 0.3, 1), k("transform.positionY", 0, restY + 80), k("transform.positionY", 0.35, restY)]
 					: [k("opacity", 0, 0), k("opacity", 0.12, 1), ...(["transform.scaleX", "transform.scaleY"] as const).flatMap((p) => [k(p, 0, 0.6), k(p, 0.2, 1.08), k(p, 0.32, 1)])];
+		editor().timeline.upsertKeyframes({ keyframes });
+	}
+
+	/** Entrance motion for a shape (times relative to the element): fade, slide in from the left, grow from nothing, or pop. */
+	function animateShape(trackId: string, elementId: string, kind: "fade" | "slide_in" | "grow" | "pop", g: { sx: number; sy: number; y: number; W: number }) {
+		type P = "opacity" | "transform.positionX" | "transform.scaleX" | "transform.scaleY";
+		const k = (propertyPath: P, time: number, value: number) => ({ trackId, elementId, propertyPath, time: secs(time), value, interpolation: "linear" as const });
+		const keyframes =
+			kind === "fade"
+				? [k("opacity", 0, 0), k("opacity", 0.35, 1)]
+				: kind === "slide_in"
+					? [k("transform.positionX", 0, -g.W), k("transform.positionX", 0.4, 0)]
+					: kind === "grow"
+						? [k("transform.scaleX", 0, 0.001), k("transform.scaleX", 0.45, g.sx)]
+						: [k("transform.scaleX", 0, g.sx * 0.5), k("transform.scaleX", 0.2, g.sx * 1.1), k("transform.scaleX", 0.32, g.sx), k("transform.scaleY", 0, g.sy * 0.5), k("transform.scaleY", 0.2, g.sy * 1.1), k("transform.scaleY", 0.32, g.sy), k("opacity", 0, 0), k("opacity", 0.12, 1)];
 		editor().timeline.upsertKeyframes({ keyframes });
 	}
 
@@ -231,6 +246,40 @@ export function createOpenCutHost(): StudioHost {
 						if (inserted) animateText(inserted.trackId, inserted.id, t.animation, y);
 					} catch {
 						/* the text stays, just without the motion */
+					}
+				}
+			}
+		},
+
+		async addShapes(shapes: HostShape[]) {
+			const size = editor().project.getActive().settings.canvasSize;
+			const W = size.width;
+			const H = size.height;
+			const COLORS = { white: "#ffffff", yellow: "#ffd60a", black: "#000000", red: "#ff3b30" } as const;
+			for (const s of shapes) {
+				// A graphic is drawn on a 512 px square, so a scale of 1 is 512 canvas pixels.
+				const base = Math.min(W, H);
+				const [wPx, hPx] = s.size === "bar" ? [W * 0.7, Math.max(6, H * 0.008)] : s.size === "small" ? [base * 0.12, base * 0.12] : s.size === "medium" ? [base * 0.22, base * 0.22] : [base * 0.4, base * 0.4];
+				const sx = wPx / 512;
+				const sy = hPx / 512;
+				const baseY = s.position === "top" ? -H * 0.32 : s.position === "bottom" ? H * 0.32 : 0;
+				// A bar sits just under (bottom) or over (top) the text line it accents.
+				const y = s.size === "bar" ? baseY + (s.position === "top" ? -H * 0.05 : H * 0.05) : baseY;
+				const element = buildGraphicElement({
+					definitionId: s.shape,
+					name: s.shape,
+					startTime: secs(s.start),
+					params: { fill: COLORS[s.color], "transform.scaleX": sx, "transform.scaleY": sy, "transform.positionY": y },
+				});
+				const withDuration = { ...element, duration: secs(Math.max(0.1, s.end - s.start)) } as typeof element;
+				const before = new Set(allElements().map((e) => e.id));
+				editor().timeline.insertElement({ element: withDuration, placement: { mode: "auto", trackType: "graphic" } });
+				if (s.animation) {
+					try {
+						const inserted = allElements().find((e) => !before.has(e.id));
+						if (inserted) animateShape(inserted.trackId, inserted.id, s.animation, { sx, sy, y, W });
+					} catch {
+						/* the shape stays, just without the motion */
 					}
 				}
 			}

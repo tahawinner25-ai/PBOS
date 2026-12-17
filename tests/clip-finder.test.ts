@@ -102,3 +102,19 @@ test('reelOperations joins several moments of one long clip into one validated r
   assert.equal(reelOperations([...snap.clips, { ...snap.clips[0], id: 'y' }], windows), null);
   assert.equal(reelOperations(snap.clips, [windows[0]]), null);
 });
+
+test('sceneTransitionOps splits at measured scene changes and dips at every seam', async () => {
+  const { sceneTransitionOps, isSceneTransitionRequest } = await import('../src/lib/studio/clip-finder');
+  const { snapshotRevision, validateProposal, PROPOSAL_VERSION } = await import('../src/lib/studio/edit-proposal');
+  const snap = { aspect: '9:16' as const, complex: false, texts: [], clips: [{ id: 'a', sourceDuration: 60, start: 0, end: 30, volume: 1 }, { id: 'b', sourceDuration: 40, start: 5, end: 25, volume: 1 }] };
+  const res = sceneTransitionOps(snap.clips, { a: [{ t: 10, strength: 0.9 }, { t: 10.5, strength: 0.4 }, { t: 20, strength: 0.7 }, { t: 0.3, strength: 1 }], b: [{ t: 15, strength: 0.5 }] });
+  assert.ok(res);
+  assert.equal(res.scenes, 3);
+  const r = validateProposal({ version: PROPOSAL_VERSION, revision: snapshotRevision(snap), summary: 's', operations: res.operations }, snap);
+  assert.equal(r.ok, true, r.ok ? '' : r.error);
+  if (r.ok) assert.equal(r.edit.clips.length, 5);
+  assert.equal(sceneTransitionOps(snap.clips, {})?.operations.length, 1);
+  assert.equal(sceneTransitionOps([snap.clips[0]], {}), null);
+  assert.equal(isSceneTransitionRequest('add transitions at the scene changes'), true);
+  assert.equal(isSceneTransitionRequest('fade in and out'), false);
+});

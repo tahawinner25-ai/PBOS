@@ -49,6 +49,7 @@ The only operations you may use (anything else is rejected):
 {"op":"fade_clip","clipId":"<id>","fadeIn":<0 to 2 seconds>,"fadeOut":<0 to 2 seconds>}  (fade from / to black at the clip edges)
 {"op":"set_look","look":"warm"|"cool"|"cinematic"|"vivid"|"black_and_white"|"vintage"|"faded"|"high_contrast"|"none"}  (a colour look on the whole video; "none" removes it)
 {"op":"add_text","text":"<up to 120 characters>","start":<seconds on the timeline>,"end":<seconds on the timeline>,"position":"top"|"middle"|"bottom","size":"small"|"medium"|"large","color":"white"|"yellow"|"black","box":true|false,"animation":"fade"|"slide_up"|"pop" (optional)}  (animation is the entrance motion: use "slide_up" with a box at the bottom for a lower third, "pop" for a big hook title, "fade" for calm text)
+{"op":"add_shape","shape":"rectangle"|"ellipse"|"star","size":"bar"|"small"|"medium"|"large","color":"white"|"yellow"|"black"|"red","position":"top"|"middle"|"bottom","start":<seconds on the timeline>,"end":<seconds on the timeline>,"animation":"fade"|"slide_in"|"grow"|"pop" (optional)}  (a simple graphic over the picture, at most 6; "bar" is a thin accent line, use it under a title with "grow" or "slide_in"; a "pop" star or circle can underline a key word; keep them small and short)
 {"op":"add_transition","clipId":"<id of the clip BEFORE the cut>","seconds":<0.15 to 1>}  (a dip through black between that clip and the next, for a scene change; do not also fade those two edges)
 
 Editing rules:
