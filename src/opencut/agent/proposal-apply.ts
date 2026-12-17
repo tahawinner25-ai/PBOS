@@ -48,7 +48,7 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 		if (!assetId) return { ok: false, error: "One of the clips is no longer available, so nothing was changed. Ask again." };
 		hostClips.push({ assetId, start: c.start, end: c.end, volume: c.volume, ...(c.fadeIn ? { fadeIn: c.fadeIn } : {}), ...(c.fadeOut ? { fadeOut: c.fadeOut } : {}), ...(c.zoom ? { zoom: c.zoom } : {}), ...(c.speed && c.speed !== 1 ? { speed: c.speed } : {}) });
 	}
-	const texts: HostText[] = edit.texts.map((t) => ({ text: t.text, start: t.start, end: t.end, position: t.position, size: t.size, color: t.color, box: t.box }));
+	const texts: HostText[] = edit.texts.map((t) => ({ text: t.text, start: t.start, end: t.end, position: t.position, size: t.size, color: t.color, box: t.box, ...(t.animation ? { animation: t.animation } : {}) }));
 	const aspect = edit.aspect ?? view.snapshot.aspect;
 
 	const sounds: HostAudio[] = edit.audio.map((a) => ({ kind: a.kind, query: a.query, start: a.start, volume: a.volume }));

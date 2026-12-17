@@ -249,3 +249,24 @@ test('a timeline with speed changes is editable: speed is kept, counted in the l
   const junk = parseSnapshot({ ...base, clips: base.clips.map((c) => ({ ...c, speed: 99 })) });
   assert.equal(junk.ok && junk.snapshot.clips[0].speed, undefined);
 });
+
+test('animated text and scene transitions are validated and planned', () => {
+  const s = snap();
+  const ok = validateProposal(prop([
+    { op: 'add_text', text: 'Maria, founder', start: 1, end: 4, position: 'bottom', size: 'small', color: 'white', box: true, animation: 'slide_up' },
+    { op: 'add_text', text: 'Watch this', start: 0, end: 2, size: 'large', animation: 'pop' },
+    { op: 'add_transition', clipId: 'a', seconds: 0.5 },
+  ], s), s);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.edit.texts[0].animation, 'slide_up');
+    assert.equal(ok.edit.clips[0].fadeOut, 0.25);
+    assert.equal(ok.edit.clips[1].fadeIn, 0.25);
+  }
+  for (const op of [
+    { op: 'add_text', text: 'x', start: 0, end: 2, animation: 'spin' },
+    { op: 'add_transition', clipId: 'c', seconds: 0.5 },
+    { op: 'add_transition', clipId: 'a', seconds: 5 },
+    { op: 'add_transition', clipId: 'zzz', seconds: 0.5 },
+  ]) assert.equal(validateProposal(prop([op], s), s).ok, false);
+});

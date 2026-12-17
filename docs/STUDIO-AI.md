@@ -111,3 +111,9 @@ The Studio assistant now receives, besides the typed request and the timeline nu
 ## Timelines the assistant accepts
 
 The assistant now plans on timelines that contain speed changes (each clip's speed is part of the snapshot, the revision and the length maths; a rebuild keeps it) and on timelines with gaps between clips (a rebuild closes them). It still refuses timelines with overlay video/image clips or a custom frame size, because a rebuild would lose or resize them, and says so in plain words.
+
+## Motion graphics, scene changes and reels
+
+- `add_text` takes an optional `animation` (`fade`, `slide_up`, `pop`). A lower third is a small boxed bottom caption with `slide_up`; a hook title is a large text with `pop`. The motion is opacity, position and scale keyframes on the text element; if the editor refuses them the text stays, just without motion.
+- `add_transition` (`clipId`, `seconds` 0.15 to 1) dips through black between a clip and the next one. It is a fade out plus a fade in, not a crossfade: the editor has no overlapping transitions.
+- After "Find my best clips" (speech heard in the browser), "Join them into one reel" turns the moments of a single long clip into one reel with dips between them. Nothing is downloaded from any link; you import the file you own.

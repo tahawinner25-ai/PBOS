@@ -41,6 +41,7 @@ export interface HostText {
 	size: "small" | "medium" | "large";
 	color: "white" | "yellow" | "black";
 	box: boolean;
+	animation?: "fade" | "slide_up" | "pop";
 }
 
 /** One video or image clip on the main row, as the editor has it right now. */

@@ -19,7 +19,7 @@ import { ProposalPanel } from "./proposal-panel";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
-import { DEFAULT_WISH, detectClipWish, findHighlights, isClipRequest, keepWindowOperations, wantsVertical, type ClipWish, type Highlight } from "@/lib/studio/clip-finder";
+import { DEFAULT_WISH, detectClipWish, findHighlights, isClipRequest, keepWindowOperations, reelOperations, wantsVertical, type ClipWish, type Highlight } from "@/lib/studio/clip-finder";
 import { detectFade, detectLook, detectZoom, isBalanceRequest, detectGenerateRequest, detectTargetDuration, isFillerRequest, isSilenceRequest, isSpeechCaptionRequest } from "@/lib/studio/intents";
 import { DEFAULT_CAPTION_PREFS, describeCaptionPrefs, detectCaptionPrefs, type CaptionPrefs } from "@/lib/studio/caption-style";
 import { balanceOperations, type BalancePlan } from "@/lib/studio/audio-balance";
@@ -51,6 +51,7 @@ const GENERATE_ACTION = "Generate it (sends the description to the video provide
 const FILLER_ACTION = "Find the ums and uhs";
 const CLIP_ACTION = "Find my best clips";
 const CLIP_PICK = "Use clip ";
+const REEL_ACTION = "Join them into one reel";
 const HANDOFF_ACTION = "Open the Agent with a note about this edit";
 const LOCAL_WORDS = /^\s*(undo|redo|play|pause|stop)\b/i;
 
@@ -157,6 +158,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			if (t === GENERATE_ACTION) { await runGenerate(); return; }
 			if (t === FILLER_ACTION) { await proposeFillerCuts(); return; }
 			if (t === CLIP_ACTION) { await runFindClips(); return; }
+			if (t === REEL_ACTION) { proposeReel(); return; }
 			if (t.startsWith(CLIP_PICK)) { proposeClip(Number(t.slice(CLIP_PICK.length)) - 1); return; }
 			if (t === HANDOFF_ACTION) { handOffToAgent(agentAsk.current ?? undefined); return; }
 
@@ -362,11 +364,24 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 				text: `Here are the ${found.length} strongest moment${found.length === 1 ? "" : "s"} I heard:\n\n` +
 					found.map((h, i) => `Clip ${i + 1}: ${formatSeconds(h.start)}–${formatSeconds(h.end)} (${Math.round(h.end - h.start)}s)\n“${h.hook}”${h.reasons.length ? `\n${h.reasons.slice(0, 3).join(", ")}` : ""}`).join("\n\n") +
 					"\n\nPick one and I will show the exact cut before changing anything.",
-				actions: found.map((_, i) => ({ label: `${CLIP_PICK}${i + 1}`, say: `${CLIP_PICK}${i + 1}` })),
+				actions: [...found.map((_, i) => ({ label: `${CLIP_PICK}${i + 1}`, say: `${CLIP_PICK}${i + 1}` })), ...(found.length >= 2 ? [{ label: REEL_ACTION, say: REEL_ACTION }] : [])],
 			});
 		} catch (e) {
 			push({ role: "assistant", text: `Could not listen to the speech: ${e instanceof Error ? e.message : "unknown error"}. Nothing was changed. The speech model downloads from Hugging Face, so check your connection and try again.` });
 		}
+	}
+
+	function proposeReel() {
+		const found = clipFound.current;
+		if (!found || found.highlights.length < 2) { push({ role: "assistant", text: "Ask me to find the best clips first." }); return; }
+		const view = readTimelineView(host);
+		const totalNow = view.snapshot.clips.reduce((n, c) => n + (c.end - c.start), 0);
+		if (Math.abs(totalNow - found.total) > 0.5) { push({ role: "assistant", text: "The timeline changed since I picked these clips. Undo back to the full video, or ask me to find the clips again." }); return; }
+		const ops = reelOperations(view.snapshot.clips, found.highlights, clipWish.current.vertical ? "9:16" : undefined);
+		if (!ops) { push({ role: "assistant", text: "I can join the moments into one reel when the video is a single clip on the timeline. Pick one clip at a time instead, or put the video back as one clip. Nothing was changed." }); return; }
+		const answer = proposalFromOperations(host, `Join ${found.highlights.length} moments into one reel, with a dip through black between them.`, ops, "Chosen from the words and pauses, not from the pictures. Undo brings the full video back.");
+		if (answer.ok) push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" });
+		else push({ role: "assistant", text: answer.error });
 	}
 
 	function proposeClip(index: number) {

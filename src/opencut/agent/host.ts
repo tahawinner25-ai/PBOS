@@ -86,6 +86,18 @@ export function createOpenCutHost(): StudioHost {
 		if (keyframes.length) editor().timeline.upsertKeyframes({ keyframes });
 	}
 
+	/** Entrance motion for a text element (times are relative to the element): fade in, slide up into place, or pop in. */
+	function animateText(trackId: string, elementId: string, kind: "fade" | "slide_up" | "pop", restY: number) {
+		const k = (propertyPath: "opacity" | "transform.positionY" | "transform.scaleX" | "transform.scaleY", time: number, value: number) => ({ trackId, elementId, propertyPath, time: secs(time), value, interpolation: "linear" as const });
+		const keyframes =
+			kind === "fade"
+				? [k("opacity", 0, 0), k("opacity", 0.35, 1)]
+				: kind === "slide_up"
+					? [k("opacity", 0, 0), k("opacity", 0.3, 1), k("transform.positionY", 0, restY + 80), k("transform.positionY", 0.35, restY)]
+					: [k("opacity", 0, 0), k("opacity", 0.12, 1), ...(["transform.scaleX", "transform.scaleY"] as const).flatMap((p) => [k(p, 0, 0.6), k(p, 0.2, 1.08), k(p, 0.32, 1)])];
+		editor().timeline.upsertKeyframes({ keyframes });
+	}
+
 	/** Slow push-in: scale 1 -> `scale` over the clip, on both axes (times are relative to the clip). */
 	function pushIn(trackId: string, elementId: string, length: number, scale: number) {
 		const keyframes = (["transform.scaleX", "transform.scaleY"] as const).flatMap((propertyPath) => [
@@ -211,7 +223,16 @@ export function createOpenCutHost(): StudioHost {
 					},
 					startTime: secs(t.start),
 				});
+				const before = new Set(allElements().map((e) => e.id));
 				editor().timeline.insertElement({ element, placement: { mode: "auto" } });
+				if (t.animation) {
+					try {
+						const inserted = allElements().find((e) => !before.has(e.id));
+						if (inserted) animateText(inserted.trackId, inserted.id, t.animation, y);
+					} catch {
+						/* the text stays, just without the motion */
+					}
+				}
 			}
 		},
 
