@@ -56,6 +56,8 @@ export interface HostTimelineClip {
 	end: number;
 	/** 0 mutes, 1 is the original level. */
 	volume: number;
+	/** Playback speed when it is not 1; the clip takes (end - start) / speed seconds on the timeline. */
+	speed?: number;
 }
 
 export interface HostTimeline {
@@ -65,7 +67,7 @@ export interface HostTimeline {
 	texts: Array<{ text: string; start: number; end: number }>;
 	/** The colour look currently on the whole video. */
 	look: LookId | null;
-	/** True when the timeline has overlay clips, speed changes, gaps or a custom frame that a rebuild would lose. */
+	/** True when the timeline has overlay clips or a custom frame that a rebuild would lose (speed changes are kept; gaps are closed). */
 	complex: boolean;
 }
 

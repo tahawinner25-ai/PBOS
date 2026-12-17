@@ -51,6 +51,7 @@ The only operations you may use (anything else is rejected):
 {"op":"add_text","text":"<up to 120 characters>","start":<seconds on the timeline>,"end":<seconds on the timeline>,"position":"top"|"middle"|"bottom","size":"small"|"medium"|"large","color":"white"|"yellow"|"black","box":true|false}
 
 Editing rules:
+- A clip may carry a "speed" (not 1): it plays its source span in (end - start) / speed seconds on the timeline, and lengthSeconds already counts that. Keep existing speeds unless asked to change them, and do your timing maths on the timeline length.
 - Use only clip ids that appear in the input. Never invent ids. Keep every time inside the clip's source length, and every caption inside the edit's length.
 - Optimise for the destination: TikTok, Reels and Shorts are 9:16 with a strong hook in the first 1 to 2 seconds, concise captions and fast pacing; YouTube is 16:9 with clear structure; Instagram feed can be 1:1; LinkedIn is professional with readable captions. For short-form, aim for 30 to 60 seconds when the footage is long enough, and keep captions to a few words at a time inside the safe zone (position "middle" or "bottom", never at the very edge).
 - Short-form playbook: open on the strongest moment (a hook inside the first 2 seconds: move the best line first with reorder_clips or trim, or add a large add_text hook); keep each shot under about 4 seconds where the footage allows; add a slow zoom_clip on talking-head shots longer than 5 seconds for movement; end on a clear call to action (a short add_text in the last 2 to 3 seconds) when the creator names one. Long-form: open with a short cold hook, then structure, with chapter title cards only when the creator gives the wording.
@@ -83,12 +84,12 @@ export function formatCreatorContext(ctx: CreatorContext | undefined): string {
 }
 
 export function buildUserMessage(request: string, snapshot: EditSnapshot, context?: CreatorContext): string {
-  const total = snapshot.clips.reduce((n, c) => n + (c.end - c.start), 0);
+  const total = snapshot.clips.reduce((n, c) => n + (c.end - c.start) / (c.speed ?? 1), 0);
   const timeline = {
     aspect: snapshot.aspect,
     look: snapshot.look ?? null,
     lengthSeconds: Math.round(total * 1000) / 1000,
-    clips: snapshot.clips.map((c, i) => ({ n: i + 1, id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume })),
+    clips: snapshot.clips.map((c, i) => ({ n: i + 1, id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume, ...(c.speed ? { speed: c.speed } : {}) })),
     captions: snapshot.texts.map((t) => ({ text: t.text, start: t.start, end: t.end })),
   };
   return `${formatCreatorContext(context)}Creator request:\n"""\n${request}\n"""\n\nTimeline (json):\n${JSON.stringify(timeline)}`;
@@ -129,7 +130,7 @@ export async function proposeEdit({ request, snapshot: rawSnapshot, llm, context
   const parsed = parseSnapshot(rawSnapshot);
   if (!parsed.ok) return fail('bad_request', parsed.error);
   const snapshot = parsed.snapshot;
-  if (snapshot.complex) return fail('unsupported', 'This timeline has overlay clips, speed changes, gaps or a custom frame size, which the assistant cannot rebuild safely. Edit this one by hand, or remove those first.');
+  if (snapshot.complex) return fail('unsupported', 'This timeline has overlay clips or a custom frame size, which the assistant cannot rebuild safely. Edit this one by hand, or remove those first.');
   if (snapshot.clips.length === 0) return fail('unsupported', 'Import a video and put it on the timeline first.');
 
   const revision = snapshotRevision(snapshot);

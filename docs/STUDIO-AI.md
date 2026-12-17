@@ -107,3 +107,7 @@ Models are listed in `src/lib/studio/generate.ts` (the id is the Muapi endpoint 
 ## Assistant context and playbook
 
 The Studio assistant now receives, besides the typed request and the timeline numbers, the creator's niche, positioning, voice and audience notes from their profile (text only, each field clipped, sent as labelled background data). It still never receives media, frames, transcripts, audio or file names. The system prompt carries a short-form/long-form playbook (hook first, shot length, slow zoom on talking heads, call to action, music under speech, one look at a time) and asks for assumptions and at most three questions in `note`. Output budget is 2400 tokens; validation, the 24-operation cap and stale-revision rejection are unchanged.
+
+## Timelines the assistant accepts
+
+The assistant now plans on timelines that contain speed changes (each clip's speed is part of the snapshot, the revision and the length maths; a rebuild keeps it) and on timelines with gaps between clips (a rebuild closes them). It still refuses timelines with overlay video/image clips or a custom frame size, because a rebuild would lose or resize them, and says so in plain words.

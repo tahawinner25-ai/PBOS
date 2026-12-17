@@ -150,7 +150,7 @@ test('timelines the assistant cannot rebuild safely are refused', () => {
   const s = snap({ complex: true });
   const r = validateProposal(prop([{ op: 'set_aspect', aspect: '1:1' }], s), s);
   assert.equal(r.ok, false);
-  assert.match(!r.ok ? r.error : '', /overlay clips, speed changes/);
+  assert.match(!r.ok ? r.error : '', /overlay clips or a custom frame size/);
   const empty = snap({ clips: [] });
   assert.equal(validateProposal(prop([], empty), empty).ok, false);
 });
@@ -230,4 +230,22 @@ test('zoom and fade operations are range checked, and a split keeps each fade on
   // a later trim shortens the clip, so the fades are clamped to half of it
   const t = validateProposal(prop([{ op: 'fade_clip', clipId: 'a', fadeIn: 2, fadeOut: 2 }, { op: 'trim_clip', clipId: 'a', start: 0, end: 1 }], s), s);
   assert.ok(t.ok && t.edit.clips[0].fadeIn === 0.5 && t.edit.clips[0].fadeOut === 0.5);
+});
+
+test('a timeline with speed changes is editable: speed is kept, counted in the length and part of the revision', () => {
+  const base = snap();
+  const slow = snap({ clips: base.clips.map((c, i) => (i === 0 ? { ...c, speed: 0.5 } : c)) });
+  assert.equal(slow.complex, false);
+  assert.notEqual(snapshotRevision(slow), snapshotRevision(base));
+  const r = validateProposal(prop([{ op: 'set_volume', clipId: 'b', volume: 0.5 }], slow), slow);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.edit.clips[0].speed, 0.5);
+    const expected = slow.clips.reduce((n, c) => n + (c.end - c.start) / (c.speed ?? 1), 0);
+    assert.equal(Math.round(r.edit.seconds * 1000), Math.round(expected * 1000));
+  }
+  const parsed = parseSnapshot({ ...slow, clips: slow.clips.map((c) => ({ ...c })) });
+  assert.equal(parsed.ok && parsed.snapshot.clips[0].speed, 0.5);
+  const junk = parseSnapshot({ ...base, clips: base.clips.map((c) => ({ ...c, speed: 99 })) });
+  assert.equal(junk.ok && junk.snapshot.clips[0].speed, undefined);
 });
