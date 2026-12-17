@@ -4,7 +4,7 @@
 // that point nothing is changed; if the editor fails half way, the single step is undone.
 
 import { snapshotRevision, validateProposal, type EditProposal, type EditSnapshot } from "@/lib/studio/edit-proposal";
-import type { HostEffect, HostAudio, HostClip, HostText, StudioHost } from "./host-types";
+import type { HostShape, HostEffect, HostAudio, HostClip, HostText, StudioHost } from "./host-types";
 
 /** The numbers the model may see (no file names), plus what the browser needs to find the source files again. */
 export interface TimelineView {
@@ -41,14 +41,15 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 	const { edit } = checked;
 	if (proposal.operations.length === 0) return { ok: false, error: "This proposal changes nothing." };
 
-	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text" && o.op !== "set_look" && o.op !== "add_audio" && o.op !== "add_effect");
+	const changesClips = proposal.operations.some((o) => o.op !== "set_aspect" && o.op !== "add_text" && o.op !== "set_look" && o.op !== "add_audio" && o.op !== "add_effect" && o.op !== "add_shape");
 	const hostClips: HostClip[] = [];
 	for (const c of edit.clips) {
 		const assetId = view.assetByClip.get(c.origin);
 		if (!assetId) return { ok: false, error: "One of the clips is no longer available, so nothing was changed. Ask again." };
 		hostClips.push({ assetId, start: c.start, end: c.end, volume: c.volume, ...(c.fadeIn ? { fadeIn: c.fadeIn } : {}), ...(c.fadeOut ? { fadeOut: c.fadeOut } : {}), ...(c.zoom ? { zoom: c.zoom } : {}), ...(c.speed && c.speed !== 1 ? { speed: c.speed } : {}) });
 	}
-	const texts: HostText[] = edit.texts.map((t) => ({ text: t.text, start: t.start, end: t.end, position: t.position, size: t.size, color: t.color, box: t.box }));
+	const texts: HostText[] = edit.texts.map((t) => ({ text: t.text, start: t.start, end: t.end, position: t.position, size: t.size, color: t.color, box: t.box, ...(t.animation ? { animation: t.animation } : {}) }));
+	const shapes: HostShape[] = edit.shapes.map((s) => ({ shape: s.shape, size: s.size, color: s.color, position: s.position, start: s.start, end: s.end, ...(s.animation ? { animation: s.animation } : {}) }));
 	const aspect = edit.aspect ?? view.snapshot.aspect;
 
 	const sounds: HostAudio[] = edit.audio.map((a) => ({ kind: a.kind, query: a.query, start: a.start, volume: a.volume }));
@@ -72,6 +73,10 @@ export async function applyProposal(host: StudioHost, proposal: EditProposal): P
 			if (texts.length) {
 				touched = true;
 				await host.addTexts(texts);
+			}
+			if (shapes.length && host.addShapes) {
+				touched = true;
+				await host.addShapes(shapes);
 			}
 			for (const fx of edit.effects) {
 				const added = await host.addEffect({ effect: fx.effect, intensity: fx.intensity, start: fx.start, end: fx.end } satisfies HostEffect);

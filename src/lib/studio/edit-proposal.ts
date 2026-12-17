@@ -84,9 +84,19 @@ export type EditOperation =
   | { op: 'set_speed'; clipId: string; speed: number }
   | { op: 'add_effect'; effect: EffectName; intensity: number; start: number; end: number }
   | { op: 'add_audio'; kind: SoundKind; query: string; start: number; volume: number }
-  | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean };
+  | { op: 'add_text'; text: string; start: number; end: number; position: (typeof TEXT_POSITIONS)[number]; size: (typeof TEXT_SIZES)[number]; color: (typeof TEXT_COLORS)[number]; box: boolean; animation?: (typeof TEXT_ANIMATIONS)[number] }
+  | { op: 'add_transition'; clipId: string; seconds: number }
+  | { op: 'add_shape'; shape: (typeof SHAPES)[number]; size: (typeof SHAPE_SIZES)[number]; color: (typeof SHAPE_COLORS)[number]; position: (typeof TEXT_POSITIONS)[number]; start: number; end: number; animation?: (typeof SHAPE_ANIMATIONS)[number] };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_effect', 'add_text'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_effect', 'add_text', 'add_transition', 'add_shape'] as const;
+export const SHAPES = ['rectangle', 'ellipse', 'star'] as const;
+export const SHAPE_SIZES = ['bar', 'small', 'medium', 'large'] as const;
+export const SHAPE_COLORS = ['white', 'yellow', 'black', 'red'] as const;
+export const SHAPE_ANIMATIONS = ['none', 'fade', 'slide_in', 'grow', 'pop'] as const;
+export const MAX_NEW_SHAPES = 6;
+export const TEXT_ANIMATIONS = ['none', 'fade', 'slide_up', 'pop'] as const;
+export const MIN_TRANSITION_SECONDS = 0.15;
+export const MAX_TRANSITION_SECONDS = 1;
 
 export interface EditProposal {
   version: typeof PROPOSAL_VERSION;
@@ -118,6 +128,8 @@ export interface PlannedText {
   size: 'small' | 'medium' | 'large';
   color: 'white' | 'yellow' | 'black';
   box: boolean;
+  /** How the text enters: fades in, slides up into place, or pops. Omitted means it just appears. */
+  animation?: 'fade' | 'slide_up' | 'pop';
 }
 
 /** A visual effect over part of the video (today: blur). */
@@ -140,7 +152,20 @@ export interface PlannedAudio {
   volume: number;
 }
 
+/** A simple graphic (accent bar, circle, star) over the picture for a time range: the building block of motion graphics. */
+export interface PlannedShape {
+  shape: (typeof SHAPES)[number];
+  size: (typeof SHAPE_SIZES)[number];
+  color: (typeof SHAPE_COLORS)[number];
+  position: 'top' | 'middle' | 'bottom';
+  /** Timeline seconds. */
+  start: number;
+  end: number;
+  animation?: 'fade' | 'slide_in' | 'grow' | 'pop';
+}
+
 export interface PlannedEdit {
+  shapes: PlannedShape[];
   clips: PlannedClip[];
   audio: PlannedAudio[];
   effects: PlannedEffect[];
@@ -226,6 +251,7 @@ interface Working {
   aspect: Aspect | null;
   look?: LookId | null;
   texts: PlannedText[];
+  shapes: PlannedShape[];
   audio: PlannedAudio[];
   effects: PlannedEffect[];
   lines: string[];
@@ -252,7 +278,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   if (!Array.isArray(operations)) return { ok: false, error: 'The proposal has no list of operations.' };
   if (operations.length > MAX_OPERATIONS) return { ok: false, error: `The proposal has more than ${MAX_OPERATIONS} operations.` };
 
-  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], audio: [], effects: [], lines: [] };
+  const w: Working = { clips: snapshot.clips.map((c) => ({ ...c, origin: c.id })), aspect: snapshot.aspect, texts: [], shapes: [], audio: [], effects: [], lines: [] };
   const clean: EditOperation[] = [];
   const bad = (i: number, why: string): { ok: false; error: string } => ({ ok: false, error: `Operation ${i + 1}: ${why}` });
 
@@ -422,10 +448,43 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         const color = raw.color === undefined ? 'white' : raw.color;
         if (!TEXT_POSITIONS.includes(position as never) || !TEXT_SIZES.includes(size as never) || !TEXT_COLORS.includes(color as never)) return bad(i, 'the caption style is not supported.');
         if (raw.box !== undefined && typeof raw.box !== 'boolean') return bad(i, 'the caption box setting must be true or false.');
-        const planned: PlannedText = { text, start: round3(raw.start), end: round3(Math.min(raw.end, total)), position: position as PlannedText['position'], size: size as PlannedText['size'], color: color as PlannedText['color'], box: raw.box === true };
+        if (raw.animation !== undefined && !TEXT_ANIMATIONS.includes(raw.animation as never)) return bad(i, 'the text animation is not supported.');
+        const animation = raw.animation === 'fade' || raw.animation === 'slide_up' || raw.animation === 'pop' ? raw.animation : undefined;
+        const planned: PlannedText = { text, start: round3(raw.start), end: round3(Math.min(raw.end, total)), position: position as PlannedText['position'], size: size as PlannedText['size'], color: color as PlannedText['color'], box: raw.box === true, ...(animation ? { animation } : {}) };
         w.texts.push(planned);
-        w.lines.push(`Add the caption “${text}” from ${formatSeconds(planned.start)} to ${formatSeconds(planned.end)} (${planned.position}).`);
+        w.lines.push(`Add the caption “${text}” from ${formatSeconds(planned.start)} to ${formatSeconds(planned.end)} (${planned.position}${animation ? `, ${animation.replace('_', ' ')} animation` : ''}).`);
         clean.push({ op: 'add_text', ...planned });
+        break;
+      }
+      case 'add_shape': {
+        if (!SHAPES.includes(raw.shape as never) || !SHAPE_SIZES.includes(raw.size as never) || !SHAPE_COLORS.includes(raw.color as never)) return bad(i, 'the shape, size or colour is not supported.');
+        const position = raw.position === undefined ? 'bottom' : raw.position;
+        if (!TEXT_POSITIONS.includes(position as never)) return bad(i, 'the shape position is not supported.');
+        if (raw.animation !== undefined && !SHAPE_ANIMATIONS.includes(raw.animation as never)) return bad(i, 'the shape animation is not supported.');
+        if (!isNum(raw.start) || !isNum(raw.end)) return bad(i, 'the shape times must be numbers.');
+        const total = length(w.clips);
+        if (raw.start < 0 || raw.end <= raw.start || raw.start >= total + EPS) return bad(i, `the shape must start inside the ${formatSeconds(total)} edit and end after it starts.`);
+        if (w.shapes.length >= MAX_NEW_SHAPES) return bad(i, `at most ${MAX_NEW_SHAPES} shapes can be added at once.`);
+        const animation = raw.animation === 'fade' || raw.animation === 'slide_in' || raw.animation === 'grow' || raw.animation === 'pop' ? raw.animation : undefined;
+        const planned: PlannedShape = { shape: raw.shape as PlannedShape['shape'], size: raw.size as PlannedShape['size'], color: raw.color as PlannedShape['color'], position: position as PlannedShape['position'], start: round3(raw.start), end: round3(Math.min(raw.end, total)), ...(animation ? { animation } : {}) };
+        w.shapes.push(planned);
+        w.lines.push(`Add ${planned.size === 'bar' ? 'an accent bar' : `a ${planned.size} ${planned.color} ${planned.shape}`} from ${formatSeconds(planned.start)} to ${formatSeconds(planned.end)} (${planned.position}${animation ? `, ${animation.replace('_', ' ')} animation` : ''}).`);
+        clean.push({ op: 'add_shape', ...planned });
+        break;
+      }
+      case 'add_transition': {
+        const k = clipIndex(w, raw.clipId);
+        if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
+        if (k >= w.clips.length - 1) return bad(i, 'a transition needs a clip after it, and this is the last one.');
+        if (!isNum(raw.seconds) || raw.seconds < MIN_TRANSITION_SECONDS || raw.seconds > MAX_TRANSITION_SECONDS) return bad(i, `a transition must be between ${MIN_TRANSITION_SECONDS} and ${MAX_TRANSITION_SECONDS} seconds.`);
+        const half = round3(raw.seconds / 2);
+        const a = w.clips[k];
+        const b = w.clips[k + 1];
+        if (clipLen(a) < half * 2 || clipLen(b) < half * 2) return bad(i, 'a clip next to the transition is too short for it.');
+        a.fadeOut = half;
+        b.fadeIn = half;
+        w.lines.push(`Dip through black between ${label(k)} and ${label(k + 1)} (${round3(raw.seconds)} s).`);
+        clean.push({ op: 'add_transition', clipId: a.id, seconds: round3(raw.seconds) });
         break;
       }
       default:
@@ -443,8 +502,9 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
   }
   const seconds = length(w.clips);
   // A caption that falls after a later trim moved the end of the edit is clamped, or dropped if nothing is left of it.
+  const shapes = w.shapes.filter((s) => s.start < seconds - EPS).map((s) => ({ ...s, end: Math.min(s.end, round3(seconds)) }));
   const texts = w.texts.filter((t) => t.start < seconds - EPS).map((t) => ({ ...t, end: Math.min(t.end, round3(seconds)) }));
-  return { ok: true, operations: clean, edit: { clips: w.clips, audio: w.audio.filter((a) => a.start < seconds - EPS), effects: w.effects.filter((e) => e.start < seconds - EPS).map((e) => ({ ...e, end: Math.min(e.end, round3(seconds)) })), aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, lines: w.lines, seconds: round3(seconds) } };
+  return { ok: true, operations: clean, edit: { clips: w.clips, audio: w.audio.filter((a) => a.start < seconds - EPS), effects: w.effects.filter((e) => e.start < seconds - EPS).map((e) => ({ ...e, end: Math.min(e.end, round3(seconds)) })), aspect: w.aspect, ...(w.look !== undefined ? { look: w.look } : {}), texts, shapes, lines: w.lines, seconds: round3(seconds) } };
 }
 
 /* ----------------------------- proposal ----------------------------- */

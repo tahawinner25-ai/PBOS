@@ -32,6 +32,17 @@ export interface HostClip {
 	speed?: number;
 }
 
+export interface HostShape {
+	shape: "rectangle" | "ellipse" | "star";
+	size: "bar" | "small" | "medium" | "large";
+	color: "white" | "yellow" | "black" | "red";
+	position: "top" | "middle" | "bottom";
+	/** Timeline seconds. */
+	start: number;
+	end: number;
+	animation?: "fade" | "slide_in" | "grow" | "pop";
+}
+
 export interface HostText {
 	text: string;
 	/** Timeline seconds. */
@@ -41,6 +52,7 @@ export interface HostText {
 	size: "small" | "medium" | "large";
 	color: "white" | "yellow" | "black";
 	box: boolean;
+	animation?: "fade" | "slide_up" | "pop";
 }
 
 /** One video or image clip on the main row, as the editor has it right now. */
@@ -100,6 +112,8 @@ export interface StudioHost {
 	/** Replace only the video and image clips with these, laid end to end. Captions, audio and everything else stay. Returns the new length. */
 	replaceClips(clips: HostClip[]): Promise<number>;
 	addTexts(texts: HostText[]): Promise<void>;
+	/** Adds simple animated graphics (accent bars, circles, stars). Optional: a host without graphics simply skips them. */
+	addShapes?(shapes: HostShape[]): Promise<void>;
 	/**
 	 * Finds a free (CC0 / public domain) sound for the words, downloads it through PBOS, and puts it on an audio track,
 	 * trimmed to the end of the video. Returns the track's name, or a reason it could not be added. One undo step with the rest.

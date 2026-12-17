@@ -249,3 +249,47 @@ test('a timeline with speed changes is editable: speed is kept, counted in the l
   const junk = parseSnapshot({ ...base, clips: base.clips.map((c) => ({ ...c, speed: 99 })) });
   assert.equal(junk.ok && junk.snapshot.clips[0].speed, undefined);
 });
+
+test('animated text and scene transitions are validated and planned', () => {
+  const s = snap();
+  const ok = validateProposal(prop([
+    { op: 'add_text', text: 'Maria, founder', start: 1, end: 4, position: 'bottom', size: 'small', color: 'white', box: true, animation: 'slide_up' },
+    { op: 'add_text', text: 'Watch this', start: 0, end: 2, size: 'large', animation: 'pop' },
+    { op: 'add_transition', clipId: 'a', seconds: 0.5 },
+  ], s), s);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.edit.texts[0].animation, 'slide_up');
+    assert.equal(ok.edit.clips[0].fadeOut, 0.25);
+    assert.equal(ok.edit.clips[1].fadeIn, 0.25);
+  }
+  for (const op of [
+    { op: 'add_text', text: 'x', start: 0, end: 2, animation: 'spin' },
+    { op: 'add_transition', clipId: 'c', seconds: 0.5 },
+    { op: 'add_transition', clipId: 'a', seconds: 5 },
+    { op: 'add_transition', clipId: 'zzz', seconds: 0.5 },
+  ]) assert.equal(validateProposal(prop([op], s), s).ok, false);
+});
+
+test('motion graphics shapes are validated, capped and clamped to the edit', () => {
+  const s = snap();
+  const ok = validateProposal(prop([
+    { op: 'add_shape', shape: 'rectangle', size: 'bar', color: 'yellow', position: 'bottom', start: 1, end: 4, animation: 'grow' },
+    { op: 'add_shape', shape: 'star', size: 'small', color: 'red', position: 'top', start: 2, end: 999, animation: 'pop' },
+  ], s), s);
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.edit.shapes.length, 2);
+    assert.equal(ok.edit.shapes[1].end, ok.edit.seconds);
+  }
+  const bad = [
+    { op: 'add_shape', shape: 'triangle', size: 'bar', color: 'white', start: 0, end: 1 },
+    { op: 'add_shape', shape: 'star', size: 'huge', color: 'white', start: 0, end: 1 },
+    { op: 'add_shape', shape: 'star', size: 'small', color: 'pink', start: 0, end: 1 },
+    { op: 'add_shape', shape: 'star', size: 'small', color: 'white', start: 3, end: 1 },
+    { op: 'add_shape', shape: 'star', size: 'small', color: 'white', start: 0, end: 1, animation: 'spin' },
+  ];
+  for (const op of bad) assert.equal(validateProposal(prop([op], s), s).ok, false);
+  const many = Array.from({ length: 7 }, () => ({ op: 'add_shape', shape: 'star', size: 'small', color: 'white', start: 0, end: 1 }));
+  assert.equal(validateProposal(prop(many, s), s).ok, false);
+});
