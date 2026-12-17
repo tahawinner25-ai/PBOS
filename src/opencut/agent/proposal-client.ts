@@ -22,7 +22,7 @@ export async function requestProposal(host: StudioHost, text: string): Promise<P
 	const view = readTimelineView(host);
 	if (view.snapshot.clips.length === 0) return { ok: false, error: "Import a video and put it on the timeline first.", code: "empty" };
 	if (view.snapshot.complex) {
-		return { ok: false, error: "This timeline has overlay clips, speed changes, gaps or a custom frame size, which the assistant cannot rebuild safely. Edit this one by hand.", code: "unsupported" };
+		return { ok: false, error: "This timeline has overlay clips or a custom frame size, which the assistant cannot rebuild safely. Edit this one by hand, or remove those first.", code: "unsupported" };
 	}
 	try {
 		const res = await fetch("/api/studio/assistant", {

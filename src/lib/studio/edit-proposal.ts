@@ -50,6 +50,8 @@ export interface SnapshotClip {
   end: number;
   /** 0 mutes, 1 is the original level. */
   volume: number;
+  /** Playback speed when it is not 1. The clip takes (end - start) / speed seconds on the timeline. */
+  speed?: number;
 }
 
 export interface SnapshotText {
@@ -63,7 +65,7 @@ export interface EditSnapshot {
   aspect: Aspect | null;
   clips: SnapshotClip[];
   texts: SnapshotText[];
-  /** True when the timeline has something the assistant cannot rebuild safely (overlay clips, speed changes). */
+  /** True when the timeline has something the assistant cannot rebuild safely (overlay clips, a custom frame size). */
   complex: boolean;
   /** The colour look currently on the whole video, if any. Optional so older callers keep working. */
   look?: LookId | null;
@@ -177,7 +179,7 @@ export function snapshotRevision(s: EditSnapshot): string {
   const body = JSON.stringify({
     a: s.aspect,
     l: s.look ?? null,
-    c: s.clips.map((c) => [c.id, round3(c.sourceDuration), round3(c.start), round3(c.end), round3(c.volume)]),
+    c: s.clips.map((c) => [c.id, round3(c.sourceDuration), round3(c.start), round3(c.end), round3(c.volume), round3(c.speed ?? 1)]),
     t: s.texts.map((t) => [t.text, round3(t.start), round3(t.end)]),
   });
   let h = 0x811c9dc5;
@@ -204,7 +206,8 @@ export function parseSnapshot(raw: unknown): Checked<{ snapshot: EditSnapshot }>
     if (!isNum(c.sourceDuration) || !isNum(c.start) || !isNum(c.end) || !isNum(c.volume)) return { ok: false, error: 'A clip in the timeline description has an invalid time.' };
     if (c.start < 0 || c.end <= c.start || c.end > c.sourceDuration + EPS || c.sourceDuration > 86_400 || c.volume < 0 || c.volume > 100) return { ok: false, error: 'A clip in the timeline description is out of range.' };
     ids.add(c.id);
-    clips.push({ id: c.id, sourceDuration: round3(c.sourceDuration), start: round3(c.start), end: round3(c.end), volume: round3(c.volume) });
+    const speed = isNum(c.speed) && c.speed >= MIN_SPEED && c.speed <= MAX_SPEED && round3(c.speed) !== 1 ? round3(c.speed) : undefined;
+    clips.push({ id: c.id, sourceDuration: round3(c.sourceDuration), start: round3(c.start), end: round3(c.end), volume: round3(c.volume), ...(speed ? { speed } : {}) });
   }
   const textsRaw = Array.isArray(raw.texts) ? raw.texts.slice(0, MAX_EXISTING_TEXTS) : [];
   const texts: SnapshotText[] = [];
@@ -244,7 +247,7 @@ const label = (i: number) => `clip ${i + 1}`;
  * proposal leaves the real timeline exactly as it was. Returns the planned edit or the first problem found.
  */
 export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{ edit: PlannedEdit; operations: EditOperation[] }> {
-  if (snapshot.complex) return { ok: false, error: 'This timeline has overlay clips, speed changes, gaps or a custom frame size. The assistant only edits a single row of clips, so edit this one by hand.' };
+  if (snapshot.complex) return { ok: false, error: 'This timeline has overlay clips or a custom frame size. The assistant only edits a single row of clips on a standard frame, so edit this one by hand.' };
   if (snapshot.clips.length === 0) return { ok: false, error: 'There are no clips on the timeline yet. Import a video first.' };
   if (!Array.isArray(operations)) return { ok: false, error: 'The proposal has no list of operations.' };
   if (operations.length > MAX_OPERATIONS) return { ok: false, error: `The proposal has more than ${MAX_OPERATIONS} operations.` };
@@ -293,7 +296,7 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         if (k < 0) return bad(i, 'it refers to a clip that is not on the timeline.');
         if (w.clips.length === 1) return bad(i, 'it would remove the last clip.');
         const [gone] = w.clips.splice(k, 1);
-        w.lines.push(`Remove ${label(k)} (${formatSeconds(gone.end - gone.start)} long).`);
+        w.lines.push(`Remove ${label(k)} (${formatSeconds(clipLen(gone))} long).`);
         clean.push({ op: 'remove_clip', clipId: gone.id });
         break;
       }

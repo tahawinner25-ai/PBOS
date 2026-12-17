@@ -20,7 +20,7 @@ export function readTimelineView(host: StudioHost): TimelineView {
 		snapshot: {
 			aspect: t.aspect,
 			complex: t.complex,
-			clips: t.clips.map((c) => ({ id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume })),
+			clips: t.clips.map((c) => ({ id: c.id, sourceDuration: c.sourceDuration, start: c.start, end: c.end, volume: c.volume, ...(c.speed ? { speed: c.speed } : {}) })),
 			texts: t.texts,
 			look: t.look,
 		},

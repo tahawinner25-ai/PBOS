@@ -157,15 +157,12 @@ export function createOpenCutHost(): StudioHost {
 			const preset = (Object.keys(CANVAS) as Aspect[]).find((k) => CANVAS[k].width === size.width && CANVAS[k].height === size.height) ?? null;
 			let complex = preset === null;
 			const clips: HostTimelineClip[] = [];
-			let expectedStart = 0;
 			for (const el of tracks.main.elements) {
 				if (el.type !== "video" && el.type !== "image") { complex = true; continue; }
-				if (el.type === "video" && el.retime && el.retime.rate !== 1) complex = true;
+				// A retimed clip covers `length * rate` seconds of its source in `length` seconds of timeline.
+				const rate = el.type === "video" && el.retime && el.retime.rate > 0 ? el.retime.rate : 1;
 				const start = toSeconds(el.trimStart);
 				const length = toSeconds(el.duration);
-				const at = toSeconds(el.startTime);
-				if (Math.abs(at - expectedStart) > 0.01) complex = true;
-				expectedStart = at + length;
 				const volume = el.type === "video" ? (el.isSourceAudioEnabled === false ? 0 : dbToVolume(typeof el.params.volume === "number" ? el.params.volume : 0)) : 1;
 				clips.push({
 					id: el.id,
@@ -173,8 +170,9 @@ export function createOpenCutHost(): StudioHost {
 					name: el.name,
 					sourceDuration: el.sourceDuration ? toSeconds(el.sourceDuration) : start + length + toSeconds(el.trimEnd),
 					start,
-					end: start + length,
+					end: start + length * rate,
 					volume,
+					...(Math.abs(rate - 1) > 0.001 ? { speed: Math.round(rate * 1000) / 1000 } : {}),
 				});
 			}
 			// Overlay clips would be re-laid on the main row by a rebuild, so the assistant leaves such timelines alone.
