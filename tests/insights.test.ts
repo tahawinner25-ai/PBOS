@@ -38,7 +38,7 @@ test('insights: money and stuck ideas, and a plain warning when data is thin', (
 });
 
 test('insights: priorities are ranked rules over real records, and weekdays need two posts', () => {
-  const posts = [post('a', 'youtube', 'Short', 5000, 100, 2), post('b', 'youtube', 'Short', 5000, 100, 9), post('c', 'youtube', 'Short', 4500, 100, 16), post('d', 'youtube', 'Long', 500, 10, 3)];
+  const posts = [post('a', 'youtube', 'Short', 5000, 100, 2), post('b', 'youtube', 'Short', 5000, 100, 9), post('c', 'youtube', 'Short', 4500, 100, 16), post('d', 'youtube', 'Long', 200, 10, 3)];
   const r = computeInsights(data({
     posts: posts as never,
     revenue: [{ id: 'r1', amount: 500, status: 'overdue', due_date: day(5), is_demo: false }] as never,
