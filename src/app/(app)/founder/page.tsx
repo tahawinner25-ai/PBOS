@@ -25,7 +25,7 @@ export default async function FounderPage() {
   if (!isFounder) notFound();
   if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
 
-  const [creators, ideas, posts, actions, jobs, subs, feedback, studioRuns, canceled] = await Promise.all([
+  const [creators, ideas, posts, actions, jobs, subs, feedback, canceled, studioRuns] = await Promise.all([
     db.from('creator_profile').select('id, created_at').limit(CAP),
     db.from('ideas').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
     db.from('posts').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
