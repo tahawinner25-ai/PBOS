@@ -25,7 +25,7 @@ export default async function FounderPage() {
   if (!isFounder) notFound();
   if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
 
-  const [creators, ideas, posts, actions, jobs, subs, feedback, studioRuns] = await Promise.all([
+  const [creators, ideas, posts, actions, jobs, subs, feedback, studioRuns, canceled] = await Promise.all([
     db.from('creator_profile').select('id, created_at').limit(CAP),
     db.from('ideas').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
     db.from('posts').select('creator_id, created_at').eq('is_demo', false).limit(CAP),
@@ -33,9 +33,10 @@ export default async function FounderPage() {
     db.from('publish_jobs').select('creator_id, created_at').limit(CAP),
     db.from('subscriptions').select('creator_id').in('status', ['active', 'trialing']).limit(CAP),
     db.from('feedback').select('id, kind, message, page, created_at').order('created_at', { ascending: false }).limit(25),
+    db.from('subscriptions').select('creator_id').eq('status', 'canceled').gte('updated_at', new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(CAP),
     db.from('studio_ai_runs').select('outcome, created_at').gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(CAP),
   ]);
-  const failed = [creators, ideas, posts, actions, jobs, subs, feedback, studioRuns].some((r) => r.error);
+  const failed = [creators, ideas, posts, actions, jobs, subs, feedback, canceled, studioRuns].some((r) => r.error);
   const stamp = (rows: unknown): Stamp[] => ((rows ?? []) as Array<{ creator_id: string; created_at: string }>);
   const actionRows = stamp(actions.data) as ActionStamp[];
   const m = computeFounderMetrics({
@@ -44,6 +45,7 @@ export default async function FounderPage() {
     activity: [...stamp(ideas.data), ...stamp(posts.data), ...stamp(jobs.data), ...actionRows],
     actions: actionRows,
     paying: (subs.data ?? []).length,
+    canceled30d: (canceled.data ?? []).length,
   });
 
   const health = studioHealth((studioRuns.data ?? []) as StudioRun[], Date.now());
@@ -56,6 +58,7 @@ export default async function FounderPage() {
     ['Agent undo rate', pct(m.undoRate), 'of things the agent made, the share the creator undid'],
     ['Studio assistant success', pct(health.successRate), health.total === 0 ? 'no requests in the last 7 days' : `${health.total} requests in 7 days; ${health.failed} failed${health.failed ? ' (' + Object.entries(health.byOutcome).filter(([k]) => k !== 'ok').map(([k, v]) => `${k}: ${v}`).join(', ') + ')' : ''}`],
     ['Paying creators', String(m.paying), `${pct(m.paidConversion)} of all sign-ups`],
+    ['Churn (30 days)', pct(m.churn30d), `${m.canceled30d} subscription${m.canceled30d === 1 ? '' : 's'} ended in the last 30 days`],
   ];
   return (
     <>

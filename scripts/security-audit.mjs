@@ -114,6 +114,8 @@ const PUBLIC_ALLOWLIST = new Set([
   // the token endpoint needs a single-use code bound to PKCE, or a refresh token, and is rate limited.
   'src/app/api/oauth/register/route.ts',
   'src/app/api/oauth/token/route.ts',
+  // Browsers report a crashed page here: same-origin only, 4 KB body, rate limited per connection and overall, and a no-op without SENTRY_DSN.
+  'src/app/api/client-error/route.ts',
   // A creator's own Stripe calls this; rate limited, and every delivery must carry a valid signature made with that creator's own secret.
   'src/app/api/webhooks/stripe-creator/[creatorId]/route.ts',
 ]);

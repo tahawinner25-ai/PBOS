@@ -12,6 +12,8 @@ export type FounderInput = {
   activity: Stamp[];
   actions: ActionStamp[];
   paying: number;
+  /** Subscriptions that ended in the last 30 days. */
+  canceled30d?: number;
 };
 
 export type FounderMetrics = {
@@ -28,6 +30,9 @@ export type FounderMetrics = {
   undoRate: number | null;
   paying: number;
   paidConversion: number | null;
+  canceled30d: number;
+  /** Cancelled in 30 days over (still paying + cancelled): null when nobody has paid yet. */
+  churn30d: number | null;
 };
 
 const DAY = 86_400_000;
@@ -68,6 +73,8 @@ export function computeFounderMetrics(i: FounderInput): FounderMetrics {
     undoRate: rate(undone, creates.length),
     paying: i.paying,
     paidConversion: rate(i.paying, ids.size),
+    canceled30d: i.canceled30d ?? 0,
+    churn30d: rate(i.canceled30d ?? 0, i.paying + (i.canceled30d ?? 0)),
   };
 }
 

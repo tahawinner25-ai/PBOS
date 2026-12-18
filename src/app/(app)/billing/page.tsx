@@ -40,6 +40,12 @@ export default async function BillingPage({ searchParams: searchParamsPromise }:
     <>
       <PageHeader title="Billing" description={`Free, Pro and Max all include every feature; they differ in how much you can use each week or month. PBOS Pro starts at ${formatUsd(stepCents(0))} a month and gets cheaper: every ${MONTHS_PER_STEP} months you have paid, your price drops by $0.25, until it reaches ${formatUsd(stepCents(MAX_STEP))}. Cancel any time.`} />
 
+      {sub && (sub.status === 'past_due' || sub.status === 'unpaid') ? (
+        <Alert variant="warning" title="Your last payment did not go through" className="mb-6">
+          <p>Your card was declined or needs attention. Stripe will try again, but update your card now to keep your plan.</p>
+          <div className="mt-3"><BillingActions mode="portal" label="Update payment method" /></div>
+        </Alert>
+      ) : null}
       {searchParams.status === 'success' ? <Alert variant="success" title="Thank you" className="mb-6">Your payment went through. It can take a minute for this page to show the new plan. Refresh if it does not appear.</Alert> : null}
       {searchParams.status === 'upgraded' ? <Alert variant="success" title="You are on Max" className="mb-6">Your limits are lifted. It can take a minute for everything on this page to update.</Alert> : null}
       {searchParams.status === 'cancelled' ? <Alert variant="info" title="Checkout was cancelled" className="mb-6">Nothing was charged.</Alert> : null}

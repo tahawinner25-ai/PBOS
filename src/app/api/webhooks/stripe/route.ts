@@ -1,5 +1,5 @@
 import { verifyStripeSignature } from '@/lib/billing';
-import { onCheckoutCompleted, onInvoicePaid, onSubscriptionChanged } from '@/lib/server/billing-sync';
+import { onCheckoutCompleted, onInvoicePaid, onPaymentFailed, onSubscriptionChanged } from '@/lib/server/billing-sync';
 import { clientIp, json } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { webhookSecret } from '@/lib/server/stripe';
@@ -34,6 +34,9 @@ export async function POST(request: Request) {
         break;
       case 'invoice.paid':
         await onInvoicePaid(object as never);
+        break;
+      case 'invoice.payment_failed':
+        await onPaymentFailed(object as never);
         break;
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
