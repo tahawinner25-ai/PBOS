@@ -58,3 +58,11 @@ test('studio health counts failures by cause in the last 7 days only', () => {
   assert.deepEqual(h.byOutcome, { ok: 2, provider_error: 2, timeout: 1 });
   assert.equal(studioHealth([], now).successRate, null);
 });
+
+test('churn is cancelled over (paying + cancelled), and null when nobody has paid', async () => {
+  const { computeFounderMetrics } = await import('../src/lib/founder-metrics');
+  const base = { now: Date.now(), creators: [], activity: [], actions: [] };
+  const a = computeFounderMetrics({ ...base, paying: 9, canceled30d: 1 });
+  assert.equal(a.churn30d, 0.1);
+  assert.equal(computeFounderMetrics({ ...base, paying: 0 }).churn30d, null);
+});

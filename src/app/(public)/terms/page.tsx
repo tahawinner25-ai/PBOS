@@ -97,7 +97,17 @@ export default function TermsPage() {
 
         <section>
           <h2>Price</h2>
-          <p>PBOS is currently free to use [operator to state any plan, price or trial before charging for anything]. We will tell you before that changes, and nothing is charged without your agreement.</p>
+          <p>
+            PBOS has a free plan and paid plans (Pro and Max), shown with their prices on the Billing page before you pay. Payments are taken by Stripe. Paid plans renew each month until you cancel, and the price you will pay is always shown at checkout. Nothing is charged without your agreement.
+          </p>
+        </section>
+
+        <section>
+          <h2>Cancelling and refunds</h2>
+          <p>
+            You can cancel at any time from the billing portal on the Billing page. You keep your paid plan until the end of the period you have already paid for, and we do not charge you again. Fees for a period that has started are not refunded,
+            except where the law requires it or where we agree to it: if something went wrong with a charge (for example a duplicate payment or a charge after you cancelled), contact us and we will put it right. Stripe emails a receipt for each payment.
+          </p>
         </section>
 
         <section>

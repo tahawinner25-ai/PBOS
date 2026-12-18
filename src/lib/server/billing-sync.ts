@@ -80,6 +80,15 @@ export async function onInvoicePaid(invoice: Invoice): Promise<void> {
   if (target > current) await captureServer('price_step_applied', creatorId, { step: target, price_cents: stepCents(target) });
 }
 
+/** A renewal charge failed: Stripe retries on its own. Sync the subscription (its status becomes past_due) so the billing page can tell the creator. */
+export async function onPaymentFailed(invoice: Invoice): Promise<void> {
+  const subId = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
+  if (!subId) return;
+  const sub = await stripe<StripeSub>('GET', `/subscriptions/${subId}`);
+  const creatorId = await syncSubscription(sub);
+  if (creatorId) await captureServer('payment_failed', creatorId, { status: sub.status });
+}
+
 export async function onSubscriptionChanged(sub: StripeSub): Promise<void> {
   const creatorId = await syncSubscription(sub);
   if (creatorId && sub.status === 'canceled') await captureServer('subscription_canceled', creatorId, {});

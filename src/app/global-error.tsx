@@ -1,7 +1,13 @@
 'use client';
 
+import { useEffect } from 'react';
+import { reportClientError } from '@/lib/client-error';
+
 /** Renders only when the root layout itself fails, so it carries its own html and body and uses no app components. */
-export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    reportClientError(error);
+  }, [error]);
   return (
     <html lang="en">
       <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif', background: '#101223', color: '#F1EEE6' }}>
