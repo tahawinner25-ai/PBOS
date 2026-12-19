@@ -68,15 +68,15 @@ export function buildExtras(ctx: CreatorContext, data: AgentData, tools: Runtime
 
   return [
     {
-      tool: { name: 'ask_pbos_agent', description: 'Hand a job to the PBOS main agent: it reads the workspace, can search the web, and makes drafts. Anything that changes a record, sends an email or posts comes back WAITING. Counts against the creator’s daily agent allowance.', inputSchema: obj({ request: { type: 'string', description: 'What the creator needs, in plain words.' } }, ['request']), annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } },
+      tool: { name: 'ask_pbos_agent', title: 'Ask the PBOS agent', description: 'Hand a job to the PBOS main agent: it reads the workspace, can search the web, and makes drafts. Anything that changes a record, sends an email or posts comes back WAITING. Counts against the creator’s daily agent allowance.', inputSchema: obj({ request: { type: 'string', description: 'What the creator needs, in plain words.' } }, ['request']), annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } },
       run: (a) => runAgentFor(a.request, null, 'agent'),
     },
     {
-      tool: { name: 'ask_studio_agent', description: 'Hand a video job to the PBOS Studio agent: it plans videos, edits and clips and queues Studio orders. The creator opens the result in PBOS Studio to apply it; media never leaves their browser. Counts against the daily agent allowance.', inputSchema: obj({ request: { type: 'string', description: 'The video or edit you want planned.' } }, ['request']), annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
+      tool: { name: 'ask_studio_agent', title: 'Ask the Studio agent', description: 'Hand a video job to the PBOS Studio agent: it plans videos, edits and clips and queues Studio orders. The creator opens the result in PBOS Studio to apply it; media never leaves their browser. Counts against the daily agent allowance.', inputSchema: obj({ request: { type: 'string', description: 'The video or edit you want planned.' } }, ['request']), annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
       run: (a) => runAgentFor(a.request, STUDIO_TOOLS, 'studio'),
     },
     {
-      tool: { name: 'list_waiting_actions', description: 'Lists the changes, emails and posts waiting for the creator’s approval, with their exact summaries and ids.', inputSchema: obj({}, []), annotations: { readOnlyHint: true, openWorldHint: false } },
+      tool: { name: 'list_waiting_actions', title: 'Waiting for approval', description: 'Lists the changes, emails and posts waiting for the creator’s approval, with their exact summaries and ids.', inputSchema: obj({}, []), annotations: { readOnlyHint: true, openWorldHint: false } },
       run: async () => {
         const { data, error } = await ctx.supabase.from('agent_actions').select('id, tool, summary, created_at').eq('creator_id', profile.id).eq('tier', 'change').eq('status', 'pending').order('created_at', { ascending: false }).limit(20);
         if (error) return err('Could not read the waiting list.');
@@ -85,7 +85,7 @@ export function buildExtras(ctx: CreatorContext, data: AgentData, tools: Runtime
       },
     },
     {
-      tool: { name: 'confirm_action', description: 'Runs ONE waiting action, exactly as stored (the text and recipient cannot be changed here). Only call this after the creator has clearly said yes in this chat to that exact item. Works only if the creator switched on “Let connected apps confirm” in PBOS Settings.', inputSchema: obj({ action_id: { type: 'string', description: 'The id of the waiting action.' } }, ['action_id']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true } },
+      tool: { name: 'confirm_action', title: 'Confirm a waiting action', description: 'Runs ONE waiting action, exactly as stored (the text and recipient cannot be changed here). Only call this after the creator has clearly said yes in this chat to that exact item. Works only if the creator switched on “Let connected apps confirm” in PBOS Settings.', inputSchema: obj({ action_id: { type: 'string', description: 'The id of the waiting action.' } }, ['action_id']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true } },
       run: async (a) => {
         if (!(await confirmAllowed(profile.id))) return err('Confirming from a connected app is switched off. The creator can press Approve on the PBOS Agent page, or turn this on in Settings > Connected apps.');
         if (!rateLimit(`mcp-confirm:${profile.id}`, 10, 60_000).allowed) return err('Too many confirmations in a minute.');

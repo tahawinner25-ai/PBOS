@@ -16,7 +16,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
  * for example for the sample workspace. A link is "current" on its own page and below it, except the root of a
  * section such as /demo/workspace, which is current only on itself.
  */
-export function NavLinks({ orientation, groups = APP_NAV, exact = [] }: { orientation: 'vertical' | 'horizontal'; groups?: NavGroup[]; exact?: string[] }) {
+export function NavLinks({ orientation, groups = APP_NAV, exact = [], badges = {} }: { orientation: 'vertical' | 'horizontal'; groups?: NavGroup[]; exact?: string[]; badges?: Record<string, number> }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || (!exact.includes(href) && pathname.startsWith(`${href}/`));
 
@@ -33,7 +33,12 @@ export function NavLinks({ orientation, groups = APP_NAV, exact = [] }: { orient
         )}
       >
         <Icon aria-hidden="true" className={cn('size-4', active && 'text-primary')} />
-        {label}
+        <span className="flex-1">{label}</span>
+        {badges[href] ? (
+          <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[0.65rem] font-semibold leading-5 text-primary-foreground" aria-label={`${badges[href]} waiting`}>
+            {badges[href] > 99 ? '99+' : badges[href]}
+          </span>
+        ) : null}
       </Link>
     );
   };
