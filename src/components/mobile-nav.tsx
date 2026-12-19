@@ -16,7 +16,7 @@ const PRIMARY = [
 ] as const;
 
 /** Phone navigation: four main places under the thumb, and "More" for everything else plus feedback. Hidden on large screens. */
-export function MobileNav() {
+export function MobileNav({ waiting = 0 }: { waiting?: number }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
@@ -32,7 +32,7 @@ export function MobileNav() {
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
-          <NavLinks orientation="vertical" />
+          <NavLinks orientation="vertical" badges={{ '/agent': waiting }} />
           <div className="mt-6 border-t border-border pt-4">
             <FeedbackButton />
           </div>
@@ -43,7 +43,10 @@ export function MobileNav() {
           {PRIMARY.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link href={href} aria-current={active(href) ? 'page' : undefined} className={cn('flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem]', active(href) ? 'font-medium text-primary' : 'text-muted-foreground')}>
-                <Icon aria-hidden="true" className="size-5" />
+                <span className="relative">
+                  <Icon aria-hidden="true" className="size-5" />
+                  {href === '/agent' && waiting > 0 ? <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[0.6rem] font-semibold leading-4 text-primary-foreground" aria-label={`${waiting} waiting`}>{waiting > 9 ? '9+' : waiting}</span> : null}
+                </span>
                 {label}
               </Link>
             </li>

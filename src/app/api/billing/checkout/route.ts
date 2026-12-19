@@ -3,6 +3,7 @@ import { priceIdForMax, priceIdForStep, stripe, stripeConfigured, StripeError } 
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { isActiveStatus } from '@/lib/billing';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,18 @@ export async function POST(request: Request) {
   const asked = await readJsonObject(request, 200).catch(() => null);
   const plan = asked && asked.plan === 'max' ? 'max' : 'pro';
 
-  const existing = await ctx.supabase.from('subscriptions').select('status, stripe_customer_id').eq('creator_id', ctx.profile.id).maybeSingle();
-  if (existing.data && isActiveStatus((existing.data as { status: string }).status)) return json({ error: 'already_subscribed', message: 'You already have a PBOS plan. Use Manage billing to change it, or Upgrade to Max on this page.' }, 409);
+  // Read with the server key: the signed-in role may not read stripe_customer_id, and a failed read here must never let a second subscription through.
+  const admin = createAdminClient();
+  if (!admin) return json({ error: 'not_configured', message: 'Billing storage is not set up yet.' }, 503);
+  const existing = await admin.from('subscriptions').select('status, stripe_customer_id').eq('creator_id', ctx.profile.id).maybeSingle();
+  if (existing.error) {
+    console.error('[billing] checkout could not read the subscription:', existing.error.code);
+    return json({ error: 'failed', message: 'Checkout could not be started. Nothing was charged. Try again in a moment.' }, 503);
+  }
+  const prior = existing.data as { status: string; stripe_customer_id: string | null } | null;
+  if (prior && isActiveStatus(prior.status)) return json({ error: 'already_subscribed', message: 'You already have a PBOS plan. Use Manage billing to change it, or Upgrade to Max on this page.' }, 409);
+  // A returning subscriber keeps the same Stripe customer, so their saved card and invoice history stay together.
+  const customer = prior?.stripe_customer_id && /^cus_[A-Za-z0-9]+$/.test(prior.stripe_customer_id) ? prior.stripe_customer_id : null;
 
   const origin = new URL(request.url).origin;
   try {
@@ -27,6 +38,7 @@ export async function POST(request: Request) {
     const session = await stripe<{ url?: string }>('POST', '/checkout/sessions', {
       mode: 'subscription',
       line_items: [{ price, quantity: 1 }],
+      ...(customer ? { customer } : {}),
       client_reference_id: ctx.profile.id,
       subscription_data: { metadata: { creator_id: ctx.profile.id, plan } },
       metadata: { creator_id: ctx.profile.id },

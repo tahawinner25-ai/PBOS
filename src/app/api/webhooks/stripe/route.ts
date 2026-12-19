@@ -40,8 +40,10 @@ export async function POST(request: Request) {
         break;
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
-      case 'customer.subscription.deleted':
         await onSubscriptionChanged(object as never);
+        break;
+      case 'customer.subscription.deleted':
+        await onSubscriptionChanged(object as never, true);
         break;
       default:
         break;
