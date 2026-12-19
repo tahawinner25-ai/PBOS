@@ -3,12 +3,15 @@
 import { useState, useTransition } from 'react';
 import { disconnectApp, setAllowConfirm } from '@/actions/connected-apps';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { MCP_PROMPTS } from '@/lib/mcp/prompts';
 
+export type ActivityRow = { id: string; status: string; text: string; when: string };
 export type AppRow = { clientId: string; name: string; connectedAt: string; lastUsedAt: string | null };
 
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
-export function ConnectedApps({ apps, serverUrl, allowConfirm }: { apps: AppRow[]; serverUrl: string; allowConfirm: boolean }) {
+export function ConnectedApps({ apps, serverUrl, allowConfirm, activity = [] }: { apps: AppRow[]; serverUrl: string; allowConfirm: boolean; activity?: ActivityRow[] }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
@@ -51,6 +54,38 @@ export function ConnectedApps({ apps, serverUrl, allowConfirm }: { apps: AppRow[
           ))}
         </ul>
       )}
+      {apps.length > 0 ? (
+        <div>
+          <p className="font-medium">Try these in Claude or ChatGPT</p>
+          <p className="mt-1 text-xs text-muted-foreground">Ready-made prompts appear in your app’s prompt or slash menu once PBOS is connected. They use your real numbers and never act without your approval.</p>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {MCP_PROMPTS.map((p) => (
+              <li key={p.name} className="rounded-lg border p-2.5">
+                <p className="font-medium">{p.title}</p>
+                <p className="text-xs text-muted-foreground">{p.description}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div>
+        <p className="font-medium">Recent activity from connected apps</p>
+        {activity.length === 0 ? (
+          <p className="mt-1 text-xs text-muted-foreground">Nothing yet. When an app saves a draft or queues a change, it shows here.</p>
+        ) : (
+          <ul className="ledger mt-1" aria-label="Recent activity from connected apps">
+            {activity.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <span className="min-w-0 flex-1">{a.text}</span>
+                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant={a.status === 'pending' ? 'outline' : 'secondary'}>{a.status === 'pending' ? 'Waiting for you' : a.status === 'done' ? 'Done' : a.status}</Badge>
+                  {a.when}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { currentUser } from '@clerk/nextjs/server';
 import { ConnectedApps } from '@/components/connected-apps';
 import { confirmAllowed } from '@/lib/server/mcp-extras';
 import { listConnectedApps } from '@/lib/server/oauth-store';
+import { timeAgo } from '@/lib/format';
 import { AccountDanger } from '@/components/account-danger';
 import { PageHeader, Section } from '@/components/page-header';
 import { DemoControls, MediaKitAssistant, OfferForm, PersonaForm, ProfileForm, PublishControls } from '@/components/settings-forms';
@@ -33,6 +34,9 @@ export default async function SettingsPage() {
   const email = await accountEmail();
   const apps = await listConnectedApps(profile.id);
   const allowConfirm = await confirmAllowed(profile.id);
+  // What connected apps did lately: only the stored one-line summaries (written by PBOS), newest first.
+  const activityRes = await supabase.from('agent_actions').select('id,status,summary,created_at').eq('creator_id', profile.id).like('summary', 'From a connected app:%').order('created_at', { ascending: false }).limit(8);
+  const activity = ((activityRes.data ?? []) as Array<{ id: string; status: string; summary: string; created_at: string }>).map((r) => ({ id: r.id, status: r.status, text: r.summary.replace(/^From a connected app:\s*/, ''), when: timeAgo(r.created_at, new Date()) }));
 
   const { count, error } = await supabase
     .from('ideas')
@@ -106,7 +110,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section id="connected-apps" title="Connected apps" description="Claude, ChatGPT and other AI apps you have allowed into PBOS.">
-        <ConnectedApps apps={apps} serverUrl={`${siteUrl()}/api/mcp`} allowConfirm={allowConfirm} />
+        <ConnectedApps apps={apps} serverUrl={`${siteUrl()}/api/mcp`} allowConfirm={allowConfirm} activity={activity} />
       </Section>
 
       <Section id="demo" title="Demo data">

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getCreatorContext } from '@/lib/auth';
+import { syncCreator } from '@/lib/integrations/analytics-sync';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { IntegrationError } from '@/lib/integrations/errors';
 import { exchangeGoogleCode, getGoogleUser, GMAIL_SEND_SCOPE, missingScopes, revokeGoogleToken, YOUTUBE_SCOPES } from '@/lib/integrations/google';
@@ -14,9 +15,27 @@ import { rateLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 /** Permissions the publishing and analytics features cannot work without. */
 const REQUIRED_META = ['instagram_basic', 'instagram_content_publish', 'instagram_manage_insights', 'pages_show_list', 'pages_read_engagement'];
+
+/**
+ * Import the creator's recent posts and numbers right after they connect, so the first screen is not empty. Best effort:
+ * a slow or failing platform never blocks the redirect (the 'Sync now' button and the scheduled sync pick it up later).
+ * Returns how many posts came in, or null when nothing was imported.
+ */
+async function importFirstData(env: Parameters<typeof syncCreator>[0], creatorId: string, platform: 'youtube' | 'instagram'): Promise<number | null> {
+  try {
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000));
+    const done = syncCreator(env, creatorId, [platform]).then((r) => (r[0]?.ok ? r[0].posts : null));
+    return await Promise.race([done, timeout]);
+  } catch {
+    return null;
+  }
+}
+
+const importedQuery = (n: number | null) => (n !== null && n > 0 ? `&imported=${Math.min(Math.floor(n), 999)}` : '');
 
 function finish(request: Request, query: string) {
   // Only fixed codes go in the URL, never provider text, so a crafted link cannot show arbitrary messages.
@@ -70,7 +89,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         scopes: tokens.scopes, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, accessTokenExpiresAt: tokens.expiresAt, meta: {},
       });
       await env.events.record(creatorId, 'youtube', 'connected', { channel: channel.id });
-      return finish(request, 'connected=youtube');
+      return finish(request, `connected=youtube${importedQuery(await importFirstData(env, creatorId, 'youtube'))}`);
     }
 
     if (platform === 'gmail') {
@@ -115,7 +134,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
     await env.events.record(creatorId, 'instagram', 'connected', { account: chosen.instagram.id, candidates: candidates.length });
-    return finish(request, candidates.length > 1 ? 'connected=instagram&choose=1' : 'connected=instagram');
+    if (candidates.length > 1) return finish(request, 'connected=instagram&choose=1');
+    return finish(request, `connected=instagram${importedQuery(await importFirstData(env, creatorId, 'instagram'))}`);
   } catch (err) {
     if (err instanceof AccountAlreadyLinkedError) return finish(request, 'error=linked_elsewhere');
     if (err instanceof IntegrationError) {

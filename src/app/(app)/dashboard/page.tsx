@@ -11,6 +11,8 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { buildDailyPlan } from '@/lib/agent/daily';
+import { computeInsights } from '@/lib/agent/insights';
+import { learningLines } from '@/lib/agent/learning';
 import { composeDashboard, latestRun } from '@/lib/agent/run-view';
 import { resolveSource } from '@/lib/agent/sources';
 import { GetStarted } from '@/components/get-started';
@@ -76,6 +78,8 @@ export default async function DashboardPage() {
 
   const goal = goalSummary(profile);
   const nextQuestion = missingProfileFields(profile).find((f) => AGENT_CRITICAL_FIELDS.includes(f.field));
+  const learned = learningLines(computeInsights(data, now));
+  const noAccounts = active.size === 0;
   const hasRecords = plan.hasRecords;
   const hasFindings = view.flags.length > 0;
   const shownDraft = view.draft;
@@ -94,6 +98,16 @@ export default async function DashboardPage() {
       />
 
       <GetStarted {...checklist} />
+
+      {learned.length > 0 ? (
+        <Section id="learned" title="What PBOS has learned about you" description="Worked out from your own posts, with no AI guessing. It updates every time your numbers sync.">
+          <ul className="space-y-1.5 text-sm">
+            {learned.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
 
       <Section id="agent" title="Your agent" description="What the agent has done for you and what still needs you.">
         <div className="mb-8 grid gap-3 sm:grid-cols-3">
@@ -141,10 +155,15 @@ export default async function DashboardPage() {
 
       {!hasRecords ? (
         <EmptyState
-          title="Nothing to scan yet"
+          title={noAccounts ? 'Start by connecting your channel' : 'Nothing to scan yet'}
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild>
+              {noAccounts ? (
+                <Button asChild>
+                  <Link href="/connections">Connect YouTube or Instagram</Link>
+                </Button>
+              ) : null}
+              <Button asChild variant={noAccounts ? 'outline' : 'default'}>
                 <Link href="/ideas">Add an idea</Link>
               </Button>
               <Button asChild variant="outline">
@@ -156,7 +175,9 @@ export default async function DashboardPage() {
             </div>
           }
         >
-          PBOS only works from records you enter: ideas, posts, deals and invoices. Add a few, or load clearly-labelled demo data from Settings to see the loop work.
+          {noAccounts
+            ? 'Connect an account and PBOS imports your recent posts with their real numbers, then shows what is working. You can also add ideas, deals and invoices by hand, or load clearly-labelled demo data from Settings to see the loop work.'
+            : 'Your account is connected but no posts have come in yet. Use “Sync now” on the Connections page, or add ideas, deals and invoices by hand.'}
         </EmptyState>
       ) : !hasFindings ? (
         <EmptyState title="All checks passed">
