@@ -2,7 +2,7 @@ import { handleTokenRequest } from '@/lib/mcp/oauth';
 import { oauthStore } from '@/lib/server/oauth-store';
 import { clientIp } from '@/lib/server/http';
 import { jsonCors, preflight } from '@/lib/server/oauth-http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -22,7 +22,7 @@ async function readForm(request: Request): Promise<Record<string, unknown> | nul
 
 /** The token endpoint (RFC 6749 §3.2). Trades an approved code, or a refresh token, for a new access token. */
 export async function POST(request: Request) {
-  const rl = rateLimit(`oauth-token:${clientIp(request)}`, 60, 60_000);
+  const rl = await sharedRateLimit(`oauth-token:${clientIp(request)}`, 60, 60_000);
   if (!rl.allowed) return jsonCors({ error: 'invalid_request', error_description: 'Too many requests.' }, 429, { 'Retry-After': String(rl.retryAfterSec) });
   const form = await readForm(request);
   if (!form) return jsonCors({ error: 'invalid_request', error_description: 'Send the form fields of a token request.' }, 400);

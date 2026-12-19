@@ -4,6 +4,7 @@ import { getCreatorContext } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { founderIds } from '@/lib/founder-metrics';
 import { createCompatLlmCaller } from '@/lib/agent/openai-compat';
+import { aiBudgetToday } from '@/lib/server/ai-budget';
 import { explainAiError } from '@/lib/agent/ai-errors';
 import { aiConfig, callLlm } from '@/lib/server/ai';
 import { studioAiSettings } from '@/lib/server/studio-ai';
@@ -38,6 +39,12 @@ export async function checkAiProviders(): Promise<AiCheck> {
   } else {
     const r = await createCompatLlmCaller({ apiKey: ds.apiKey, model: ds.model, baseUrl: ds.baseUrl, timeoutMs: 20_000, jsonMode: true })(PROBE);
     rows.push({ name: /deepseek/i.test(ds.baseUrl) ? `DeepSeek (${ds.model})` : `Studio AI provider (${ds.model})`, used_by: 'Studio agent', state: r.ok ? 'working' : 'failing', note: r.ok ? 'Answered a test request.' : `${r.reason}${r.detail ? ` (${r.detail})` : ''}. ${explainAiError(r.detail) ?? ''} The Studio agent then falls back to the main AI.`.trim() });
+  }
+  const budget = await aiBudgetToday();
+  if (budget) {
+    const off = budget.cap === 0;
+    const pct = off ? 0 : Math.round((budget.used / budget.cap) * 100);
+    rows.push({ name: 'Daily AI call cap (AI_DAILY_CALL_CAP)', used_by: 'All AI features', state: off || pct < 100 ? 'working' : 'failing', note: off ? 'Turned off (0). Nothing limits total AI calls per day.' : `${budget.used} of ${budget.cap} calls used today (UTC)${pct >= 80 ? '. Close to the cap: raise AI_DAILY_CALL_CAP in Vercel if this is real traffic' : ''}.` });
   }
   // Paid media providers are not pinged (a test costs money); only whether a key is present.
   for (const [name, env, used] of [['Image: APInex', 'APINEX_KEY', 'Library images'], ['Image: OpenAI', 'OPENAI_API_KEY', 'Library images (second choice)'], ['Video: Muapi', 'MUAPI_API_KEY', 'Video tab, plan_clip']] as const) {

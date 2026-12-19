@@ -3,7 +3,7 @@ import { MAX_REQUEST_CHARS } from '@/lib/studio/edit-proposal';
 import { proposeEdit, type AssistantCode } from '@/lib/studio/assistant';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { makeStudioLlm, studioAiReady } from '@/lib/server/studio-ai';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
   if (body === null) return json({ error: 'The request body must be a small JSON object.' }, 400);
   if (typeof body.request === 'string' && body.request.length > MAX_REQUEST_CHARS * 4) return json({ error: `Keep the request under ${MAX_REQUEST_CHARS} characters.` }, 400);
 
-  const burst = rateLimit(`studio-ai:${ctx.profile.id}`, 4, 60_000);
+  const burst = await sharedRateLimit(`studio-ai:${ctx.profile.id}`, 4, 60_000);
   if (!burst.allowed) return json({ error: `Too many requests in a minute. Wait ${burst.retryAfterSec}s.` }, 429, { 'Retry-After': String(burst.retryAfterSec) });
-  const hourly = rateLimit(`studio-ai-hour:${ctx.profile.id}`, 30, 3_600_000);
+  const hourly = await sharedRateLimit(`studio-ai-hour:${ctx.profile.id}`, 30, 3_600_000);
   if (!hourly.allowed) return json({ error: 'Hourly limit reached for the Studio assistant. Try again later.' }, 429, { 'Retry-After': String(hourly.retryAfterSec) });
 
   if (!studioAiReady()) {

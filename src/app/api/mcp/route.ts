@@ -13,7 +13,7 @@ import { looksLikeAgentToken } from '@/lib/agent-token';
 import { creatorForAgentToken } from '@/lib/server/agent-tokens';
 import { creatorForAccessToken } from '@/lib/server/oauth-store';
 import { CORS, preflight } from '@/lib/server/oauth-http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { CreatorProfile } from '@/lib/types';
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const creatorId = looksLikeAgentToken(token) ? await creatorForAgentToken(token) : await creatorForAccessToken(token);
   if (!creatorId) return unauthorized();
 
-  const rl = rateLimit(`mcp:${creatorId}`, 60, 60_000);
+  const rl = await sharedRateLimit(`mcp:${creatorId}`, 60, 60_000);
   if (!rl.allowed) return NextResponse.json({ error: 'rate_limited' }, { status: 429, headers: { ...noStore, 'Retry-After': String(rl.retryAfterSec) } });
 
   let msg: unknown;

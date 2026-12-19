@@ -1,6 +1,6 @@
 import { json, clientIp, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { resolvePublicCreator } from '@/lib/server/public';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { turnstileConfig, verifyTurnstile } from '@/lib/server/turnstile';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parse, rules } from '@/lib/validation';
@@ -24,11 +24,11 @@ export async function POST(request: Request) {
   if (typeof body.website === 'string' && body.website.trim() !== '') return json({ ok: true });
 
   const ip = clientIp(request);
-  const burst = rateLimit(`contact:${ip}`, 5, 3_600_000);
+  const burst = await sharedRateLimit(`contact:${ip}`, 5, 3_600_000);
   if (!burst.allowed) {
     return json({ ok: false, error: 'Too many messages from this connection. Please try again later.' }, 429, { 'Retry-After': String(burst.retryAfterSec) });
   }
-  const global = rateLimit('contact:all', 100, 3_600_000);
+  const global = await sharedRateLimit('contact:all', 100, 3_600_000);
   if (!global.allowed) {
     return json({ ok: false, error: 'The form is receiving too many messages right now. Please try again later.' }, 429, { 'Retry-After': String(global.retryAfterSec) });
   }

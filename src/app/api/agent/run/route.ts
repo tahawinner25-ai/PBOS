@@ -10,7 +10,7 @@ import { createActionStore } from '@/lib/server/agent-log';
 import { buildRuntimeTools, dataNumbersFor } from '@/lib/server/agent-tools';
 import { loadAgentData } from '@/lib/server/data';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { checkAllowance } from '@/lib/server/allowance';
 
 export const dynamic = 'force-dynamic';
@@ -40,9 +40,9 @@ export async function POST(request: Request) {
   if (message.length < 3) return json({ error: 'Tell the agent what you need first.' }, 400);
   if (message.length > MESSAGE_MAX) return json({ error: `Keep the request under ${MESSAGE_MAX} characters.` }, 400);
 
-  const burst = rateLimit(`agent-run:${ctx.profile.id}`, 4, 60_000);
+  const burst = await sharedRateLimit(`agent-run:${ctx.profile.id}`, 4, 60_000);
   if (!burst.allowed) return json({ error: `Too many requests in a minute. Wait ${burst.retryAfterSec}s.` }, 429, { 'Retry-After': String(burst.retryAfterSec) });
-  const hourly = rateLimit(`agent-run-hour:${ctx.profile.id}`, 30, 3_600_000);
+  const hourly = await sharedRateLimit(`agent-run-hour:${ctx.profile.id}`, 30, 3_600_000);
   if (!hourly.allowed) return json({ error: 'Hourly limit reached for the agent. Try again later.' }, 429, { 'Retry-After': String(hourly.retryAfterSec) });
 
   if (!aiReady()) {

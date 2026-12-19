@@ -1,7 +1,7 @@
 import { getCreatorContext } from '@/lib/auth';
 import { priceIdForMax, stripe, stripeConfigured, StripeError } from '@/lib/server/stripe';
 import { json, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { isActiveStatus } from '@/lib/billing';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const ctx = await getCreatorContext();
   if (!ctx) return json({ error: 'unauthorized' }, 401);
   if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
-  if (!rateLimit(`billing-upgrade:${ctx.user.id}`, 3, 10 * 60_000).allowed) return json({ error: 'rate_limited', message: 'Too many tries. Wait a few minutes.' }, 429);
+  if (!(await sharedRateLimit(`billing-upgrade:${ctx.user.id}`, 3, 10 * 60_000)).allowed) return json({ error: 'rate_limited', message: 'Too many tries. Wait a few minutes.' }, 429);
   if (!stripeConfigured()) return json({ error: 'not_configured', message: 'Payments are not switched on for this deployment yet.' }, 503);
 
   const admin = createAdminClient();

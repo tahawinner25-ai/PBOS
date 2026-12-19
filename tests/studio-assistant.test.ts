@@ -134,7 +134,7 @@ test('the route checks origin and sign-in before reading the body or calling the
   assert.ok(at('sameOrigin(') > 0 && at('getCreatorContext(') > at('sameOrigin('));
   assert.ok(at('readJsonObject(') > at('getCreatorContext('));
   assert.ok(at('proposeEdit(') > at('readJsonObject('));
-  assert.ok(at('rateLimit(') > 0 && at('studioAiReady(') > 0);
+  assert.ok((at('rateLimit(') > 0 || at('sharedRateLimit(') > 0) && at('studioAiReady(') > 0);
   assert.ok(at('studioAiReady(') < at('proposeEdit('), 'missing config answers before any call');
   assert.ok(!/console\.(log|info|debug)/.test(src));
   assert.ok(!/console\.error\([^)]*(request|snapshot|body)/.test(src));
