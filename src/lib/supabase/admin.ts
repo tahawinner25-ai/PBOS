@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import { looksLikeAnonKey } from '@/lib/auth-errors';
+import { makeSkewRetryFetch } from '@/lib/supabase/retry-fetch';
 
 let warnedWrongKey = false;
 
@@ -24,5 +25,9 @@ export function createAdminClient() {
     }
     return null;
   }
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    // Vercel's clock can run slightly ahead of Supabase's (PGRST303 "JWT issued at future"); retry once.
+    global: { fetch: makeSkewRetryFetch() },
+  });
 }
