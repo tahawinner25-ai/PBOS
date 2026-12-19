@@ -29,7 +29,7 @@ export const FEATURE_IDS = Object.keys(FEATURES) as FeatureId[];
 
 /** null = no weekly or monthly cap. */
 export const LIMITS: Record<PlanId, Record<FeatureId, number | null>> = {
-  free: { agent_run: 10, image: 3, scene_picture: 6, render: 1, email_send: 3, email_search: 5, yt_search: 5, web_search: 5 },
+  free: { agent_run: 20, image: 5, scene_picture: 6, render: 1, email_send: 3, email_search: 5, yt_search: 5, web_search: 5 },
   pro: { agent_run: 150, image: 40, scene_picture: 60, render: 10, email_send: 30, email_search: 60, yt_search: 50, web_search: 50 },
   max: { agent_run: null, image: null, scene_picture: null, render: null, email_send: null, email_search: null, yt_search: null, web_search: null },
 };

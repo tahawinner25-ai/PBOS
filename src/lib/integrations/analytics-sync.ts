@@ -93,7 +93,7 @@ export async function syncYouTube(env: Env, creatorId: string): Promise<SyncSumm
 
     let videos: YouTubeVideo[] = [];
     if (channel.uploadsPlaylistId) {
-      videos = (await listRecentUploads(env.deps, token, channel.uploadsPlaylistId, 25)).filter((v) => v.privacyStatus !== 'private');
+      videos = (await listRecentUploads(env.deps, token, channel.uploadsPlaylistId, 50)).filter((v) => v.privacyStatus !== 'private');
     }
     for (const v of videos) {
       const media = (metric: string, value: number | null) => {
