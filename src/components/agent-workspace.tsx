@@ -13,6 +13,7 @@ import { approveAgentAction, dismissAgentAction, undoAgentAction } from '@/actio
 import type { FeedItem } from '@/lib/agent/activity';
 import { MESSAGE_MAX } from '@/lib/agent/request';
 import type { StoredMessage } from '@/lib/agent/chat-store';
+import type { Opening } from '@/lib/agent/opening';
 
 const EXAMPLES = [
   'Give me my daily brief: what should I do today?',
@@ -98,12 +99,13 @@ function ActionCard({ item, highlight, settle }: { item: FeedItem; highlight?: b
  * approval for appears as a card inside its reply. Approve, Dismiss and Undo are the creator's own buttons: they call
  * server actions that act on the stored row, not on anything this component holds.
  */
-export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '' }: { owner: string; aiReady: boolean; initialFeed: FeedItem[]; initialAsk?: string }) {
+export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', opening }: { owner: string; aiReady: boolean; initialFeed: FeedItem[]; initialAsk?: string; opening?: Opening }) {
   const waitingAtOpen = initialFeed.filter((x) => x.canApprove).map((x) => x.id);
   // Opening the page restores the saved conversation (or starts one). Switching tabs keeps it: it lives in the chat store.
   const chat = useChat();
   useEffect(() => {
-    openChat(owner, (waiting) => (waiting.length > 0 ? { ...GREETING, text: `${GREETING.text}\n\n${waiting.length === 1 ? 'One request is' : `${waiting.length} requests are`} still waiting for your decision from earlier:`, itemIds: waiting } : GREETING), waitingAtOpen);
+    const greeting: StoredMessage = opening ? { ...GREETING, text: opening.text } : GREETING;
+    openChat(owner, (waiting) => (waiting.length > 0 ? { ...greeting, text: `${greeting.text}\n\n${waiting.length === 1 ? 'One request is' : `${waiting.length} requests are`} still waiting for your decision from earlier:`, itemIds: waiting } : greeting), waitingAtOpen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once per page load for this creator
   }, [owner]);
   const { messages, pending, latestRun, draft: text } = chat;
@@ -188,6 +190,13 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '' }:
         </div>
 
         <div className="border-t border-border p-3">
+          {opening && opening.suggestions.length > 0 && !pending ? (
+            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Suggested next steps">
+              {opening.suggestions.map((x) => (
+                <button key={x.label} type="button" className="rounded-full border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-primary/10" onClick={() => send(x.message)}>{x.label}</button>
+              ))}
+            </div>
+          ) : null}
           {fresh && !pending ? (
             <div className="mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Example requests">
               {EXAMPLES.map((x) => (

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { UserButton } from '@clerk/nextjs';
 import { CommandPalette } from '@/components/command-palette';
+import { AskAgentButton } from '@/components/ask-agent-button';
 import { Brand } from '@/components/brand';
 import { DisplaySettings } from '@/components/display-settings';
 import { FeedbackButton } from '@/components/feedback-button';
@@ -51,6 +52,7 @@ export function AppShell({ name, niche, waiting = 0, children }: { name: string 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:py-12 lg:pb-12">
           {children}
         </main>
+        <AskAgentButton />
         <MobileNav waiting={waiting} />
       </div>
     </div>
