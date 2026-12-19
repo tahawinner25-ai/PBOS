@@ -34,10 +34,10 @@ export async function checkAiProviders(): Promise<AiCheck> {
   }
   const ds = studioAiSettings();
   if (!ds) {
-    rows.push({ name: 'DeepSeek (DEEPSEEK_API_KEY)', used_by: 'Studio agent', state: 'not_set', note: 'Not set, so the Studio agent uses the main AI.' });
+    rows.push({ name: 'Studio AI provider', used_by: 'Studio agent', state: 'not_set', note: 'Not set (or turned off), so the Studio agent uses the main AI.' });
   } else {
     const r = await createCompatLlmCaller({ apiKey: ds.apiKey, model: ds.model, baseUrl: ds.baseUrl, timeoutMs: 20_000, jsonMode: true })(PROBE);
-    rows.push({ name: `DeepSeek (${ds.model})`, used_by: 'Studio agent', state: r.ok ? 'working' : 'failing', note: r.ok ? 'Answered a test request.' : `${r.reason}${r.detail ? ` (${r.detail})` : ''}. ${explainAiError(r.detail) ?? ''} The Studio agent then falls back to the main AI.`.trim() });
+    rows.push({ name: /deepseek/i.test(ds.baseUrl) ? `DeepSeek (${ds.model})` : `Studio AI provider (${ds.model})`, used_by: 'Studio agent', state: r.ok ? 'working' : 'failing', note: r.ok ? 'Answered a test request.' : `${r.reason}${r.detail ? ` (${r.detail})` : ''}. ${explainAiError(r.detail) ?? ''} The Studio agent then falls back to the main AI.`.trim() });
   }
   // Paid media providers are not pinged (a test costs money); only whether a key is present.
   for (const [name, env, used] of [['Image: APInex', 'APINEX_KEY', 'Library images'], ['Image: OpenAI', 'OPENAI_API_KEY', 'Library images (second choice)'], ['Video: Muapi', 'MUAPI_API_KEY', 'Video tab, plan_clip']] as const) {

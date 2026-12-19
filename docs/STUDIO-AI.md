@@ -11,6 +11,8 @@ The Studio panel "Propose edits with AI (DeepSeek)" turns a typed request ("make
 | `DEEPSEEK_API_KEY` | yes | none | Server only. Without it the panel says the assistant is not set up. |
 | `DEEPSEEK_MODEL` | no | `deepseek-flash` | Model id. DeepSeek's docs list `deepseek-flash` (DeepSeek-V4.1-Flash) and `deepseek-v4-pro`. |
 | `DEEPSEEK_BASE_URL` | no | `https://api.deepseek.com` | OpenAI-compatible endpoint, https only. |
+| `STUDIO_AI_API_KEY`, `STUDIO_AI_MODEL`, `STUDIO_AI_BASE_URL` | no | none | Use another OpenAI-compatible provider for the planner instead of DeepSeek. All three are needed; they win over `DEEPSEEK_*`. Base URL must be https. |
+| `STUDIO_AI_PROVIDER` | no | none | Set to `main` to skip any dedicated provider and use the site's main AI (`AI_API_KEY`). |
 | `STUDIO_AI_DAILY_LIMIT` | no | `40` | Proposals per creator per UTC day (max 500). Counted with the existing usage table, needs `SUPABASE_SERVICE_ROLE_KEY`. |
 
 3. Redeploy. Never use a `NEXT_PUBLIC_` prefix; the key must stay on the server. Run `npm run check:secrets` before committing.
