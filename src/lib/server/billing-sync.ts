@@ -2,7 +2,7 @@ import 'server-only';
 import { PRODUCT_ID, stepCents, stepForPeriodsPaid } from '@/lib/billing';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { captureServer } from '@/lib/server/analytics';
-import { priceIdForStep, stripe } from '@/lib/server/stripe';
+import { priceIdForStep, stripe, StripeError } from '@/lib/server/stripe';
 import { MAX_PRICE_CENTS, MAX_PRODUCT_ID } from '@/lib/plans';
 
 /**
@@ -39,6 +39,12 @@ export async function syncSubscription(sub: StripeSub): Promise<string | null> {
     creatorId = (known.data as { creator_id?: string } | null)?.creator_id ?? null;
   }
   if (!creatorId) return null;
+  const before = await supabase.from('subscriptions').select('stripe_subscription_id, status').eq('creator_id', creatorId).maybeSingle();
+  const was = before.data as { stripe_subscription_id: string | null; status: string } | null;
+  if (was?.stripe_subscription_id && was.stripe_subscription_id !== sub.id && ['active', 'trialing', 'past_due'].includes(was.status) && ['active', 'trialing', 'past_due'].includes(sub.status)) {
+    // Two live subscriptions for one creator: the table can hold only one. Surface it so it can be refunded and cancelled by hand.
+    console.error('[billing] creator has a second live subscription:', creatorId, was.stripe_subscription_id, sub.id);
+  }
   const end = sub.current_period_end ?? sub.items.data[0]?.current_period_end;
   const { error } = await supabase.from('subscriptions').upsert({
     creator_id: creatorId, stripe_customer_id: sub.customer, stripe_subscription_id: sub.id, status: sub.status, plan: planOfSub(sub),
@@ -89,7 +95,19 @@ export async function onPaymentFailed(invoice: Invoice): Promise<void> {
   if (creatorId) await captureServer('payment_failed', creatorId, { status: sub.status });
 }
 
-export async function onSubscriptionChanged(sub: StripeSub): Promise<void> {
-  const creatorId = await syncSubscription(sub);
-  if (creatorId && sub.status === 'canceled') await captureServer('subscription_canceled', creatorId, {});
+/**
+ * Subscription events can arrive late or out of order, so the payload is not trusted for the state: the subscription is read
+ * again from Stripe and that is what gets stored. Only if Stripe cannot be reached for it (for example the subscription is gone)
+ * does the payload decide, and only for a delete, where the answer is known.
+ */
+export async function onSubscriptionChanged(sub: StripeSub, deleted = false): Promise<void> {
+  let current: StripeSub = sub;
+  try {
+    current = await stripe<StripeSub>('GET', `/subscriptions/${sub.id}`);
+  } catch (e) {
+    if (!(deleted && e instanceof StripeError && e.status === 404)) throw e;
+    current = { ...sub, status: 'canceled' };
+  }
+  const creatorId = await syncSubscription(current);
+  if (creatorId && current.status === 'canceled') await captureServer('subscription_canceled', creatorId, {});
 }

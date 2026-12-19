@@ -10,14 +10,14 @@ import type { McpDeps, McpTool } from './protocol';
  *   change  never runs. It becomes a pending approval card the creator presses Approve on inside PBOS.
  * Nothing that searches the web or mail, spends money, renders or generates media is offered.
  */
-export const MCP_READ = ['get_overview', 'list_records', 'get_record', 'get_usage', 'get_insights'] as const;
+export const MCP_READ = ['get_overview', 'list_records', 'get_record', 'get_usage', 'get_insights', 'get_connections'] as const;
 export const MCP_CREATE = ['create_idea', 'write_script', 'add_hook_variants', 'write_draft', 'add_deal', 'add_invoice', 'plan_video', 'plan_edit', 'plan_clip', 'queue_studio_order'] as const;
 export const MCP_CHANGE = ['move_deal', 'set_invoice_status', 'set_idea_status', 'schedule_idea', 'update_idea', 'update_deal', 'send_email', 'publish_post'] as const;
 export const MCP_TOOL_NAMES: readonly string[] = [...MCP_READ, ...MCP_CREATE, ...MCP_CHANGE];
 
 /** Plain names shown in the connected app's tool list (the machine name stays the identifier). */
 export const TOOL_TITLES: Record<string, string> = {
-  get_overview: 'Workspace overview', list_records: 'List records', get_record: 'Open a record', get_usage: 'Plan usage', get_insights: 'What is working',
+  get_overview: 'Workspace overview', list_records: 'List records', get_record: 'Open a record', get_usage: 'Plan usage', get_insights: 'What is working', get_connections: 'Connected accounts',
   create_idea: 'Save an idea', write_script: 'Write a script', add_hook_variants: 'Add hook variants', write_draft: 'Save a draft', add_deal: 'Add a deal', add_invoice: 'Add an invoice',
   plan_video: 'Plan a video', plan_edit: 'Plan an edit', plan_clip: 'Plan a clip', queue_studio_order: 'Queue a Studio order',
   move_deal: 'Move a deal (needs approval)', set_invoice_status: 'Change invoice status (needs approval)', set_idea_status: 'Change idea status (needs approval)',
