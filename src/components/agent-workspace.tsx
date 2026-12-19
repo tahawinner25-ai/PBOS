@@ -15,6 +15,9 @@ import { MESSAGE_MAX } from '@/lib/agent/request';
 import type { StoredMessage } from '@/lib/agent/chat-store';
 
 const EXAMPLES = [
+  'Give me my daily brief: what should I do today?',
+  'What is working in my posts, and what should I make more of?',
+  'Which deals or invoices need a follow-up, with drafts?',
   'Plan my next week of content from my ideas.',
   'Write a script for my newest idea that has none.',
   'Email the contact on the deal that has sat longest with a short follow-up.',

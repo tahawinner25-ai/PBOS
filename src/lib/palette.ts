@@ -7,7 +7,7 @@ const EXTRA: Array<Omit<PaletteItem, 'group'>> = [
   { href: '/ideas', label: 'Add an idea', keywords: 'new idea hook script' },
   { href: '/agent', label: 'Ask the agent', keywords: 'chat assistant help brief plan' },
   { href: '/connections', label: 'Connect YouTube or Instagram', keywords: 'link account import sync' },
-  { href: '/settings#connected-apps', label: 'Connect Claude or ChatGPT', keywords: 'mcp connector connected apps' },
+  { href: '/settings#connected-apps', label: 'Connect Claude or ChatGPT', keywords: 'mcp connector connected apps token agent api' },
   { href: '/preview/media-kit', label: 'Media kit preview', keywords: 'public page brands' },
   { href: '/billing', label: 'Upgrade or manage your plan', keywords: 'pro max subscription invoice payment' },
 ];

@@ -9,6 +9,8 @@ import { buildRuntimeTools, dataNumbersFor } from '@/lib/server/agent-tools';
 import { buildExtras } from '@/lib/server/mcp-extras';
 import { createActionStore } from '@/lib/server/agent-log';
 import { runAsCreator } from '@/lib/headless-context';
+import { looksLikeAgentToken } from '@/lib/agent-token';
+import { creatorForAgentToken } from '@/lib/server/agent-tokens';
 import { creatorForAccessToken } from '@/lib/server/oauth-store';
 import { CORS, preflight } from '@/lib/server/oauth-http';
 import { rateLimit } from '@/lib/server/rate-limit';
@@ -34,9 +36,10 @@ function unauthorized() {
 /** The MCP endpoint (streamable HTTP, JSON replies). One JSON-RPC message per POST. */
 export async function POST(request: Request) {
   const auth = request.headers.get('authorization') ?? '';
-  const token = /^Bearer\s+(pbos_at_[A-Za-z0-9_-]{20,200})$/.exec(auth)?.[1];
+  // Two kinds of key: an OAuth access token (Claude, ChatGPT) or a personal access token (scripts and headless agents). Same powers.
+  const token = /^Bearer\s+(pbos_(?:at|pat)_[A-Za-z0-9_-]{20,200})$/.exec(auth)?.[1];
   if (!token) return unauthorized();
-  const creatorId = await creatorForAccessToken(token);
+  const creatorId = looksLikeAgentToken(token) ? await creatorForAgentToken(token) : await creatorForAccessToken(token);
   if (!creatorId) return unauthorized();
 
   const rl = rateLimit(`mcp:${creatorId}`, 60, 60_000);

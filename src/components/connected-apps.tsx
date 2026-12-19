@@ -1,20 +1,24 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { disconnectApp, setAllowConfirm } from '@/actions/connected-apps';
+import { createToken, disconnectApp, revokeToken, setAllowConfirm } from '@/actions/connected-apps';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { MCP_PROMPTS } from '@/lib/mcp/prompts';
 
 export type ActivityRow = { id: string; status: string; text: string; when: string };
+export type TokenRow = { id: string; name: string; expires: string; lastUsed: string | null };
 export type AppRow = { clientId: string; name: string; connectedAt: string; lastUsedAt: string | null };
 
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 10);
 
-export function ConnectedApps({ apps, serverUrl, allowConfirm, activity = [] }: { apps: AppRow[]; serverUrl: string; allowConfirm: boolean; activity?: ActivityRow[] }) {
+export function ConnectedApps({ apps, serverUrl, allowConfirm, activity = [], tokens = [] }: { apps: AppRow[]; serverUrl: string; allowConfirm: boolean; activity?: ActivityRow[]; tokens?: TokenRow[] }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
+  const [tokenName, setTokenName] = useState('');
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(serverUrl); setCopied(true); } catch { setCopied(false); }
   };
@@ -68,6 +72,47 @@ export function ConnectedApps({ apps, serverUrl, allowConfirm, activity = [] }: 
           </ul>
         </div>
       ) : null}
+      <div>
+        <p className="font-medium">Access tokens for scripts and AI agents</p>
+        <p className="mt-1 text-xs text-muted-foreground">For tools that cannot do the browser sign-in (Claude Code, scripts, other agents). A token can do exactly what a connected app can: read your workspace and make private drafts; changes, emails and posts still wait for your Approve. Tokens last 90 days, you can have 5, and you can revoke one any time.</p>
+        <form
+          className="mt-2 flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const r = await createToken(tokenName);
+              if (r.ok) { setFresh(r.token); setTokenName(''); setError(null); setTokenCopied(false); } else setError(r.error);
+            });
+          }}
+        >
+          <input value={tokenName} onChange={(e) => setTokenName(e.target.value)} maxLength={60} placeholder="Name, e.g. Claude Code on my laptop" aria-label="Token name" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-1.5 text-sm" />
+          <Button type="submit" size="sm" disabled={pending || tokenName.trim().length === 0}>Create token</Button>
+        </form>
+        {fresh ? (
+          <div role="status" className="mt-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+            <p className="font-medium">Copy this token now. It is shown only once.</p>
+            <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-xs">{fresh}</code>
+            <div className="mt-2 flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(fresh); setTokenCopied(true); } catch { setTokenCopied(false); } }}>{tokenCopied ? 'Copied' : 'Copy token'}</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setFresh(null)}>I saved it</Button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Use it as <code>Authorization: Bearer …</code> against the server address above. Keep it private like a password.</p>
+          </div>
+        ) : null}
+        {tokens.length > 0 ? (
+          <ul className="ledger mt-2" aria-label="Access tokens">
+            {tokens.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span>
+                  <span className="font-medium">{t.name}</span>
+                  <span className="block text-xs text-muted-foreground">Expires {t.expires}{t.lastUsed ? `, last used ${t.lastUsed}` : ', not used yet'}</span>
+                </span>
+                <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => start(async () => { const r = await revokeToken(t.id); setError(r.ok ? null : r.error); })}>Revoke</Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <div>
         <p className="font-medium">Recent activity from connected apps</p>
         {activity.length === 0 ? (
