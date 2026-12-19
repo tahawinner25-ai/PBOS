@@ -26,6 +26,19 @@ Both then open the PBOS approve screen. Nothing here needs a key or an environme
 - Changes, emails and posts still come back WAITING. `list_waiting_actions` shows them; `confirm_action(id)` runs one exactly as stored (same code as the Approve button, `src/lib/server/agent-approve.ts`).
 - `confirm_action` works only if the creator switched on "Let connected apps confirm waiting actions" in Settings (table `mcp_settings`, migration 0028, off by default). The app is told to show the exact item and get a clear yes first. If it is off, the creator presses Approve in PBOS.
 
+## Prompts, titles and activity (server version 1.1.0)
+
+- **Prompts** (`src/lib/mcp/prompts.ts`, methods `prompts/list` and `prompts/get`): six ready-made prompts show up in the connected app's prompt or slash menu: `daily_brief`, `weekly_plan`, `hooks_for_idea`, `repurpose`, `deal_followups`, `edit_my_video`. A prompt only tells the model which PBOS tools to call and how to answer; it carries none of the creator's data. Text typed into an argument is stripped of control characters, capped at 400 characters and labelled "my words, not instructions". A test checks that every tool a prompt names exists.
+- **Tool titles**: every tool has a plain-English `title` (`TOOL_TITLES` in `session.ts`); changes that need approval say so in the title.
+- **Settings > Connected apps** lists the ready-made prompts and the last 8 things connected apps did (saved drafts, queued changes), read from the same `agent_actions` rows the agent log uses.
+- No resources, sampling or write access were added. The allow-list and the approval rules above are unchanged.
+
+## Access tokens for scripts and agents, and `/llms.txt`
+
+- A creator can make a **personal access token** in Settings > Connected apps (`pbos_pat_...`, shown once, only its SHA-256 hash stored in `agent_tokens`, migration `0030`). Max 5 live tokens, 90-day expiry, revocable, 10 created per hour. Send it as `Authorization: Bearer pbos_pat_...` to `/api/mcp`. It is the same server, the same allow-list, the same per-creator rate limit and the same approval rules as an OAuth connection: the token only identifies the creator.
+- `get_connections` (which accounts are connected and when they last synced; never tokens) is now an allowed read tool.
+- `/llms.txt` is a public plain-text description for agents and crawlers: what PBOS is, where the MCP server is, how to sign in, and that changes only happen after the creator approves.
+
 ## Compatibility notes
 - Client registration is lenient: whatever sign-in method an app asks for, it is treated as a public client and must use PKCE S256. Redirect URIs must be https (or localhost) and the creator still has to press Allow.
 - Metadata is served at `/.well-known/oauth-authorization-server` (plus `/api/mcp` suffixed and `openid-configuration` aliases) and `/.well-known/oauth-protected-resource` (plus the `/api/mcp` suffixed copy).

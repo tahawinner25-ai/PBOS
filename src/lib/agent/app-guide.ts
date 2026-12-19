@@ -1,0 +1,26 @@
+/**
+ * Where things are in PBOS, so the agent can answer "how do I...?" with the exact page. Plain data: the prompt prints it,
+ * and a test checks every path is a real page, so the agent never points the creator at a page that does not exist.
+ */
+export type GuideEntry = { path: string; page: string; does: string };
+
+export const APP_GUIDE: GuideEntry[] = [
+  { path: '/dashboard', page: 'Dashboard', does: 'Today: what PBOS learned from your posts, flags from your records, recommendations and one draft.' },
+  { path: '/agent', page: 'Agent', does: 'This chat, the cards waiting for Allow or Deny, a goal for background work, and repeating tasks.' },
+  { path: '/ideas', page: 'Ideation', does: 'Add ideas, write hooks and scripts, schedule an idea.' },
+  { path: '/library', page: 'AI images', does: 'Make pictures with AI and keep your uploads (images and videos).' },
+  { path: '/video', page: 'Video', does: 'Turn a plan into a short video in the browser, or generate an AI clip.' },
+  { path: '/studio', page: 'Studio', does: 'The video editor: cuts, captions, looks, audio, text and shapes, with its own edit assistant. Videos stay in your browser.' },
+  { path: '/ads', page: 'Ad drafts', does: 'Write ad copy drafts. Nothing is submitted to an ad platform.' },
+  { path: '/publish', page: 'Posting', does: 'Draft, approve, schedule and send posts to YouTube and Instagram.' },
+  { path: '/analytics', page: 'Analytics', does: 'Your real numbers from connected accounts, and numbers you log by hand.' },
+  { path: '/deals', page: 'Deals', does: 'Brand deals by stage, with follow-up reminders.' },
+  { path: '/revenue', page: 'Revenue', does: 'Invoices and payments you track, and sending one through your own Stripe.' },
+  { path: '/connections', page: 'Connections', does: 'Connect YouTube, Instagram and Gmail, sync numbers, disconnect.' },
+  { path: '/billing', page: 'Billing', does: 'Your plan (Free, Pro, Max), what you have used, payment method, cancel.' },
+  { path: '/settings', page: 'Settings', does: 'Your profile and voice, media kit, connected AI apps and access tokens, demo data, delete account.' },
+];
+
+export function appGuideText(): string {
+  return APP_GUIDE.map((e) => `- ${e.page} (${e.path}): ${e.does}`).join('\n');
+}

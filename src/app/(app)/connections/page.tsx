@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 /** Columns the signed-in role may read. Token columns are not granted, so selecting them would fail by design. */
 const SAFE_COLUMNS = 'id, platform, external_account_id, display_name, username, avatar_url, scopes, status, last_error, access_token_expires_at, meta, connected_at, last_refreshed_at, last_synced_at';
 
-export default async function ConnectionsPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ error?: string; connected?: string; choose?: string }> }) {
+export default async function ConnectionsPage({ searchParams: searchParamsPromise }: { searchParams: Promise<{ error?: string; connected?: string; choose?: string; imported?: string }> }) {
   const searchParams = await searchParamsPromise;
   const ctx = await requireCreator();
   if (!ctx) return null;
@@ -40,6 +40,7 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
   const setup = loadIntegrations();
   const apps = platformsConfigured();
   const err = connectError(searchParams.error);
+  const imported = Math.max(0, Math.min(999, Number.parseInt(searchParams.imported ?? '', 10) || 0));
   const connectedLabel = searchParams.connected ? CONNECTED_LABEL[searchParams.connected] : undefined;
 
   return (
@@ -52,7 +53,11 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
       {err ? <Alert variant="destructive" title={err.title} className="mb-6">{err.hint}</Alert> : null}
       {connectedLabel ? (
         <Alert variant="success" title={connectedLabel} className="mb-6">
-          {searchParams.connected === 'gmail' ? 'Ask the agent to draft an email: it appears as an approval card with the exact text, and goes out only when you press Approve.' : 'Use “Sync now” to pull your first numbers. They also refresh automatically.'}
+          {searchParams.connected === 'gmail'
+            ? 'Ask the agent to draft an email: it appears as an approval card with the exact text, and goes out only when you press Approve.'
+            : imported > 0
+              ? `Imported ${imported} recent ${imported === 1 ? 'post' : 'posts'} with their numbers. Open Today to see what PBOS learned from them. They refresh automatically.`
+              : 'Use “Sync now” to pull your first numbers. They also refresh automatically.'}
         </Alert>
       ) : null}
 

@@ -22,15 +22,15 @@ test('every plan defines every feature, and higher plans never get less', () => 
     assert.equal(max, null, `${f} max is unlimited`);
     assert.ok(FEATURES[f].provider && FEATURES[f].bucket);
   }
-  assert.equal(LIMITS.free.image, 3);
+  assert.equal(LIMITS.free.image, 5);
 });
 
 test('judge allows below the limit and refuses at it with a plain message', () => {
   const now = new Date('2026-11-12T10:00:00Z');
-  assert.equal(judge('free', 'image', 2, now).allowed, true);
-  const v = judge('free', 'image', 3, now);
+  assert.equal(judge('free', 'image', 4, now).allowed, true);
+  const v = judge('free', 'image', 5, now);
   assert.equal(v.allowed, false);
-  if (!v.allowed) { assert.match(v.message, /all 3 images on the Free plan this week/); assert.match(v.message, /Monday 16 November|Monday, 16 November|16 November/); assert.match(v.message, /Pro/); }
+  if (!v.allowed) { assert.match(v.message, /all 5 images on the Free plan this week/); assert.match(v.message, /Monday 16 November|Monday, 16 November|16 November/); assert.match(v.message, /Pro/); }
   assert.equal(judge('max', 'agent_run', 1_000_000, now).allowed, true);
   const p = judge('pro', 'agent_run', 150, now);
   assert.equal(p.allowed, false);
