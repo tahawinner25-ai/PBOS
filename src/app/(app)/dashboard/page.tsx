@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { buildDailyPlan } from '@/lib/agent/daily';
 import { computeInsights } from '@/lib/agent/insights';
 import { learningLines } from '@/lib/agent/learning';
+import { buildOpening } from '@/lib/agent/opening';
 import { composeDashboard, latestRun } from '@/lib/agent/run-view';
 import { resolveSource } from '@/lib/agent/sources';
 import { GetStarted } from '@/components/get-started';
@@ -78,7 +79,9 @@ export default async function DashboardPage() {
 
   const goal = goalSummary(profile);
   const nextQuestion = missingProfileFields(profile).find((f) => AGENT_CRITICAL_FIELDS.includes(f.field));
-  const learned = learningLines(computeInsights(data, now));
+  const insights = computeInsights(data, now);
+  const learned = learningLines(insights);
+  const opening = buildOpening({ name: profile.name, insights, connected: { youtube: active.has('youtube'), instagram: active.has('instagram'), gmail: active.has('gmail') }, ideas: data.ideas.length, hasNiche: Boolean(profile.niche) });
   const noAccounts = active.size === 0;
   const hasRecords = plan.hasRecords;
   const hasFindings = view.flags.length > 0;
@@ -96,6 +99,21 @@ export default async function DashboardPage() {
         }
         actions={<RunLoopButton creatorId={profile.id} hasRun={Boolean(run)} />}
       />
+
+      <section aria-labelledby="agent-says" className="mb-8 rounded-xl border border-primary/30 bg-primary/5 p-5">
+        <h2 id="agent-says" className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Your agent</h2>
+        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{opening.text.split('\n\n').slice(1, -1).join('\n\n')}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {opening.suggestions.slice(0, 3).map((x) => (
+            <Button key={x.label} asChild size="sm" variant="outline">
+              <Link href={`/agent?ask=${encodeURIComponent(x.message)}`}>{x.label}</Link>
+            </Button>
+          ))}
+          <Button asChild size="sm">
+            <Link href="/agent">Talk to your agent</Link>
+          </Button>
+        </div>
+      </section>
 
       <GetStarted {...checklist} />
 

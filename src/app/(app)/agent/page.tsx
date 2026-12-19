@@ -10,6 +10,8 @@ import { RunLoopButton } from '@/components/run-loop-button';
 import { Badge } from '@/components/ui/badge';
 import { toFeedItem } from '@/lib/agent/activity';
 import { buildDailyPlan } from '@/lib/agent/daily';
+import { computeInsights } from '@/lib/agent/insights';
+import { buildOpening } from '@/lib/agent/opening';
 import { requireCreator } from '@/lib/auth';
 import { describeBeat } from '@/lib/heartbeat';
 import { lastBeat } from '@/lib/server/heartbeat';
@@ -46,13 +48,16 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
   const ctx = await requireCreator();
   if (!ctx) return null;
   const { profile, supabase } = ctx;
-  const [data, actions, ap, runs, taskRows] = await Promise.all([
+  const [data, actions, ap, runs, taskRows, connRes] = await Promise.all([
     loadAgentData(supabase, profile),
     loadActions(supabase, profile.id, 40),
     supabase.from('agent_autopilot').select('goal, level, paused').eq('creator_id', profile.id).maybeSingle(),
     supabase.from('agent_autopilot_runs').select('id, status, report, made, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(7),
     supabase.from('agent_tasks').select('id, instruction, repeat, status, run_hour, next_run_at, last_run_at, last_status, last_report, last_made').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(20),
+    supabase.from('social_connections').select('platform,status').eq('creator_id', profile.id),
   ]);
+  const live = new Set(((connRes.data ?? []) as Array<{ platform: string; status: string }>).filter((r) => r.status === 'active').map((r) => r.platform));
+  const opening = buildOpening({ name: profile.name, insights: computeInsights(data, new Date()), connected: { youtube: live.has('youtube'), instagram: live.has('instagram'), gmail: live.has('gmail') }, ideas: data.ideas.length, hasNiche: Boolean(profile.niche) });
   const autopilot = (ap.data as { goal: string; level: string; paused: boolean } | null) ?? { goal: '', level: 'off', paused: false };
   const plan = buildDailyPlan(data, new Date());
   const admin = createAdminClient();
@@ -62,11 +67,11 @@ export default async function AgentPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title="Agent"
-        description="Chat with your operator inside PBOS. Say what you need; it reads your workspace, makes the drafts, ideas, images and ad copy, and lines up emails and posts for you to allow or deny."
+        description="Your main guide in PBOS. Say what you need; it reads your workspace, makes the drafts, ideas, images and ad copy, and lines up emails and posts for you to allow or deny."
         actions={<RunLoopButton creatorId={profile.id} hasRun={false} />}
       />
 
-      <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} initialAsk={ask} /></div>
+      <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} initialAsk={ask} opening={opening} /></div>
 
       <div className="mb-10">
         <Section title="Goal and background work" description="Set a goal and let the agent prepare work for you while you are away. You stay in control: it only prepares, you approve.">
