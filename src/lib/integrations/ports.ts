@@ -100,7 +100,7 @@ export type SyncedPostRow = {
   shares: number | null;
   saves: number | null;
   external_id: string;
-  external_url: string | null;
+  source: 'youtube' | 'instagram' | 'tiktok_csv';
   source: 'youtube' | 'instagram';
 };
 
