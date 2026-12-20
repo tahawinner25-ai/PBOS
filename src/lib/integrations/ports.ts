@@ -90,7 +90,7 @@ export type PointRow = {
 };
 
 export type SyncedPostRow = {
-  platform: 'YouTube' | 'Instagram';
+  platform: 'YouTube' | 'Instagram' | 'TikTok';
   format: string | null;
   title: string | null;
   published_at: string | null;
@@ -101,7 +101,7 @@ export type SyncedPostRow = {
   saves: number | null;
   external_id: string;
   external_url: string | null;
-  source: 'youtube' | 'instagram';
+  source: 'youtube' | 'instagram' | 'tiktok_csv';
 };
 
 export interface AnalyticsStore {
