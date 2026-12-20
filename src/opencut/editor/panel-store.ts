@@ -41,8 +41,10 @@ export const usePanelStore = create<PanelState>()(
 		}),
 		{
 			name: "panel-sizes",
-			version: 2,
-			migrate: (persistedState) => {
+			version: 3,
+			migrate: (persistedState, fromVersion) => {
+				// v3: wider assistant, taller preview. Saved v2 sizes made the assistant too narrow, so reset once.
+				if (fromVersion < 3) return { panels: { ...PANEL_CONFIG.panels } };
 				const state = persistedState as
 					| {
 							panels?: Partial<PanelSizes> | null;

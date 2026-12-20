@@ -227,8 +227,8 @@ function EditorLayout({ library, plan, planRequested }: { library: LibraryVideo[
 				>
 					<ResizablePanel
 						defaultSize={panels.tools}
-						minSize={15}
-						maxSize={40}
+						minSize={14}
+						maxSize={35}
 						className="min-w-0"
 					>
 						<AssetsPanel />
@@ -251,9 +251,9 @@ function EditorLayout({ library, plan, planRequested }: { library: LibraryVideo[
 					<ResizableHandle withHandle />
 
 					<ResizablePanel
-						defaultSize={Math.max(panels.properties, 28)}
-						minSize={22}
-						maxSize={45}
+						defaultSize={Math.max(panels.properties, 34)}
+						minSize={28}
+						maxSize={55}
 						className="min-w-0"
 					>
 						<div className="flex size-full min-h-0 flex-col">

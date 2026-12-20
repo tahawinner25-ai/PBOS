@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/page-header';
 import { StudioBackupPanel } from '@/components/studio-backup-panel';
 import { StudioSlot } from '@/components/studio-host';
 import { requireCreator } from '@/lib/auth';
@@ -42,11 +41,11 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader
-        title="Studio"
-        description="Import your videos and tell the assistant what you want, or edit by hand on the timeline. Your footage stays in this browser while you edit."
-      />
-      <div className="h-[calc(100dvh-13rem)] min-h-[600px] max-md:h-[calc(100dvh-17rem)] max-md:min-h-[460px]">
+      <div data-wide-page className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Studio</h1>
+        <p className="text-sm text-muted-foreground">Import videos, tell the assistant what you want, or edit by hand. Your footage stays in this browser.</p>
+      </div>
+      <div className="h-[calc(100dvh-7rem)] min-h-[620px] max-md:h-[calc(100dvh-15rem)] max-md:min-h-[460px]">
         <StudioSlot library={library} plan={plan} planRequested={Boolean(planId)} />
       </div>
       <StudioBackupPanel />

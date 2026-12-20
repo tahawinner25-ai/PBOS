@@ -49,7 +49,7 @@ export function AppShell({ name, niche, waiting = 0, children }: { name: string 
           </div>
           <div className="h-3" />
         </div>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:py-12 lg:pb-12">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-10 lg:py-12 lg:pb-12 [&:has([data-wide-page])]:max-w-none [&:has([data-wide-page])]:lg:px-4 [&:has([data-wide-page])]:lg:py-4">
           {children}
         </main>
         <AskAgentButton />
