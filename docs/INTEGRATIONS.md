@@ -160,3 +160,15 @@ Two ways to call them:
 | Instagram post stays "scheduled" | Nothing is calling `/api/cron/publish`. Check the GitHub workflow and its two secrets. |
 | Post in "needs review" | PBOS could not tell whether it went out. Check the account, then mark it posted or queue it again. |
 | Meta says the account cannot publish | It is not a Business or Creator account, or is not linked to a Page. |
+
+## TikTok (file import, not a live connection)
+
+TikTok only lets approved apps read an account, and PBOS has not been through TikTok's app review. Until it has, numbers come from a file:
+the creator downloads their video table from TikTok Studio (Analytics, Content, Download data) and uploads the CSV on Connections.
+
+- Parser: `src/lib/integrations/tiktok-csv.ts` (pure, tested in `tests/tiktok-csv.test.ts`). Columns are found by name, not position. A column
+  that is missing stays empty; rows with no readable date or views are skipped and counted. Nothing is estimated.
+- Action: `src/actions/tiktok.ts` (signed-in, 10 imports/hour, 1 MB, 2000 rows). The file is read in memory and not stored.
+- Storage: posts with `source = 'tiktok_csv'`, written by `upsert_synced_posts` (migration 0032). The `external_id` is the TikTok video id when the file
+  has a link, otherwise date plus title, so a newer export updates the same posts. Hand-edited titles and formats are never overwritten.
+- A live connection (OAuth, scheduled sync) needs a TikTok developer app with the Login Kit and Display API approved. Not built.

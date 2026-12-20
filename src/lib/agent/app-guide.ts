@@ -16,7 +16,7 @@ export const APP_GUIDE: GuideEntry[] = [
   { path: '/analytics', page: 'Analytics', does: 'Your real numbers from connected accounts, and numbers you log by hand.' },
   { path: '/deals', page: 'Deals', does: 'Brand deals by stage, with follow-up reminders.' },
   { path: '/revenue', page: 'Revenue', does: 'Invoices and payments you track, and sending one through your own Stripe.' },
-  { path: '/connections', page: 'Connections', does: 'Connect YouTube, Instagram and Gmail, sync numbers, disconnect.' },
+  { path: '/connections', page: 'Connections', does: 'Connect YouTube, Instagram and Gmail, sync numbers, disconnect. TikTok has no live connection yet; numbers come from uploading the TikTok Studio data file (CSV) here.' },
   { path: '/billing', page: 'Billing', does: 'Your plan (Free, Pro, Max), what you have used, payment method, cancel.' },
   { path: '/settings', page: 'Settings', does: 'Your profile and voice, media kit, connected AI apps and access tokens, demo data, delete account.' },
 ];
