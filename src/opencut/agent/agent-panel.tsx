@@ -599,8 +599,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			<ProposalPanel host={host} />
 
 			{orders.length > 0 ? (
-				<div className="border-t px-3 py-2 text-xs">
-					<p className="font-medium">Work orders from your agent ({orders.length})</p>
+				<details className="border-t px-3 py-2 text-xs">
+					<summary className="cursor-pointer font-medium">Work orders from your agent ({orders.length})</summary>
 					<ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
 						{orders.map((o) => (
 							<li key={o.id} className="flex items-center justify-between gap-2">
@@ -611,7 +611,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						))}
 					</ul>
 					<p className="text-muted-foreground mt-1">Run sends the order to the assistant like a message. It shows a plan first and changes nothing until you press Apply.</p>
-				</div>
+				</details>
 			) : null}
 
 			{library.length > 0 ? (
