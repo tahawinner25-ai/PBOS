@@ -14,6 +14,7 @@ export function failureDetail(status: number, body: { error?: { type?: string; m
 /** A specific explanation for an http_error, or null when the detail says nothing more than "an error". */
 export function explainAiError(detail: string | undefined): string | null {
   if (!detail) return null;
+  if (/daily_ai_budget/.test(detail)) return 'PBOS has reached its daily AI limit, which keeps costs under control. It resets at midnight UTC. The owner can raise AI_DAILY_CALL_CAP in Vercel.';
   if (/credit_balance/.test(detail)) return 'The AI account has no credit or free quota left (no credit left). Wait for the quota to reset, or use another key, then try again.';
   if (/^401\b|authentication_error/.test(detail)) return 'The AI provider rejected the API key. Create a new key and update AI_API_KEY (or ANTHROPIC_API_KEY) in Vercel.';
   if (/^403\b|permission_error/.test(detail)) return 'This AI key is not allowed to use that model. Check the key’s permissions with the provider.';

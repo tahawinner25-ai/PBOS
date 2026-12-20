@@ -120,3 +120,9 @@ Use two test accounts, A and B, and your deployed URL as `$SITE`. Expected resul
 | Delete a test account | files, rows and the sign-in account gone; `/data-deletion?code=...` reports it |
 
 Record each result here with the date. Until then rule 20 stays **NOT RUN**.
+
+
+## Shared rate limiting and the daily AI cap
+
+- `rateLimit` (in memory) is per server instance. `sharedRateLimit` (migration `0031`, table `rate_limits`, function `rate_limit_hit`, service role only) keeps one counter per key for all instances. It runs the in-memory check first and falls back to it if the database cannot be reached. It is used for public endpoints (contact, client errors, OAuth registration and token), the hourly and per-minute caps on the agent, Studio assistant, generator and MCP, and the billing endpoints. The many small per-user action limits stay in memory.
+- `AI_DAILY_CALL_CAP` (default 4000, 0 = off) caps AI calls per UTC day across the whole platform. Every AI call goes through it (`callLlm`, the agent's tool caller, the Studio planner). At the cap the AI features answer "PBOS has reached its daily AI limit" and the founder check at `/founder` shows the usage. This protects the AI bill from loops and abuse; raise it if the traffic is real.

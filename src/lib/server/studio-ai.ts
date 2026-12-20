@@ -4,6 +4,7 @@ import type { LlmCall } from '@/lib/agent/llm';
 import { studioAiSettings } from '@/lib/studio/ai-settings';
 import { withFallback, type FallbackMemory } from '@/lib/studio/llm-fallback';
 import { aiReady, callLlm } from '@/lib/server/ai';
+import { withBudget } from '@/lib/server/ai-budget';
 
 const memory: FallbackMemory = { skipPrimaryUntil: 0 };
 
@@ -22,5 +23,5 @@ export function makeStudioLlm(env: Record<string, string | undefined> = process.
   const primary: LlmCall = s
     ? createCompatLlmCaller({ apiKey: s.apiKey, model: s.model, baseUrl: s.baseUrl, timeoutMs: 55_000, jsonMode: true, fetchImpl })
     : async () => ({ ok: false, reason: 'not_configured' });
-  return withFallback(primary, main, memory);
+  return withFallback(withBudget(primary), main, memory);
 }

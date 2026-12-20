@@ -2,7 +2,7 @@ import { getCreatorContext } from '@/lib/auth';
 import { stripe, stripeConfigured, StripeError } from '@/lib/server/stripe';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { json, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const ctx = await getCreatorContext();
   if (!ctx) return json({ error: 'unauthorized' }, 401);
   if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
-  if (!rateLimit(`billing-portal:${ctx.user.id}`, 10, 10 * 60_000).allowed) return json({ error: 'rate_limited', message: 'Too many tries. Wait a few minutes.' }, 429);
+  if (!(await sharedRateLimit(`billing-portal:${ctx.user.id}`, 10, 10 * 60_000)).allowed) return json({ error: 'rate_limited', message: 'Too many tries. Wait a few minutes.' }, 429);
   if (!stripeConfigured()) return json({ error: 'not_configured', message: 'Payments are not switched on for this deployment yet.' }, 503);
   // The customer id is not readable by the signed-in role, so it is read with the server key, for this creator only.
   const db = createAdminClient();

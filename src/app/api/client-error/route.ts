@@ -1,6 +1,6 @@
 import { json, clientIp, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { reportError } from '@/lib/server/error-report';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -11,9 +11,9 @@ export const runtime = 'nodejs';
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return json({ ok: false }, 403);
-  const burst = rateLimit(`client-error:${clientIp(request)}`, 10, 60_000);
+  const burst = await sharedRateLimit(`client-error:${clientIp(request)}`, 10, 60_000);
   if (!burst.allowed) return json({ ok: false }, 429, { 'Retry-After': String(burst.retryAfterSec) });
-  if (!rateLimit('client-error:all', 300, 3_600_000).allowed) return json({ ok: false }, 429);
+  if (!(await sharedRateLimit('client-error:all', 300, 3_600_000)).allowed) return json({ ok: false }, 429);
   if (!process.env.SENTRY_DSN) return new Response(null, { status: 204 });
   const body = await readJsonObject(request, 4_000);
   if (body === null) return json({ ok: false }, 400);

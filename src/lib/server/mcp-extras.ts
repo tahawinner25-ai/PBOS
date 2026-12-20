@@ -12,7 +12,7 @@ import { dataNumbersFor } from '@/lib/server/agent-tools';
 import { aiReady, makeToolLlm, makeWebSearch } from '@/lib/server/ai';
 import { checkAllowance } from '@/lib/server/allowance';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const STUDIO_TOOLS = ['get_overview', 'list_records', 'get_record', 'plan_video', 'plan_edit', 'plan_clip', 'queue_studio_order', 'write_script'];
@@ -38,7 +38,7 @@ export function buildExtras(ctx: CreatorContext, data: AgentData, tools: Runtime
     if (typeof message !== 'string' || message.trim().length < 3) return err('Say what you need first.');
     if (message.length > MESSAGE_MAX) return err(`Keep the request under ${MESSAGE_MAX} characters.`);
     if (!aiReady()) return err('The PBOS agent is not set up on this server (no AI key).');
-    if (!rateLimit(`mcp-agent:${profile.id}`, 3, 60_000).allowed || !rateLimit(`mcp-agent-hour:${profile.id}`, 20, 3_600_000).allowed) return err('Too many agent requests. Wait a few minutes.');
+    if (!(await sharedRateLimit(`mcp-agent:${profile.id}`, 3, 60_000)).allowed || !(await sharedRateLimit(`mcp-agent-hour:${profile.id}`, 20, 3_600_000)).allowed) return err('Too many agent requests. Wait a few minutes.');
     const admin = createAdminClient();
     if (admin) {
       if (!(await underGlobalLimit(admin))) return err(GLOBAL_LIMIT_MESSAGE);
@@ -88,7 +88,7 @@ export function buildExtras(ctx: CreatorContext, data: AgentData, tools: Runtime
       tool: { name: 'confirm_action', title: 'Confirm a waiting action', description: 'Runs ONE waiting action, exactly as stored (the text and recipient cannot be changed here). Only call this after the creator has clearly said yes in this chat to that exact item. Works only if the creator switched on “Let connected apps confirm” in PBOS Settings.', inputSchema: obj({ action_id: { type: 'string', description: 'The id of the waiting action.' } }, ['action_id']), annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true } },
       run: async (a) => {
         if (!(await confirmAllowed(profile.id))) return err('Confirming from a connected app is switched off. The creator can press Approve on the PBOS Agent page, or turn this on in Settings > Connected apps.');
-        if (!rateLimit(`mcp-confirm:${profile.id}`, 10, 60_000).allowed) return err('Too many confirmations in a minute.');
+        if (!(await sharedRateLimit(`mcp-confirm:${profile.id}`, 10, 60_000)).allowed) return err('Too many confirmations in a minute.');
         const r = await approveStoredAction(ctx, typeof a.action_id === 'string' ? a.action_id : '');
         return r.ok ? { text: `Done: ${r.message}`, isError: false } : err(r.error);
       },

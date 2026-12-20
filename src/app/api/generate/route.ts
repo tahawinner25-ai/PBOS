@@ -10,7 +10,7 @@ import {
 } from '@/lib/generate';
 import { callLlm } from '@/lib/server/ai';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import type { Deal, Idea, RevenueEntry } from '@/lib/types';
 import { rules } from '@/lib/validation';
 
@@ -136,11 +136,11 @@ export async function POST(request: Request) {
   const kind = rules.oneOf(KINDS)(body.kind, 'kind');
   if (!kind.ok) return json({ ok: false, error: kind.error }, 400);
 
-  const burst = rateLimit(`gen:${ctx.profile.id}`, 12, 60_000);
+  const burst = await sharedRateLimit(`gen:${ctx.profile.id}`, 12, 60_000);
   if (!burst.allowed) {
     return json({ ok: false, error: `Too many requests. Wait ${burst.retryAfterSec}s and try again.` }, 429, { 'Retry-After': String(burst.retryAfterSec) });
   }
-  const hourly = rateLimit(`gen-hour:${ctx.profile.id}`, 120, 3_600_000);
+  const hourly = await sharedRateLimit(`gen-hour:${ctx.profile.id}`, 120, 3_600_000);
   if (!hourly.allowed) {
     return json({ ok: false, error: 'Hourly generation limit reached. Try again later.' }, 429, { 'Retry-After': String(hourly.retryAfterSec) });
   }

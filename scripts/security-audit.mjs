@@ -130,7 +130,7 @@ const PUBLIC_ALLOWLIST = new Set([
     const isCron = r.includes('/api/cron/');
     lines.push(`${r}: ${kinds.length ? kinds.join('+') : 'NONE'}`);
     if (!kinds.length && !PUBLIC_ALLOWLIST.has(r)) unauth.push(`${r} has no recognised authentication`);
-    if (!/rateLimit\(/.test(text) && !isCron && !/cron|demo\/end/.test(r)) noLimit.push(r);
+    if (!/[rR]ateLimit\(/.test(text) && !isCron && !/cron|demo\/end/.test(r)) noLimit.push(r);
   }
   record(10, 'Block unauthenticated routes', `every API route authenticates, or is on the public allowlist (${routeFiles.length} routes)`, unauth.length ? 'FAIL' : 'PASS', unauth.length ? unauth : lines);
 
@@ -140,10 +140,20 @@ const PUBLIC_ALLOWLIST = new Set([
   record(5, 'Lock admin routes', `no /admin surface; all ${cronRoutes.length} cron routes check CRON_SECRET`, weakCron.length || adminish.length ? 'FAIL' : 'PASS', [...weakCron, ...adminish.map((f) => `unexpected admin path: ${f}`)]);
 
   record(7, 'Rate limit API’s', 'every non-cron route calls rateLimit()', noLimit.length ? 'FAIL' : 'PASS', noLimit.map((r) => `${r} has no rateLimit()`));
-  record(7, 'Rate limit API’s', 'limiter is shared across serverless instances', 'REVIEW', [
-    'src/lib/server/rate-limit.ts is in-memory and per instance. It slows casual abuse and runaway AI spend but is not a hard limit.',
-    'Daily AI caps are database-backed through bump_api_usage (agent runs and images). Put Vercel WAF or Cloudflare rate rules in front for strict limits (docs/CLOUDFLARE.md).',
-  ]);
+  {
+    const rl = existsSync('src/lib/server/rate-limit.ts') ? readFileSync('src/lib/server/rate-limit.ts', 'utf8') : '';
+    const aiSrc = existsSync('src/lib/server/ai.ts') ? readFileSync('src/lib/server/ai.ts', 'utf8') : '';
+    const mig = existsSync('supabase/migrations/0031_shared_rate_limits.sql') ? readFileSync('supabase/migrations/0031_shared_rate_limits.sql', 'utf8') : '';
+    const problems = [];
+    if (!/export async function sharedRateLimit/.test(rl)) problems.push('rate-limit.ts has no sharedRateLimit');
+    if (!/rate_limit_hit/.test(mig) || !/revoke all on public\.rate_limits from anon, authenticated/.test(mig) || !/grant execute on function public\.rate_limit_hit\(text, integer, integer\) to service_role/.test(mig)) problems.push('migration 0031 does not lock rate_limits to the service role');
+    if (!/withBudget\(rawCallLlm\)/.test(aiSrc) || !/withToolBudget\(/.test(aiSrc)) problems.push('AI calls are not routed through the daily budget');
+    record(7, 'Rate limit API’s', 'a shared limiter and a daily AI cap exist', problems.length ? 'FAIL' : 'PASS', problems);
+    record(7, 'Rate limit API’s', 'which routes use the shared limiter', 'REVIEW', [
+      'Shared (database) limiter: public endpoints, hourly AI caps, MCP, billing. The many small per-user action limits stay in memory per instance.',
+      'Put Vercel WAF or Cloudflare rate rules in front for strict limits on top (docs/CLOUDFLARE.md).',
+    ]);
+  }
 }
 
 /* ---------- 10 (pages). Private pages are behind the middleware matcher ---------- */

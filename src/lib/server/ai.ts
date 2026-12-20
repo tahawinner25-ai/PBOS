@@ -3,6 +3,7 @@ import { createCompatLlmCaller, createCompatToolLlm } from '@/lib/agent/openai-c
 import { createLlmCaller, type LlmCall } from '@/lib/agent/llm';
 import { createToolLlm, type ToolLlm } from '@/lib/agent/tool-llm';
 import { createWebSearch, type WebSearch } from '@/lib/agent/web-search';
+import { withBudget, withToolBudget } from '@/lib/server/ai-budget';
 
 /**
  * The only place AI keys are read. Server-only: importing this module from a client component fails the build.
@@ -21,14 +22,17 @@ export const aiConfig = compat;
 
 export const aiReady = (): boolean => Boolean(process.env.AI_API_KEY || process.env.ANTHROPIC_API_KEY);
 
-export const callLlm: LlmCall = (args) => {
+const rawCallLlm: LlmCall = (args) => {
   const c = compat();
   return (c ? createCompatLlmCaller({ ...c, timeoutMs: 40_000 }) : createLlmCaller({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL, timeoutMs: 40_000 }))(args);
 };
 
+/** Every call counts against the platform's daily AI cap (AI_DAILY_CALL_CAP). */
+export const callLlm: LlmCall = withBudget(rawCallLlm);
+
 export function makeToolLlm(): ToolLlm {
   const c = compat();
-  return c ? createCompatToolLlm(c) : createToolLlm({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL });
+  return withToolBudget(c ? createCompatToolLlm(c) : createToolLlm({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL }));
 }
 
 /** Web search needs Anthropic's server-side search tool. With another provider the agent is told search is unavailable. */
