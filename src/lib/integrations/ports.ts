@@ -67,7 +67,7 @@ export type NewPost = {
   published_at: string;
   external_id: string;
   external_url: string | null;
-  source: 'youtube' | 'instagram' | 'tiktok_csv';
+  source: 'youtube' | 'instagram';
   idea_id: string | null;
 };
 
@@ -100,8 +100,8 @@ export type SyncedPostRow = {
   shares: number | null;
   saves: number | null;
   external_id: string;
+  external_url: string | null;
   source: 'youtube' | 'instagram' | 'tiktok_csv';
-  source: 'youtube' | 'instagram';
 };
 
 export interface AnalyticsStore {
