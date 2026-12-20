@@ -182,10 +182,12 @@ export function createOpenCutHost(): StudioHost {
 			const tracks = editor().scenes.getActiveScene().tracks;
 			const size = editor().project.getActive().settings.canvasSize;
 			const preset = (Object.keys(CANVAS) as Aspect[]).find((k) => CANVAS[k].width === size.width && CANVAS[k].height === size.height) ?? null;
-			let complex = preset === null;
+			// A frame size that matches no preset is fine: aspect is then null and the frame is left alone unless the proposal sets it.
+			const complex = false;
 			const clips: HostTimelineClip[] = [];
 			for (const el of tracks.main.elements) {
-				if (el.type !== "video" && el.type !== "image") { complex = true; continue; }
+				// Anything else on the main row (not video or image) is left where it is; a rebuild only replaces video and image clips.
+				if (el.type !== "video" && el.type !== "image") continue;
 				// A retimed clip covers `length * rate` seconds of its source in `length` seconds of timeline.
 				const rate = el.type === "video" && el.retime && el.retime.rate > 0 ? el.retime.rate : 1;
 				const start = toSeconds(el.trimStart);
@@ -202,8 +204,7 @@ export function createOpenCutHost(): StudioHost {
 					...(Math.abs(rate - 1) > 0.001 ? { speed: Math.round(rate * 1000) / 1000 } : {}),
 				});
 			}
-			// Overlay clips would be re-laid on the main row by a rebuild, so the assistant leaves such timelines alone.
-			if (tracks.overlay.some((t) => t.elements.some((el) => el.type === "video" || el.type === "image"))) complex = true;
+			// Overlay video/image clips are not part of the snapshot and are not touched by a rebuild (see replaceClips).
 			const texts = tracks.overlay.flatMap((t) =>
 				t.elements.flatMap((el) => (el.type === "text" ? [{ text: String(el.params.content ?? ""), start: toSeconds(el.startTime), end: toSeconds(el.startTime) + toSeconds(el.duration) }] : [])),
 			);
@@ -212,9 +213,8 @@ export function createOpenCutHost(): StudioHost {
 
 		async replaceClips(clips: HostClip[]) {
 			const tracks = editor().scenes.getActiveScene().tracks;
-			const targets = [tracks.main, ...tracks.overlay].flatMap((t) =>
-				t.elements.filter((el) => el.type === "video" || el.type === "image").map((el) => ({ trackId: t.id, elementId: el.id })),
-			);
+			// Only the main row is rebuilt. Overlay clips (picture-in-picture, stickers) stay exactly where they are.
+			const targets = tracks.main.elements.filter((el) => el.type === "video" || el.type === "image").map((el) => ({ trackId: tracks.main.id, elementId: el.id }));
 			if (targets.length) editor().timeline.deleteElements({ elements: targets });
 			return layClips(clips);
 		},
