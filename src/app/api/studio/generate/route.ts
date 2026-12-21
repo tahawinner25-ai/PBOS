@@ -49,7 +49,12 @@ export async function POST(request: Request) {
   }
   const started = await submitGeneration(checked.request, imageUrl);
   if (!started.ok) {
-    const msg = started.code === 'unauthorized' ? 'The video provider rejected this server’s key. Ask the site owner to check it.' : started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : started.code === 'no_credits' ? 'The video provider account is out of credits. The site owner needs to add credits at muapi.ai.' : started.code === 'rejected' ? 'The video provider did not accept this model or these settings. Try another model, and tell the site owner if it keeps happening.' : 'The video provider could not start this clip. Nothing was added.';
+    if (started.code === 'no_credits' || started.code === 'unauthorized') {
+      // Creators get a calm message; the owner's cause is in the server log and on /founder. Generation is paused for a while.
+      console.error(`[generate] provider ${started.code}: generation paused. The owner must add credits or fix the key at the provider.`);
+      return json({ error: 'Clip generation is switched off right now. Editing and everything else still works.', code: 'generate_unavailable' }, 503);
+    }
+    const msg = started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : started.code === 'rejected' ? 'The video provider did not accept this model or these settings. Try another model, and tell the site owner if it keeps happening.' : 'The video provider could not start this clip. Nothing was added.';
     return json({ error: msg, code: started.code }, 502);
   }
   return json({ id: started.id });
