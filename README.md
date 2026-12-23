@@ -124,6 +124,12 @@ Turnstile protects the contact form and the demo start. Proxying the site throug
    Content-Security-Policy errors.
 4. Work through `docs/PRELAUNCH.md`, then the attack runbook in `docs/SECURITY.md`.
 
+## Waitlist
+
+The landing page collects email addresses (`/api/waitlist`, table `waitlist`, migration `0033`). PBOS sends no email by itself:
+a founder downloads the list as CSV from `/founder` and writes to it. The sign-up page is still reachable directly; to close
+sign-ups completely, turn on waitlist or restricted mode in the Clerk dashboard.
+
 ## The agent
 
 The agent lives at `/agent` and reads your workspace with plain tools (ideas, posts, deals, revenue, connections). It has
@@ -174,7 +180,7 @@ Browser tests for the Studio (they need Chromium and ffmpeg, so they are not par
 src/app/(public)   landing page, blog, work-with-me, privacy, terms, cookies, security, accessibility, data-deletion
 src/app/(auth)     /login, /signup, /onboarding (Clerk)
 src/app/(app)      dashboard, ideas, publish, analytics, deals, revenue, agent, library, ads, studio, connections, settings
-src/app/demo       the 10-minute locked demo (sample workspace, no sign-in)
+src/app/demo       the 10-minute locked demo (sample workspace, no sign-in; the dashboard is hands-on, in the browser only)
 src/app/api        agent, generate, publish (YouTube upload), connect (OAuth), webhooks (Meta), cron, account, contact, demo
 src/actions        server actions; every one runs through withCreator()
 src/lib            rules engine and agent, integrations (Google, Meta, crypto, publishing), studio, validation, security helpers

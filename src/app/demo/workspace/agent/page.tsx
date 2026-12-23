@@ -50,7 +50,7 @@ export default async function DemoAgentPage() {
         </dl>
       </Section>
 
-      <Alert variant="info" title="Want it working on your own records?"><Link href="/signup" className="font-medium underline">Create your workspace</Link> and the agent reads only what you enter or connect.</Alert>
+      <Alert variant="info" title="Want it working on your own records?"><Link href="/#waitlist" className="font-medium underline">Join the waitlist</Link>. When your workspace opens, the agent reads only what you enter or connect.</Alert>
     </DemoShell>
   );
 }

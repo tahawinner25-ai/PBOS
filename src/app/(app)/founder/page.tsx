@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PageHeader, Section } from '@/components/page-header';
 import { requireCreator } from '@/lib/auth';
-import { computeFounderMetrics, founderIds, studioHealth, type StudioRun, type ActionStamp, type Stamp } from '@/lib/founder-metrics';
+import { computeFounderMetrics, studioHealth, type StudioRun, type ActionStamp, type Stamp } from '@/lib/founder-metrics';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isFounder } from '@/lib/server/founder';
 import { AiCheckPanel } from '@/components/ai-check';
 
 export const metadata: Metadata = { title: 'Founder metrics', robots: { index: false } };
@@ -16,13 +17,7 @@ export default async function FounderPage() {
   const ctx = await requireCreator();
   if (!ctx) return null;
   const db = createAdminClient();
-  // The owner is whoever is listed in the founders table, or (optionally) in FOUNDER_USER_IDS. Nobody else sees this page.
-  let isFounder = founderIds(process.env.FOUNDER_USER_IDS).includes(ctx.user.id);
-  if (!isFounder && db) {
-    const row = await db.from('founders').select('creator_id').eq('creator_id', ctx.profile.id).maybeSingle();
-    isFounder = Boolean(row.data);
-  }
-  if (!isFounder) notFound();
+  if (!(await isFounder(db, ctx.user.id, ctx.profile.id))) notFound();
   if (!db) return <p className="text-sm">The service key is not set, so the numbers cannot be read.</p>;
 
   const [creators, ideas, posts, actions, jobs, subs, feedback, canceled, studioRuns] = await Promise.all([
@@ -36,6 +31,7 @@ export default async function FounderPage() {
     db.from('subscriptions').select('creator_id').eq('status', 'canceled').gte('updated_at', new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(CAP),
     db.from('studio_ai_runs').select('outcome, created_at').gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(CAP),
   ]);
+  const waitlist = await db.from('waitlist').select('id', { count: 'exact', head: true });
   const failed = [creators, ideas, posts, actions, jobs, subs, feedback, canceled, studioRuns].some((r) => r.error);
   const stamp = (rows: unknown): Stamp[] => ((rows ?? []) as Array<{ creator_id: string; created_at: string }>);
   const actionRows = stamp(actions.data) as ActionStamp[];
@@ -62,8 +58,14 @@ export default async function FounderPage() {
   ];
   return (
     <>
-      <PageHeader title="Founder metrics" description="Counts only. No names, emails or content. A rate shows “not enough data” instead of a guess." />
+      <PageHeader title="Founder metrics" description="Counts only: no names or content. The one list of emails is your waitlist download. A rate shows “not enough data” instead of a guess." />
       {failed ? <p className="mb-4 text-sm text-destructive" role="alert">Some tables could not be read, so these numbers may be low.</p> : null}
+      <Section title="Waitlist">
+        <p className="text-sm">
+          {waitlist.error ? 'The waitlist could not be read.' : `${waitlist.count ?? 0} ${waitlist.count === 1 ? 'person is' : 'people are'} waiting.`}{' '}
+          <a href="/api/founder/waitlist" className="font-medium underline">Download the emails (CSV)</a>. PBOS does not email them by itself.
+        </p>
+      </Section>
       <Section title="The roadmap metrics">
         <dl className="divide-y rounded-lg border">
           {rows.map(([k, v, note]) => (

@@ -12,10 +12,10 @@ export default function DemoEndedPage() {
       <main id="main" className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
         <h1>Your 10 minutes are up</h1>
         <p className="mt-4 leading-relaxed text-muted-foreground">
-          The demo is locked. Nothing you did in it was saved, because it only ever held sample data. To use PBOS on your own ideas, deals and invoices, create a workspace. It is free to start, and there is no time limit.
+          The demo is locked. Nothing you did in it was saved, because it only ever held sample data. Accounts for your own ideas, deals and invoices are not open yet. Join the waitlist and we’ll email you when they are.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg"><Link href="/signup">Create your workspace</Link></Button>
+          <Button asChild size="lg"><Link href="/#waitlist">Join the waitlist</Link></Button>
           <Button asChild size="lg" variant="outline"><Link href="/login">Sign in</Link></Button>
         </div>
         <p className="mt-6 text-sm text-muted-foreground"><Link href="/" className="underline">Back to the home page</Link></p>

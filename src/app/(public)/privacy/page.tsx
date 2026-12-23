@@ -46,6 +46,9 @@ export default function PrivacyPage() {
               <strong>Your activity in PBOS.</strong> The assistant’s flags, suggestions and drafts, whether you accepted or ignored them, publish jobs and their status, and daily usage counters we use to apply limits.
             </li>
             <li>
+              <strong>Waitlist.</strong> If you join the waitlist, your email address and the date you joined, used only to tell you when accounts open.
+            </li>
+            <li>
               <strong>Messages sent through a public media kit.</strong> The sender’s name, email address, company and message. This is data about the sender, held for the creator who owns that page.
             </li>
             <li>
@@ -124,7 +127,7 @@ export default function PrivacyPage() {
           <ul>
             <li>To provide the service you asked for, including connecting accounts and publishing what you approve (performance of a contract).</li>
             <li>To keep the service secure, prevent abuse and apply usage limits (our legitimate interests).</li>
-            <li>To run optional analytics on public pages, and to connect your accounts at Google and Meta (your consent, which you can withdraw).</li>
+            <li>To run optional analytics on public pages, to email people on the waitlist when accounts open, and to connect your accounts at Google and Meta (your consent, which you can withdraw).</li>
             <li>To meet legal obligations.</li>
           </ul>
         </section>
@@ -164,6 +167,7 @@ export default function PrivacyPage() {
             <li>Disconnecting a platform deletes its stored tokens straight away. You can choose to delete the numbers and posts synced from it too.</li>
             <li>Deleting your account removes your profile, records, files, connection details and sign-in account. Backups held by our database provider expire on its schedule [operator to state the backup period].</li>
             <li>Contact-form messages stay until the creator who owns the page deletes them or deletes their account.</li>
+            <li>Waitlist addresses stay until accounts have opened and you have been told, or until you ask us to remove yours.</li>
             <li>Demo sessions hold no personal data; the demo cookie holds a signed timer.</li>
           </ul>
         </section>

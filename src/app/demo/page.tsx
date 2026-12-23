@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 
 const MESSAGES: Record<string, string> = {
   unavailable: 'The demo is not available on this deployment right now.',
-  busy: 'Several demos were started from your network recently. Try again in an hour, or sign up to use PBOS without a time limit.',
+  busy: 'Several demos were started from your network recently. Try again in an hour, or join the waitlist on the home page.',
   captcha: 'We could not confirm you are a person. Please try again.',
 };
 
@@ -51,8 +51,8 @@ export default async function DemoPage({ searchParams: searchParamsPromise }: { 
             <Button asChild size="lg"><Link href="/demo/workspace">Continue your demo</Link></Button>
           ) : demo.state === 'expired' || used ? (
             <div className="space-y-4">
-              <Alert variant="info" title="Your demo for today has ended">The time limit is per browser per day. Sign up to keep going with your own data, no time limit.</Alert>
-              <Button asChild size="lg"><Link href="/signup">Create your workspace</Link></Button>
+              <Alert variant="info" title="Your demo for today has ended">The time limit is per browser per day. Accounts are not open yet. Join the waitlist and we’ll email you when they are.</Alert>
+              <Button asChild size="lg"><Link href="/#waitlist">Join the waitlist</Link></Button>
             </div>
           ) : !configured ? (
             <Alert variant="info" title="The demo is not switched on here">The site owner has not set DEMO_SESSION_SECRET yet.</Alert>
