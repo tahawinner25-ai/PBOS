@@ -34,7 +34,7 @@ export function AiVideoGenerator({ ready, missing = [], suggestion, images = [] 
   if (!ready) {
     return (
       <Alert variant="info" title="AI video clips are not switched on">
-        {missing.length > 0 ? `This deployment is missing: ${missing.join(' and ')}. ` : 'This deployment is missing a video provider key or file storage. '}The scene video maker below still works, and clips you make or import elsewhere can be added from the Library.
+        {missing.length > 0 ? `This deployment is missing: ${missing.join(' and ')}. ` : 'Video generation is not switched on right now. '}The scene video maker below still works, and clips you make or import elsewhere can be added from the Library.
       </Alert>
     );
   }

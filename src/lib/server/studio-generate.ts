@@ -5,8 +5,23 @@ import { isRequestId, providerPayload, readPoll, safeResultUrl, type GenerateReq
 const BASE = 'https://api.muapi.ai/api/v1';
 export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
-export function generateReady(env: Record<string, string | undefined> = process.env): boolean {
+/**
+ * When the provider says the account is out of credits (or rejects the key), generation is switched off on this server
+ * instance for a while, so creators see "not switched on" instead of a failed attempt each time. The site owner fixes it
+ * at the provider; it comes back by itself after the pause, or on the next deploy.
+ */
+let pausedUntil = 0;
+export const GENERATION_PAUSE_MS = 30 * 60 * 1000;
+export function pauseGeneration(ms: number = GENERATION_PAUSE_MS): void { pausedUntil = Date.now() + ms; }
+
+/** True when a provider key is set at all (whether or not generation is paused right now). */
+export function generateConfigured(env: Record<string, string | undefined> = process.env): boolean {
   return Boolean(env.MUAPI_API_KEY && env.MUAPI_API_KEY.trim().length > 8);
+}
+
+export function generateReady(env: Record<string, string | undefined> = process.env): boolean {
+  if (env === process.env && Date.now() < pausedUntil) return false;
+  return generateConfigured(env);
 }
 
 /** Per-creator daily cap on generated clips (STUDIO_GENERATE_DAILY_LIMIT, default 5). Each one costs provider credits. */
@@ -29,13 +44,13 @@ async function call(path: string, init: RequestInit, timeoutMs: number): Promise
 export async function submitGeneration(req: GenerateRequest, imageUrl?: string): Promise<{ ok: true; id: string } | { ok: false; code: 'provider_error' | 'unauthorized' | 'timeout' | 'no_credits' | 'rejected' }> {
   try {
     const res = await call(req.model, { method: 'POST', body: JSON.stringify(providerPayload(req, imageUrl)) }, 25_000);
-    if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
+    if (res.status === 401 || res.status === 403) { pauseGeneration(); return { ok: false, code: 'unauthorized' }; }
     if (!res.ok) {
       // Log the status and the provider's short reason (never the prompt or the key) so a failure can be told apart later.
       let why = '';
       try { why = (await res.text()).replace(/\s+/g, ' ').slice(0, 160); } catch { /* status is enough */ }
       console.error(`[generate] ${req.model} failed: HTTP ${res.status} ${why.replace(req.prompt, '[prompt]')}`);
-      if (res.status === 402 || /credit|balance|insufficient|quota/i.test(why)) return { ok: false, code: 'no_credits' };
+      if (res.status === 402 || /credit|balance|insufficient|quota/i.test(why)) { pauseGeneration(); return { ok: false, code: 'no_credits' }; }
       if (res.status === 400 || res.status === 404 || res.status === 422) return { ok: false, code: 'rejected' };
       return { ok: false, code: 'provider_error' };
     }

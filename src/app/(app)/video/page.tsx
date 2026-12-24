@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/page-header';
 import { requireCreator } from '@/lib/auth';
 import { loadClipPlan, loadVideoPlan } from '@/lib/server/agent-plans';
 import { aiReady } from '@/lib/server/ai';
-import { generateReady } from '@/lib/server/studio-generate';
+import { generateConfigured, generateReady } from '@/lib/server/studio-generate';
 import { sceneImageDailyLimit } from '@/lib/storyboard/limits';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -37,7 +37,7 @@ export default async function VideoPage({ searchParams }: { searchParams: Promis
         description="Turn an idea into a short video: AI plans the scenes, a free service draws a picture for each one (or you upload your own), and your browser animates it, adds free music or your own audio, and records it. Free to use. Your work is saved in this browser, and nothing is posted from here."
       />
       <div className="mb-8">
-        <AiVideoGenerator ready={generateReady() && Boolean(createAdminClient())} missing={[!generateReady() ? 'MUAPI_API_KEY (the video provider key)' : '', !createAdminClient() ? 'SUPABASE_SERVICE_ROLE_KEY (file storage)' : ''].filter(Boolean)} suggestion={clip} images={images} />
+        <AiVideoGenerator ready={generateReady() && Boolean(createAdminClient())} missing={[!generateConfigured() ? 'MUAPI_API_KEY (the video provider key)' : '', !createAdminClient() ? 'SUPABASE_SERVICE_ROLE_KEY (file storage)' : ''].filter(Boolean)} suggestion={clip} images={images} />
       </div>
       <StoryboardVideo owner={profile.id} aiReady={aiReady()} picturesReady={Boolean(createAdminClient())} dailyLimit={sceneImageDailyLimit()} usedToday={(usage.data as { units: number } | null)?.units ?? 0} initialTopic={initialTopic} initialPlan={plan} planRequested={Boolean(planParam)} />
     </>
