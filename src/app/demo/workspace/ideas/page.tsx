@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { DemoShell } from '@/components/demo-shell';
 import { PageHeader, Section } from '@/components/page-header';
 import { StatStrip } from '@/components/stat-strip';
@@ -19,9 +20,8 @@ export default async function DemoIdeasPage() {
       <PageHeader
         title="Ideation"
         description="Your idea bank. In a real workspace you add ideas, get hook variants and scripts from the assistant, schedule them, and adapt one idea across platforms."
-        actions={<Button disabled aria-describedby="demo-note">Add an idea</Button>}
+        actions={<Button asChild><Link href="/demo/workspace">Try adding one</Link></Button>}
       />
-      <p id="demo-note" className="-mt-4 mb-6 text-xs text-muted-foreground">Adding and editing is switched off in the sample workspace.</p>
       <StatStrip className="mb-8" stats={[
         { label: 'Ideas', value: formatNumber(ideas.length) },
         { label: 'Scripted', value: formatNumber(count('scripted')) },

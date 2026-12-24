@@ -12,7 +12,7 @@ export type TikTokImportResult = { ok: true; imported: number; skipped: number; 
 export async function importTikTokCsv(formData: FormData): Promise<TikTokImportResult> {
   const ctx = await getCreatorContext();
   if (!ctx) return { ok: false, error: 'Sign in first.' };
-  if (!(await sharedRateLimit(`tiktok-import:${ctx.profile.id}`, 10, 3600)).allowed) return { ok: false, error: 'Too many imports. Try again in an hour.' };
+  if (!(await sharedRateLimit(`tiktok-import:${ctx.profile.id}`, 10, 3_600_000)).allowed) return { ok: false, error: 'Too many imports. Try again in an hour.' };
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'Choose the file you downloaded from TikTok Studio.' };
   if (file.size > MAX_CSV_BYTES) return { ok: false, error: 'That file is over 1 MB. Export a shorter date range and try again.' };

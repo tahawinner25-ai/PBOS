@@ -6,7 +6,7 @@
 import { buildDailyPlan, type DailyPlan } from './agent/daily';
 import type { AgentData } from './agent/types';
 import { buildDemoRows } from './demo';
-import { followupTemplates, outreachTemplate } from './generate/templates';
+import { sandboxDraft, type SandboxDraft } from './demo-sandbox';
 import { summarizeAnalytics, type AnalyticsSummary } from './metrics';
 import type { CreatorProfile, Deal, Idea, Post, RevenueEntry } from './types';
 
@@ -31,7 +31,7 @@ export const SAMPLE_PROFILE: CreatorProfile = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-export type DemoDraft = { key: string; title: string; subject: string | null; body: string; sources: string[] };
+export type DemoDraft = SandboxDraft;
 
 export type DemoView = {
   data: AgentData;
@@ -52,29 +52,8 @@ export function demoAgentData(now: Date): AgentData {
   return { profile: SAMPLE_PROFILE, ideas, posts, deals, revenue, events: [] };
 }
 
-/** Template-built draft (no AI), for the one asset the agent would write first. */
-export function demoDraft(data: AgentData, plan: DailyPlan, now: Date): DemoDraft | null {
-  const intent = plan.draftIntent;
-  if (!intent) return null;
-  if (intent.key === 'invoices_overdue') {
-    const invoiceId = intent.source_record_ids[0];
-    const invoice = data.revenue.find((r) => r.id === invoiceId);
-    const deal = data.deals.find((d) => d.id === invoice?.deal_id) ?? null;
-    if (!invoice) return null;
-    const draft = followupTemplates(SAMPLE_PROFILE, invoice, deal, now)[0];
-    return { key: intent.key, title: 'Overdue invoice follow-up', subject: draft.subject, body: draft.body, sources: intent.source_record_ids };
-  }
-  if (intent.key === 'deals_stale') {
-    const deal = data.deals.find((d) => d.id === intent.source_record_ids[0]);
-    if (!deal) return null;
-    const draft = outreachTemplate(SAMPLE_PROFILE, deal);
-    return { key: intent.key, title: 'Follow-up for a stalled deal', subject: draft.subject, body: draft.body, sources: intent.source_record_ids };
-  }
-  return null;
-}
-
 export function buildDemoView(now: Date): DemoView {
   const data = demoAgentData(now);
   const plan = buildDailyPlan(data, now);
-  return { data, plan, analytics: summarizeAnalytics(data.posts), draft: demoDraft(data, plan, now) };
+  return { data, plan, analytics: summarizeAnalytics(data.posts), draft: sandboxDraft(data, new Set(plan.ranked.map((c) => c.key)), now) };
 }

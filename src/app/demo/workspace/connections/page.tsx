@@ -19,7 +19,6 @@ export default async function DemoConnectionsPage() {
           ['Tokens stay encrypted', 'Access tokens are encrypted before they are stored and are never shown to the AI.'],
           ['You approve every post and email', 'Connecting an account does not let PBOS post or send on its own.'],
         ]}
-        cta="Create your workspace to connect"
       />
     </DemoShell>
   );

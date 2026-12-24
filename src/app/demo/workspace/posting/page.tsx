@@ -64,7 +64,7 @@ export default async function DemoPostingPage() {
       </Section>
 
       <Alert variant="info" title="Ready to post for real?">
-        Connect your accounts on the <Link href="/demo/workspace/connections" className="underline">YouTube &amp; Instagram</Link> page, or <Link href="/signup" className="font-medium underline">create your workspace</Link>.
+        Connect your accounts on the <Link href="/demo/workspace/connections" className="underline">YouTube &amp; Instagram</Link> page, or <Link href="/#waitlist" className="font-medium underline">join the waitlist</Link>.
       </Alert>
     </DemoShell>
   );

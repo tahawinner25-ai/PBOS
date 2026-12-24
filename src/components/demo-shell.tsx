@@ -13,7 +13,7 @@ import { DEMO_NAV } from '@/lib/nav';
 export function DemoShell({ remainingMs, children }: { remainingMs: number; children: React.ReactNode }) {
   const actions = (
     <>
-      <Button asChild size="sm" className="w-full"><Link href="/signup">Create your workspace</Link></Button>
+      <Button asChild size="sm" className="w-full"><Link href="/#waitlist">Join the waitlist</Link></Button>
       <form method="post" action="/api/demo/end"><Button type="submit" size="sm" variant="ghost" className="w-full">End demo</Button></form>
     </>
   );
@@ -51,7 +51,7 @@ export function DemoShell({ remainingMs, children }: { remainingMs: number; chil
 }
 
 /** A page of the real product that needs the creator's own accounts or AI keys, so the demo only describes it. */
-export function DemoLocked({ title, lead, points, cta = 'Create your workspace' }: { title: string; lead: string; points: Array<[string, string]>; cta?: string }) {
+export function DemoLocked({ title, lead, points }: { title: string; lead: string; points: Array<[string, string]> }) {
   return (
     <>
       <div className="mb-8">
@@ -65,7 +65,7 @@ export function DemoLocked({ title, lead, points, cta = 'Create your workspace' 
         ))}
       </ul>
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <Button asChild><Link href="/signup">{cta}</Link></Button>
+        <Button asChild><Link href="/#waitlist">Join the waitlist</Link></Button>
         <p className="text-sm text-muted-foreground">Nothing here connects to, or posts to, any account while you are in the demo.</p>
       </div>
     </>
