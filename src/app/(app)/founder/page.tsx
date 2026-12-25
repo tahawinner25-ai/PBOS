@@ -6,6 +6,8 @@ import { computeFounderMetrics, studioHealth, type StudioRun, type ActionStamp, 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isFounder } from '@/lib/server/founder';
 import { AiCheckPanel } from '@/components/ai-check';
+import { WaitlistSender } from '@/components/waitlist-sender';
+import { mailer } from '@/lib/server/mailer';
 
 export const metadata: Metadata = { title: 'Founder metrics', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -32,6 +34,7 @@ export default async function FounderPage() {
     db.from('studio_ai_runs').select('outcome, created_at').gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(CAP),
   ]);
   const waitlist = await db.from('waitlist').select('id', { count: 'exact', head: true });
+  const untold = await db.from('waitlist').select('id', { count: 'exact', head: true }).is('notified_at', null);
   const failed = [creators, ideas, posts, actions, jobs, subs, feedback, canceled, studioRuns].some((r) => r.error);
   const stamp = (rows: unknown): Stamp[] => ((rows ?? []) as Array<{ creator_id: string; created_at: string }>);
   const actionRows = stamp(actions.data) as ActionStamp[];
@@ -63,8 +66,12 @@ export default async function FounderPage() {
       <Section title="Waitlist">
         <p className="text-sm">
           {waitlist.error ? 'The waitlist could not be read.' : `${waitlist.count ?? 0} ${waitlist.count === 1 ? 'person is' : 'people are'} waiting.`}{' '}
-          <a href="/api/founder/waitlist" className="font-medium underline">Download the emails (CSV)</a>. PBOS does not email them by itself.
-        </p>
+          <a href="/api/founder/waitlist" className="font-medium underline">Download the emails (CSV)</a>. </p>
+        {mailer() ? (
+          untold.error ? <p className="mt-3 text-sm text-destructive">Emailing needs migration 0034.</p> : <WaitlistSender waiting={untold.count ?? 0} />
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">Email is off. Add EMAIL_FROM and RESEND_API_KEY or BREVO_API_KEY in Vercel, then redeploy.</p>
+        )}
       </Section>
       <Section title="The roadmap metrics">
         <dl className="divide-y rounded-lg border">

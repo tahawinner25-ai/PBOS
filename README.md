@@ -126,8 +126,10 @@ Turnstile protects the contact form and the demo start. Proxying the site throug
 
 ## Waitlist
 
-The landing page collects email addresses (`/api/waitlist`, table `waitlist`, migration `0033`). PBOS sends no email by itself:
-a founder downloads the list as CSV from `/founder` and writes to it. The sign-up page is still reachable directly; to close
+The landing page collects email addresses (`/api/waitlist`, table `waitlist`, migrations `0033` and `0034`). With `EMAIL_FROM` and
+`RESEND_API_KEY` or `BREVO_API_KEY` set, a new address gets one confirmation, and a founder can email everyone "PBOS is open" from
+`/founder` (only when they press the button; each address once). Every email has a leave link. Without those variables nothing
+is sent, and the list can still be downloaded as CSV. Open sign-ups in Clerk before sending the "open" email. The sign-up page is still reachable directly; to close
 sign-ups completely, turn on waitlist or restricted mode in the Clerk dashboard.
 
 ## The agent

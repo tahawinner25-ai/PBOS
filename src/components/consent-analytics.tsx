@@ -5,6 +5,8 @@ import Link from 'next/link';
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import bar from '@/components/consent-bar.module.css';
+import { cn } from '@/lib/utils';
 import { trackPageview } from '@/lib/analytics-client';
 
 const STORAGE_KEY = 'pbos-consent';
@@ -74,23 +76,24 @@ export function ConsentAndAnalytics({ plausibleDomain, posthogKey = null, postho
       {ready && open ? (
         <section
           aria-label="Cookie consent"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-xl sm:inset-x-6"
+          className={cn('fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-popover px-4 py-2 text-popover-foreground shadow-lg', pathname === '/' && bar.landing)}
+          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <p className="text-sm leading-relaxed">
-            PBOS uses only the cookies needed to keep you signed in.{' '}
+          <p className="min-w-0 flex-1 basis-48 text-xs leading-snug">
+            {anyAnalytics ? 'Only sign-in cookies.' : 'Only sign-in cookies. No analytics.'}{' '}
             {anyAnalytics
               ? `With your OK, public pages also count visits${posthogKey ? ' (PostHog, with no cookies and no tracking across sites)' : ''}${plausibleDomain ? ' and load Plausible analytics' : ''}.`
-              : 'No analytics are loaded on this site.'}{' '}
+              : null}{' '}
             <Link href="/privacy" className="underline underline-offset-4">
               Privacy policy
             </Link>
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => decide('accepted')}>
+          <div className="ml-auto flex gap-2">
+            <Button size="sm" className={cn('h-11 rounded-full', bar.primary)} onClick={() => decide('accepted')}>
               {anyAnalytics ? 'Accept analytics' : 'Got it'}
             </Button>
             {anyAnalytics ? (
-              <Button size="sm" variant="outline" onClick={() => decide('declined')}>
+              <Button size="sm" variant="outline" className={cn('h-11 rounded-full', bar.secondary)} onClick={() => decide('declined')}>
                 Decline
               </Button>
             ) : null}

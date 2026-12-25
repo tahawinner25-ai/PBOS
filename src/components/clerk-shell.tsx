@@ -15,6 +15,7 @@ export function ClerkShell({ children }: { children: React.ReactNode }) {
       appearance={clerkAppearance}
       signInUrl="/login"
       signUpUrl="/signup"
+      waitlistUrl="/#waitlist"
       signInFallbackRedirectUrl="/dashboard"
       signUpFallbackRedirectUrl="/onboarding"
       afterSignOutUrl="/"
