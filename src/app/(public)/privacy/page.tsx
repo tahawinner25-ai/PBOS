@@ -46,7 +46,7 @@ export default function PrivacyPage() {
               <strong>Your activity in PBOS.</strong> The assistant’s flags, suggestions and drafts, whether you accepted or ignored them, publish jobs and their status, and daily usage counters we use to apply limits.
             </li>
             <li>
-              <strong>Waitlist.</strong> If you join the waitlist, your email address and the date you joined, used only to tell you when accounts open.
+              <strong>Waitlist.</strong> If you join the waitlist, your email address and the date you joined, used only to email you about access: a confirmation, and a message when accounts open. Every email has a link that removes your address.
             </li>
             <li>
               <strong>Messages sent through a public media kit.</strong> The sender’s name, email address, company and message. This is data about the sender, held for the creator who owns that page.
@@ -137,6 +137,7 @@ export default function PrivacyPage() {
           <ul>
             <li>Clerk: sign-in, including Google sign-in, and sessions.</li>
             <li>Supabase: database and file storage. Our project is hosted in the EU (Ireland).</li>
+            <li>Resend or Brevo: delivers the waitlist emails, if email is switched on. It receives your address and the message.</li>
             <li>Vercel: hosts the site and keeps technical logs.</li>
             <li>Cloudflare: security services such as Turnstile spam checks on the contact form and the demo.</li>
             <li>Anthropic: AI requests for drafts, findings and answers.</li>

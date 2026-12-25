@@ -1,0 +1,22 @@
+/* The cookie bar on the landing page follows its light and dark look. */
+.landing {
+  border-color: #d2d2d7;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1d1d1f;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+.landing .primary { background: #4b3fd6; color: #fff; box-shadow: none; }
+.landing .secondary { border-color: #76767b; background: transparent; color: #1d1d1f; }
+@media (prefers-color-scheme: dark) {
+  .landing { border-color: #424245; background: rgba(29, 29, 31, 0.92); color: #f5f5f7; }
+  .landing .primary { background: #5a4ee6; }
+  .landing .secondary { border-color: #7c7c82; color: #f5f5f7; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .landing { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  .landing { background: #1d1d1f; }
+}

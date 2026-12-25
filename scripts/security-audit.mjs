@@ -103,6 +103,7 @@ const PUBLIC_ALLOWLIST = new Set([
   // Anyone can send a contact message or start the time-boxed demo; both are rate limited and bot-checked.
   'src/app/api/contact/route.ts',
   'src/app/api/waitlist/route.ts', // public sign-up form: same-origin check, honeypot, rate limit, stores an email only
+  'src/app/api/waitlist/leave/route.ts', // "leave the list" link in an email: needs the unguessable token; POST only; rate limited
   'src/app/api/demo/start/route.ts',
   'src/app/api/demo/end/route.ts',
   // Uptime monitors call this; it returns only up/down and is rate limited.

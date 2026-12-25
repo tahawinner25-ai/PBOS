@@ -38,7 +38,7 @@ export function WaitlistForm() {
       )}
       <p className={styles.error} role="alert">{error}</p>
       <p id="waitlist-note" className={styles.fine}>
-        We use your address only to tell you when accounts open. <a href="/privacy" className={styles.link}>Privacy policy</a>.
+        We use your address only to email you about access, and every email has a link to leave. <a href="/privacy" className={styles.link}>Privacy policy</a>.
       </p>
     </div>
   );
