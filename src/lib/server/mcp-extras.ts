@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
+import { loadMemories } from '@/lib/server/agent-memory';
 import { MESSAGE_MAX } from '@/lib/agent/request';
 import { runAgent, type RuntimeTool } from '@/lib/agent/runner';
 import type { AgentData } from '@/lib/agent/types';
@@ -51,7 +52,7 @@ export function buildExtras(ctx: CreatorContext, data: AgentData, tools: Runtime
     const useTools = only ? tools.filter((t) => only.includes(t.spec.name)) : tools;
     const result = await runAgent({
       llm: makeToolLlm(),
-      system: agentSystem(profile, now().toISOString().slice(0, 10)) + (kind === 'studio' ? '\nYou are acting as the Studio agent: plan videos, edits and clips and queue Studio orders. The creator opens them in PBOS Studio to apply; you cannot render or post.' : ''),
+      system: agentSystem(profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, profile.id)).map((m) => m.note)) + (kind === 'studio' ? '\nYou are acting as the Studio agent: plan videos, edits and clips and queue Studio orders. The creator opens them in PBOS Studio to apply; you cannot render or post.' : ''),
       tools: useTools,
       history: [],
       message: message.trim(),

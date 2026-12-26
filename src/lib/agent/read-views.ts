@@ -92,3 +92,15 @@ export function listResult(kind: RecordKind, rows: Row[], ctx: ViewCtx): string 
 export function recordResult(kind: RecordKind, row: Row, ctx: ViewCtx): string {
   return JSON.stringify({ kind, note: DATA_NOTE, item: viewRecord(kind, row, true, ctx) });
 }
+
+export const SEARCH_RESULTS_MAX = 12;
+
+/** Records in which every word of the query appears, looking only at the fields the model is allowed to see. */
+export function matchRows(kind: RecordKind, rows: Row[], query: string, ctx: ViewCtx): Row[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.flatMap((r) => {
+    const full = viewRecord(kind, r, true, ctx);
+    const hay = Object.entries(full).filter(([k]) => k !== 'id' && !k.endsWith('_id')).map(([, v]) => (typeof v === 'string' ? v : JSON.stringify(v))).join(' ').toLowerCase();
+    return words.every((w) => hay.includes(w)) ? [{ kind, ...viewRecord(kind, r, false, ctx) }] : [];
+  });
+}
