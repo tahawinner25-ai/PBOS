@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { CookieSettingsButton } from '@/components/consent-analytics';
 import { DisplaySettings } from '@/components/display-settings';
 import { ApprovalDemo } from '@/components/landing/approval-demo';
+import { PointerGlow } from '@/components/landing/pointer-glow';
+import { QueueDemo } from '@/components/landing/queue-demo';
 import { MobileMenu } from '@/components/landing/mobile-menu';
 import { Shot } from '@/components/landing/shot';
 import { Story, type StoryStep } from '@/components/landing/story';
 import { WaitlistForm } from '@/components/landing/waitlist-form';
 import { MAX_STEP, MONTHS_PER_STEP, formatUsd, stepCents } from '@/lib/billing';
 import { LIMITS, MAX_PRICE_CENTS } from '@/lib/plans';
+import { SPOTS_PER_FRIEND } from '@/lib/waitlist';
 import styles from './landing.module.css';
 
 const SUMMARY = 'PBOS shows a creator what needs attention, drafts the next step and waits for approval. Join the waitlist.';
@@ -110,6 +113,7 @@ export default function LandingPage() {
   return (
     <div className={styles.page}>
       <div className={styles.progress} aria-hidden="true" />
+      <PointerGlow />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }} />
       <header className={styles.header}>
         <nav aria-label="Main" className={styles.nav}>
@@ -159,7 +163,7 @@ export default function LandingPage() {
             <p className={styles.sub}>The loop checks your records and reports on the Dashboard. The Agent is for when you want to ask.</p>
             <ul className={styles.areas}>
               {AREAS.map((a) => (
-                <li key={a.name} className={styles.reveal}>
+                <li key={a.name} className={`${styles.reveal} ${styles.fx}`} data-fx>
                   {a.image ? <Image src={a.image} width={a.width} height={a.height} alt={`${a.name} in the demo workspace, with example data`} sizes="(max-width: 48rem) 100vw, 34rem" /> : <div className={styles.timeline} aria-hidden="true"><i /><i /><i /></div>}
                   <div>
                     <p className={styles.chip}>{a.tag}</p>
@@ -209,7 +213,7 @@ export default function LandingPage() {
             <p className={styles.sub}>Every plan has every feature. Plans differ in how much you can use.</p>
             <div className={styles.plans}>
               {PLANS.map((p) => (
-                <div key={p.name}>
+                <div key={p.name} className={styles.fx} data-fx>
                   <h3 className={styles.h4}>{p.name}</h3>
                   <p className={styles.price}>{p.price}</p>
                   <p className={styles.fine}>{p.note}</p>
@@ -229,6 +233,19 @@ export default function LandingPage() {
               </ul>
             </div>
             <p className={`${styles.fine} ${styles.center}`}>Daily safety limits on every plan: 30 agent runs, 30 agent web searches and 25 agent emails.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="queue-h" className={styles.section}>
+          <div className={`${styles.wrap} ${styles.narrow} ${styles.reveal}`}>
+            <h2 id="queue-h" className={styles.h2}>Your place in line.</h2>
+            <ol className={styles.queueSteps}>
+              <li><b>Join</b><span>Enter your email before we open.</span></li>
+              <li><b>See your number</b><span>You get your place and your own invite link.</span></li>
+              <li><b>Move up</b><span>{SPOTS_PER_FRIEND} spots for each friend who joins with your link and confirms their email.</span></li>
+            </ol>
+            <div data-fx><QueueDemo /></div>
+            <p className={styles.center}><a href="#waitlist" className={styles.button}>Get your place</a></p>
           </div>
         </section>
 

@@ -214,4 +214,5 @@ Display settings (text size, contrast, font, reduced motion) are on every page a
 `src/app/(public)/page.tsx` holds the copy, `landing.module.css` the colours and fonts (the tokens at the top, checked by `tests/landing-contrast.test.ts`).
 Motion is CSS scroll-driven animation plus one small script, `src/components/landing/story.tsx`, for the pinned five-step loop. It adds no animation library.
 Phones, reduced motion and no-script visitors get a plain vertical list.
+Visual effects: hero entrance, scroll reveals and a mouse-only card tilt (`pointer-glow.tsx`), all off under reduced motion. `queue-demo.tsx` is a labelled example of the waitlist queue and sends nothing.
 The pictures in `public/landing/` are screenshots of the demo workspace (sample data); retake them when those screens change.
