@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { CookieSettingsButton } from '@/components/consent-analytics';
 import { DisplaySettings } from '@/components/display-settings';
 import { ApprovalDemo } from '@/components/landing/approval-demo';
+import { PointerGlow } from '@/components/landing/pointer-glow';
+import { QueueDemo } from '@/components/landing/queue-demo';
 import { MobileMenu } from '@/components/landing/mobile-menu';
 import { Shot } from '@/components/landing/shot';
 import { Story, type StoryStep } from '@/components/landing/story';
 import { WaitlistForm } from '@/components/landing/waitlist-form';
 import { MAX_STEP, MONTHS_PER_STEP, formatUsd, stepCents } from '@/lib/billing';
 import { LIMITS, MAX_PRICE_CENTS } from '@/lib/plans';
+import { SPOTS_PER_FRIEND } from '@/lib/waitlist';
 import styles from './landing.module.css';
 
 const SUMMARY = 'PBOS shows a creator what needs attention, drafts the next step and waits for approval. Join the waitlist.';
@@ -24,8 +27,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FBFBFD' },
-    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+    { media: '(prefers-color-scheme: light)', color: '#140730' },
+    { media: '(prefers-color-scheme: dark)', color: '#0C031F' },
   ],
 };
 
@@ -70,7 +73,7 @@ const FIRST = [
 const WONT = ['Publish without your approval', 'Send email for you', 'Pay, or collect money, on your behalf', 'Delete your records through the Agent', 'Invent numbers when data is missing', 'Share your records with other creators'] as const;
 
 const FOOTER: ReadonlyArray<{ title: string; links: ReadonlyArray<readonly [string, string]> }> = [
-  { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me']] },
+  { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me'], ['/login', 'Sign in']] },
   { title: 'Legal', links: [['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/cookies', 'Cookies']] },
   { title: 'Trust', links: [['/security', 'Security'], ['/data-deletion', 'Data deletion'], ['/accessibility', 'Accessibility']] },
 ];
@@ -110,6 +113,7 @@ export default function LandingPage() {
   return (
     <div className={styles.page}>
       <div className={styles.progress} aria-hidden="true" />
+      <PointerGlow />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }} />
       <header className={styles.header}>
         <nav aria-label="Main" className={styles.nav}>
@@ -117,7 +121,6 @@ export default function LandingPage() {
           <ul className={styles.navLinks}>
             {NAV.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
           </ul>
-          <Link href="/login" className={styles.signIn}>Sign in</Link>
           <a href="#waitlist" className={styles.pill}>Join waitlist</a>
           <MobileMenu links={[...NAV, { href: '/login', label: 'Sign in' }]} />
         </nav>
@@ -126,13 +129,13 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1}>
         <section className={styles.hero}>
           <div className={styles.wrap}>
-            <p className={styles.eyebrow}>For independent creators</p>
+            <p className={styles.eyebrow}>PBOS, your Personal Brand Operating System</p>
             <h1 className={styles.h1}>One operating system for one creator.</h1>
-            <p className={styles.sub}>See what needs you, review the draft, and approve it. Nothing goes out alone.</p>
+            <p className={styles.sub}>Ideas, posts, brand deals and invoices in one place. Connects to YouTube and Instagram. Nothing goes out without your OK.</p>
             <div id="waitlist" className={styles.anchor}>
               <WaitlistForm />
             </div>
-            <p><Link href="/demo" className={styles.textLink}>Try the 10-minute demo</Link></p>
+            <p><Link href="/demo" className={styles.ghost}>Try the 10-minute demo, no sign-up</Link></p>
           </div>
 
           <figure className={styles.window}>
@@ -159,7 +162,7 @@ export default function LandingPage() {
             <p className={styles.sub}>The loop checks your records and reports on the Dashboard. The Agent is for when you want to ask.</p>
             <ul className={styles.areas}>
               {AREAS.map((a) => (
-                <li key={a.name} className={styles.reveal}>
+                <li key={a.name} className={`${styles.reveal} ${styles.fx}`} data-fx>
                   {a.image ? <Image src={a.image} width={a.width} height={a.height} alt={`${a.name} in the demo workspace, with example data`} sizes="(max-width: 48rem) 100vw, 34rem" /> : <div className={styles.timeline} aria-hidden="true"><i /><i /><i /></div>}
                   <div>
                     <p className={styles.chip}>{a.tag}</p>
@@ -209,7 +212,7 @@ export default function LandingPage() {
             <p className={styles.sub}>Every plan has every feature. Plans differ in how much you can use.</p>
             <div className={styles.plans}>
               {PLANS.map((p) => (
-                <div key={p.name}>
+                <div key={p.name} className={styles.fx} data-fx>
                   <h3 className={styles.h4}>{p.name}</h3>
                   <p className={styles.price}>{p.price}</p>
                   <p className={styles.fine}>{p.note}</p>
@@ -229,6 +232,19 @@ export default function LandingPage() {
               </ul>
             </div>
             <p className={`${styles.fine} ${styles.center}`}>Daily safety limits on every plan: 30 agent runs, 30 agent web searches and 25 agent emails.</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="queue-h" className={styles.section}>
+          <div className={`${styles.wrap} ${styles.narrow} ${styles.reveal}`}>
+            <h2 id="queue-h" className={styles.h2}>Your place in line.</h2>
+            <ol className={styles.queueSteps}>
+              <li><b>Join</b><span>Enter your email before we open.</span></li>
+              <li><b>See your number</b><span>You get your place and your own invite link.</span></li>
+              <li><b>Move up</b><span>{SPOTS_PER_FRIEND} spots for each friend who joins with your link and confirms their email.</span></li>
+            </ol>
+            <div data-fx><QueueDemo /></div>
+            <p className={styles.center}><a href="#waitlist" className={styles.button}>Get your place</a></p>
           </div>
         </section>
 

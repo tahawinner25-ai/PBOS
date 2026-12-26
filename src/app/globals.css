@@ -632,3 +632,16 @@ html[data-backdrop='cloudy-sky'] body {
   background-image: radial-gradient(30rem 12rem at 20% 18%, hsl(217 80% 70% / 0.22), transparent 70%), radial-gradient(36rem 14rem at 70% 12%, hsl(262 80% 76% / 0.2), transparent 70%), radial-gradient(40rem 16rem at 45% 40%, hsl(217 70% 75% / 0.12), transparent 70%), radial-gradient(34rem 14rem at 90% 55%, hsl(262 70% 70% / 0.12), transparent 70%), linear-gradient(180deg, hsl(222 60% 14%) 0%, hsl(230 42% 5%) 70%);
 }
 html[data-contrast='high'][data-backdrop] body { background-image: none; }
+
+/* App pages arrive gently, and panels answer the pointer. Nothing moves for people who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  main#main > * { animation: page-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  main#main dl > .surface { transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s; }
+  @media (hover: hover) {
+    main#main dl > .surface:hover { transform: translateY(-2px); border-color: hsl(var(--primary) / 0.5); }
+  }
+}
+html[data-motion='reduce'] main#main > *, html[data-motion='reduce'] main#main dl > .surface { animation: none; transition: none; transform: none; }
+.ledger > li { transition: background-color 0.2s; }
+.ledger > li:hover { background-color: hsl(var(--accent) / 0.35); }
+@keyframes page-in { from { opacity: 0.001; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }

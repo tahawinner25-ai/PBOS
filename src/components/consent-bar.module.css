@@ -1,22 +1,28 @@
 /* The cookie bar on the landing page follows its light and dark look. */
 .landing {
-  border-color: #d2d2d7;
-  background: rgba(255, 255, 255, 0.92);
-  color: #1d1d1f;
+  border-color: #46307f;
+  background: rgba(34, 16, 74, 0.95);
+  color: #ffffff;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
 }
-.landing .primary { background: #4b3fd6; color: #fff; box-shadow: none; }
-.landing .secondary { border-color: #76767b; background: transparent; color: #1d1d1f; }
+.landing .primary { background: #b49cff; color: #140730; box-shadow: none; }
+.landing .secondary { border-color: #9a85d6; background: transparent; color: #ffffff; }
 @media (prefers-color-scheme: dark) {
-  .landing { border-color: #424245; background: rgba(29, 29, 31, 0.92); color: #f5f5f7; }
-  .landing .primary { background: #5a4ee6; }
-  .landing .secondary { border-color: #7c7c82; color: #f5f5f7; }
+  .landing { border-color: #3b2870; background: rgba(25, 11, 57, 0.95); color: #f7f4ff; }
+  .landing .primary { background: #ad94ff; color: #0c031f; }
+  .landing .secondary { border-color: #846fc0; color: #f7f4ff; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .landing { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .landing { background: #22104a; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  .landing { background: #1d1d1f; }
+  .landing { background: #190b39; }
+}
+
+/* On wide screens the bar is a small card in the corner, so it does not cover the product picture. */
+section.landing p { font-size: 0.8125rem; }
+@media (min-width: 48rem) {
+  section.landing { left: auto; right: 0.75rem; max-width: 19rem; margin-inline: 0; }
 }

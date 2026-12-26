@@ -21,7 +21,7 @@ export function DemoShell({ remainingMs, children }: { remainingMs: number; chil
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="hidden border-r border-border bg-card/40 lg:flex lg:flex-col" aria-label="Sidebar">
         <div className="sticky top-0 flex h-screen flex-col gap-5 p-5">
-          <div className="space-y-2">
+          <div className="flex flex-col items-start gap-2">
             <Brand href="/demo/workspace" />
             <Badge variant="warning">Sample data</Badge>
           </div>
