@@ -1,6 +1,7 @@
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
+import { loadMemories } from '@/lib/server/agent-memory';
 import { cleanHistory, MESSAGE_MAX } from '@/lib/agent/request';
 import { runAgent, type RunResult } from '@/lib/agent/runner';
 import { getCreatorContext } from '@/lib/auth';
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
     const runId = randomUUID();
     const result: RunResult = await runAgent({
       llm: makeToolLlm(),
-      system: agentSystem(ctx.profile, now().toISOString().slice(0, 10)),
+      system: agentSystem(ctx.profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, ctx.profile.id)).map((m) => m.note)),
       tools: buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }),
       history: cleanHistory(body.history),
       message,

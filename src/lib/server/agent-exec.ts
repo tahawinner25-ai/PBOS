@@ -1,3 +1,4 @@
+import { MEMORY_MAX } from '@/lib/agent/memory';
 import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { deleteAdDraft } from '@/actions/ads';
@@ -7,7 +8,7 @@ import { deletePost } from '@/actions/posts';
 import { approveJob, deleteJob, deleteMedia } from '@/actions/publish';
 import { deleteInvoice, setInvoiceStatus } from '@/actions/revenue';
 import type { ActionRow } from '@/lib/agent/activity';
-import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type IssueInvoiceArgs } from '@/lib/agent/tools/specs';
+import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, RememberArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type IssueInvoiceArgs } from '@/lib/agent/tools/specs';
 import type { CreatorContext } from '@/lib/auth';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { sendEmailAs } from '@/lib/integrations/gmail';
@@ -44,6 +45,16 @@ export async function applyChange(ctx: CreatorContext, tool: string, args: any):
     case 'move_deal': {
       const a = args as MoveDealArgs;
       return from(await moveDeal(a.deal_id, a.stage), `Moved to ${a.stage}.`);
+    }
+    case 'remember': {
+      const a = args as RememberArgs;
+      const { count, error } = await supabase.from('agent_memories').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id);
+      if (error) return bad(DB);
+      if ((count ?? 0) >= MEMORY_MAX) return bad(`PBOS remembers up to ${MEMORY_MAX} notes. Delete one in Settings first.`);
+      const added = await supabase.from('agent_memories').insert({ creator_id: profile.id, note: a.note });
+      if (added.error) return bad(DB);
+      touch('/settings', '/agent');
+      return good('Saved. You can see or delete it in Settings.');
     }
     case 'set_invoice_status': {
       const a = args as InvoiceStatusArgs;
