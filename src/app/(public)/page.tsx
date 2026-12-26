@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { CookieSettingsButton } from '@/components/consent-analytics';
 import { DisplaySettings } from '@/components/display-settings';
 import { ApprovalDemo } from '@/components/landing/approval-demo';
 import { MobileMenu } from '@/components/landing/mobile-menu';
+import { Story, type StoryStep } from '@/components/landing/story';
 import { WaitlistForm } from '@/components/landing/waitlist-form';
 import { MAX_STEP, MONTHS_PER_STEP, formatUsd, stepCents } from '@/lib/billing';
 import { LIMITS, MAX_PRICE_CENTS } from '@/lib/plans';
@@ -34,37 +36,45 @@ const NAV = [
   { href: '/demo', label: 'Demo' },
 ] as const;
 
-/** Facts about the product, not traction numbers. */
-const PROOF = [
-  { n: '0', label: 'posts without your approval' },
-  { n: '$0', label: 'for the Free plan' },
-  { n: '10 min', label: 'demo, no sign-up' },
+/** Promises the product keeps in code, not traction numbers. */
+const GUARDRAILS = ['Never posts without your approval', 'Never sends your email for you', 'Never invents numbers', 'Your records stay private'] as const;
+
+const shot = (name: string, width: number, height: number) => ({ image: `/landing/${name}.webp`, width, height });
+
+const STEPS: ReadonlyArray<StoryStep> = [
+  { name: 'Scan', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts.', alt: 'Dashboard counting sample ideas, posts, deals and unpaid invoices', ...shot('today', 1600, 1000) },
+  { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: a late invoice, a deal that has not moved.', alt: 'List of findings from sample records', ...shot('flag', 1200, 502) },
+  { name: 'Suggest', text: 'You get one to three next actions, each with the reason and the record it came from.', alt: 'Suggested actions with reasons', ...shot('suggest', 1200, 621) },
+  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it yourself. It never sends email.', alt: 'A drafted payment reminder, ready to edit', ...shot('draft', 1200, 490) },
+  { name: 'Learn', text: 'Ignore the same suggestion twice and it pauses for 14 days. The flag stays visible, and PBOS says when it re-ranks something.', alt: 'Suggestions, each with an Ignore button', ...shot('suggest', 1200, 621) },
+];
+
+/** The seven areas, with where the daily loop and the Agent meet each one. */
+const AREAS = [
+  { name: 'Dashboard', tag: 'The loop', text: 'Where flags, suggestions and drafts appear each day.', ...shot('today', 1600, 1000) },
+  { name: 'Agent', tag: 'On request', text: 'Ask for something specific. It drafts, and waits before changing a record.', ...shot('agent', 1200, 888) },
+  { name: 'Ideation', tag: 'Checked daily', text: 'Ideas and hooks, with a flag for ones left waiting.', ...shot('ideas', 1200, 888) },
+  { name: 'Posting and analytics', tag: 'Checked daily', text: 'Approve posts, and see numbers the platforms report.', ...shot('analytics', 1200, 888) },
+  { name: 'Deals', tag: 'Checked daily', text: 'Each brand deal from first message to paid.', ...shot('deals', 1200, 888) },
+  { name: 'Revenue', tag: 'Checked daily', text: 'Invoices you track, and which ones are late.', ...shot('revenue', 1200, 888) },
+  { name: 'Studio and AI images', tag: 'Supporting tools', text: 'Make the video or picture for an idea. Not part of the daily checks.', image: null, width: 0, height: 0 },
 ] as const;
 
-const STEPS = [
-  { name: 'Add your work', text: 'Connect YouTube and Instagram, upload your TikTok Studio data file, or type in ideas, deals and invoices.' },
-  { name: 'See what is flagged', text: 'Plain rules check your records. Each flag says why it is there.' },
-  { name: 'Approve what goes out', text: 'Edit the draft, approve it, or leave it. You decide every time.' },
+const FIRST = [
+  { name: 'Add your work, or open the demo', text: 'The demo is already loaded with sample records. In your own account, connect YouTube or Instagram, or type in ideas, deals and invoices.' },
+  { name: 'See your first flag', text: 'Flags come from your records, so the first useful one appears once there is something to check, such as an invoice with a due date.' },
+  { name: 'Review your first draft', text: 'Edit it, then approve a post or copy an email to send yourself.' },
 ] as const;
 
-const PRIVACY = [
-  { name: 'Your records are yours', text: 'Each account is private, enforced in the database. Other creators cannot see your records.' },
-  { name: 'The agent asks first', text: 'It can draft and create. Changing an existing record waits for your approval. It cannot publish, send, pay or delete.' },
-  { name: 'No invented numbers', text: 'If data is missing, the screen says so. Estimates are labelled as estimates.' },
-  { name: 'Leave when you like', text: 'Disconnect a platform, download your data or delete your account in Settings.' },
-] as const;
+const WONT = ['Publish without your approval', 'Send email for you', 'Pay, or collect money, on your behalf', 'Delete your records through the Agent', 'Invent numbers when data is missing', 'Share your records with other creators'] as const;
 
-const USES = [
-  { name: 'You post short videos', text: 'Keep ideas and hooks in one place. Cut and caption in the browser.' },
-  { name: 'You take brand deals', text: 'Track each deal from first message to paid, and see which invoices are late.' },
-  { name: 'You run it alone', text: 'Open one screen and see the next thing to do, with the reason.' },
-] as const;
+const PRIVACY_LINE = 'Each account is private, enforced in the database. You can disconnect a platform, download your data or delete your account in Settings.';
 
 const cap = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n} ${unit}`);
 const PLANS = [
-  { name: 'Free', price: '$0', note: 'No card needed', lines: [cap(LIMITS.free.agent_run, 'agent requests a month'), cap(LIMITS.free.image, 'AI images a week'), cap(LIMITS.free.render, 'agent video render a month')] },
-  { name: 'Pro', price: `From ${formatUsd(stepCents(0))}`, note: 'A month', lines: [cap(LIMITS.pro.agent_run, 'agent requests a month'), cap(LIMITS.pro.image, 'AI images a week'), cap(LIMITS.pro.render, 'agent video renders a month')] },
-  { name: 'Max', price: formatUsd(MAX_PRICE_CENTS), note: 'A month', lines: [cap(LIMITS.max.agent_run, 'agent requests'), cap(LIMITS.max.image, 'AI images'), cap(LIMITS.max.render, 'agent video renders')] },
+  { name: 'Free', price: '$0', note: 'No card needed', use: 'About one agent request each weekday.', lines: [cap(LIMITS.free.agent_run, 'agent requests a month'), cap(LIMITS.free.image, 'AI images a week'), cap(LIMITS.free.render, 'agent video render a month')] },
+  { name: 'Pro', price: `From ${formatUsd(stepCents(0))}`, note: 'A month', use: 'About five agent requests a day.', lines: [cap(LIMITS.pro.agent_run, 'agent requests a month'), cap(LIMITS.pro.image, 'AI images a week'), cap(LIMITS.pro.render, 'agent video renders a month')] },
+  { name: 'Max', price: formatUsd(MAX_PRICE_CENTS), note: 'A month', use: 'For heavy days: no weekly or monthly caps.', lines: [cap(LIMITS.max.agent_run, 'agent requests'), cap(LIMITS.max.image, 'AI images'), cap(LIMITS.max.render, 'agent video renders')] },
 ] as const;
 
 const FAQ = [
@@ -74,6 +84,8 @@ const FAQ = [
   { q: 'Will it post or email for me?', a: 'It posts to YouTube or Instagram only after you approve that post. It never sends email: it drafts, and you send.' },
   { q: 'Where does the AI come in?', a: 'The checks are plain rules run on your records. AI words the findings and writes drafts, and the in-app agent can make new ideas, drafts and images for you to review.' },
   { q: 'Can I try it now?', a: 'Yes. The 10-minute demo is a sample workspace with a countdown. It needs no sign-up, and it cannot post or connect anything.' },
+  { q: 'What should I expect in the first 10 minutes?', a: 'In the demo, flags and a draft are on the first screen. In your own account, PBOS can only check what you have connected or typed in.' },
+  { q: 'Are there limits on Max?', a: 'No weekly or monthly caps. Daily safety limits still apply to every plan, to stop runaway costs and abuse.' },
 ] as const;
 
 const JSON_LD = {
@@ -87,36 +99,10 @@ const JSON_LD = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
-const ICONS = {
-  flag: 'M6 21V4m0 1h11l-2 4 2 4H6',
-  draft: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
-  cut: 'M7 4v13a2 2 0 0 0 2 2h11M4 7h13a2 2 0 0 1 2 2v11',
-} as const;
-
-function Icon({ name }: { name: keyof typeof ICONS }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d={ICONS[name]} />
-    </svg>
-  );
-}
-
-function Feature({ icon, title, text, flip, children }: { icon: keyof typeof ICONS; title: string; text: string; flip?: boolean; children: React.ReactNode }) {
-  return (
-    <div className={`${styles.wrap} ${styles.feature} ${flip ? styles.flip : ''} ${styles.reveal}`}>
-      <div>
-        <span className={styles.icon}><Icon name={icon} /></span>
-        <h3 className={styles.h3}>{title}</h3>
-        <p className={styles.lead}>{text}</p>
-      </div>
-      <div className={styles.visual} aria-hidden="true">{children}</div>
-    </div>
-  );
-}
-
 export default function LandingPage() {
   return (
     <div className={styles.page}>
+      <div className={styles.progress} aria-hidden="true" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }} />
       <header className={styles.header}>
         <nav aria-label="Main" className={styles.nav}>
@@ -144,82 +130,69 @@ export default function LandingPage() {
 
           <figure className={styles.window}>
             <div className={styles.titlebar} aria-hidden="true"><i /><i /><i /><span>Today</span></div>
-            <div className={styles.windowBody}>
-              <ul className={styles.rows}>
-                <li><b>Invoice for Northwind Coffee is 6 days late</b><span>$450 · due 16 December</span></li>
-                <li><b>“Desk setup under $100” has no post</b><span>Idea saved 12 days ago</span></li>
-                <li><b>Lumen Audio is waiting for a reply</b><span>Negotiating · 5 days in this stage</span></li>
-              </ul>
-              <div className={styles.side}>
-                <p>Draft ready</p>
-                <b>Follow-up to Northwind Coffee</b>
-                <span>Hi Maya, a quick note about invoice 014…</span>
-                <em>Waiting for you</em>
-              </div>
-            </div>
-            <figcaption>Illustration with invented names and numbers.</figcaption>
+            <Image className={styles.heroShot} src="/landing/today.webp" width={1600} height={1000} priority sizes="(max-width: 75rem) 100vw, 75rem" alt="The PBOS dashboard in the demo workspace: counts of ideas, posts, deals and invoices above a list of findings" />
+            <figcaption>The real dashboard, in the demo workspace. Example, not real data.</figcaption>
           </figure>
         </section>
 
-        <section aria-label="What to expect" className={styles.proof}>
+        <section aria-label="Guardrails" className={styles.badges}>
           <ul className={styles.wrap}>
-            {PROOF.map((p) => <li key={p.label}><b>{p.n}</b><span>{p.label}</span></li>)}
+            {GUARDRAILS.map((g) => <li key={g}>{g}</li>)}
           </ul>
         </section>
 
-        <section id="features" aria-labelledby="features-h" className={styles.section}>
-          <h2 id="features-h" className={`${styles.wrap} ${styles.h2}`}>One daily loop.</h2>
-          <Feature icon="flag" title="See what needs you" text="PBOS checks your posts, ideas, deals and invoices, and says why each item is flagged.">
-            <p className={styles.chip}>Late invoice</p>
-            <p className={styles.big}>6 days</p>
-            <p>Northwind Coffee · $450</p>
-          </Feature>
-          <Feature icon="draft" title="Start from a draft" text="Get hook angles, captions and follow-up emails from your own records, ready to edit." flip>
-            <p className={styles.chip}>Three angles</p>
-            <p className={styles.line}>The mistake I made first</p>
-            <p className={styles.line}>What $100 really buys</p>
-            <p className={styles.line}>Watch this before you buy a desk</p>
-          </Feature>
-          <Feature icon="cut" title="Then make the video" text="Cut, join and caption short videos in your browser. Your footage stays on your device while you edit.">
-            <div className={styles.timeline}><i /><i /><i /></div>
-            <p>Intro · Demo · Ending</p>
-          </Feature>
-          <p className={`${styles.wrap} ${styles.also}`}>Also included: a deal pipeline, invoice tracking, analytics, image generation and a media library.</p>
+        <section id="how-it-works" aria-labelledby="how-h" className={styles.section}>
+          <h2 id="how-h" className={`${styles.wrap} ${styles.h2}`}>One daily loop.</h2>
+          <Story steps={STEPS} />
         </section>
 
-        <section aria-labelledby="approve-h" className={`${styles.section} ${styles.tint}`}>
-          <div className={`${styles.wrap} ${styles.narrow} ${styles.reveal}`}>
-            <h2 id="approve-h" className={styles.h2}>Nothing leaves without you.</h2>
-            <p className={styles.sub}>Try it. This is the whole idea.</p>
-            <ApprovalDemo />
+        <section id="features" aria-labelledby="features-h" className={`${styles.section} ${styles.tint}`}>
+          <div className={styles.wrap}>
+            <h2 id="features-h" className={styles.h2}>Seven areas, one screen.</h2>
+            <p className={styles.sub}>The loop checks your records and reports on the Dashboard. The Agent is for when you want to ask.</p>
+            <ul className={styles.areas}>
+              {AREAS.map((a) => (
+                <li key={a.name} className={styles.reveal}>
+                  {a.image ? <Image src={a.image} width={a.width} height={a.height} alt={`${a.name} in the demo workspace, with example data`} sizes="(max-width: 48rem) 100vw, 34rem" /> : <div className={styles.timeline} aria-hidden="true"><i /><i /><i /></div>}
+                  <div>
+                    <p className={styles.chip}>{a.tag}</p>
+                    <h3 className={styles.h4}>{a.name}</h3>
+                    <p>{a.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className={`${styles.fine} ${styles.center}`}>Screens show the demo workspace. Example, not real data.</p>
           </div>
         </section>
 
-        <section id="how-it-works" aria-labelledby="how-h" className={styles.section}>
-          <div className={`${styles.wrap} ${styles.reveal}`}>
-            <h2 id="how-h" className={styles.h2}>How it works.</h2>
-            <ol className={styles.steps}>
-              {STEPS.map((s) => <li key={s.name}><h3 className={styles.h4}>{s.name}</h3><p>{s.text}</p></li>)}
+        <section aria-labelledby="demo-h" className={styles.section}>
+          <div className={`${styles.wrap} ${styles.center} ${styles.reveal}`}>
+            <h2 id="demo-h" className={styles.h2}>Try it before you join.</h2>
+            <p className={styles.sub}>Change a sample invoice or deal and watch the findings update. No sign-up.</p>
+            <p><Link href="/demo" className={styles.button}>Try the 10-minute demo</Link></p>
+          </div>
+        </section>
+
+        <section aria-labelledby="first-h" className={`${styles.section} ${styles.tint}`}>
+          <div className={`${styles.wrap} ${styles.narrow}`}>
+            <h2 id="first-h" className={styles.h2}>Your first 10 minutes.</h2>
+            <ol className={styles.path}>
+              {FIRST.map((f) => <li key={f.name} className={styles.reveal}><h3 className={styles.h4}>{f.name}</h3><p>{f.text}</p></li>)}
             </ol>
           </div>
         </section>
 
-        <section aria-labelledby="privacy-h" className={`${styles.section} ${styles.tint}`}>
-          <div className={`${styles.wrap} ${styles.reveal}`}>
-            <h2 id="privacy-h" className={styles.h2}>Private by design. Quiet by default.</h2>
-            <ul className={styles.columns}>
-              {PRIVACY.map((p) => <li key={p.name}><h3 className={styles.h4}>{p.name}</h3><p>{p.text}</p></li>)}
+        <section aria-labelledby="wont-h" className={styles.section}>
+          <div className={`${styles.wrap} ${styles.narrow}`}>
+            <h2 id="wont-h" className={styles.h2}>What PBOS will not do.</h2>
+            <ul className={styles.wont}>
+              {WONT.map((w) => <li key={w} className={styles.reveal}>{w}</li>)}
             </ul>
+            <p className={styles.sub}>Try the approval step. This is the whole idea.</p>
+            <ApprovalDemo />
+            <p className={styles.sub}>{PRIVACY_LINE}</p>
             <p className={styles.center}><Link href="/privacy" className={styles.textLink}>Read the privacy policy</Link></p>
-          </div>
-        </section>
-
-        <section aria-labelledby="uses-h" className={styles.section}>
-          <div className={`${styles.wrap} ${styles.reveal}`}>
-            <h2 id="uses-h" className={styles.h2}>Made for how you work.</h2>
-            <ul className={styles.columns3}>
-              {USES.map((u) => <li key={u.name}><h3 className={styles.h4}>{u.name}</h3><p>{u.text}</p></li>)}
-            </ul>
           </div>
         </section>
 
@@ -233,11 +206,22 @@ export default function LandingPage() {
                   <h3 className={styles.h4}>{p.name}</h3>
                   <p className={styles.price}>{p.price}</p>
                   <p className={styles.fine}>{p.note}</p>
+                  <p className={styles.use}>{p.use}</p>
                   <ul>{p.lines.map((l) => <li key={l}>{l}</li>)}</ul>
                 </div>
               ))}
             </div>
-            <p className={`${styles.fine} ${styles.center}`}>Pro drops by {formatUsd(stepCents(0) - stepCents(1))} every {MONTHS_PER_STEP} paid months, down to {formatUsd(stepCents(MAX_STEP))}. Daily safety limits apply to every plan.</p>
+            <div className={styles.example}>
+              <h3 className={styles.h4}>How the Pro price falls</h3>
+              <p>Every {MONTHS_PER_STEP} paid months it drops by {formatUsd(stepCents(0) - stepCents(1))}, down to {formatUsd(stepCents(MAX_STEP))}.</p>
+              <ul>
+                <li><span>Months 1 to {MONTHS_PER_STEP}</span><b>{formatUsd(stepCents(0))}</b></li>
+                <li><span>Months {MONTHS_PER_STEP + 1} to {MONTHS_PER_STEP * 2}</span><b>{formatUsd(stepCents(1))}</b></li>
+                <li><span>After one year</span><b>{formatUsd(stepCents(12 / MONTHS_PER_STEP))}</b></li>
+                <li><span>From month {MAX_STEP * MONTHS_PER_STEP + 1}</span><b>{formatUsd(stepCents(MAX_STEP))}</b></li>
+              </ul>
+            </div>
+            <p className={`${styles.fine} ${styles.center}`}>Daily safety limits on every plan: 30 agent runs, 30 agent web searches and 25 agent emails.</p>
           </div>
         </section>
 

@@ -208,3 +208,10 @@ Display settings (text size, contrast, font, reduced motion) are on every page a
 - The privacy policy, terms and cookie notice are templates. Have them reviewed (`docs/LEGAL-REVIEW.md`).
 - Google and Meta apps start in test mode. Public use needs their review processes (`docs/INTEGRATIONS.md`).
 - Content-Security-Policy keeps `'unsafe-inline'` for scripts, as the Next.js App Router requires without nonces.
+
+## Landing page
+
+`src/app/(public)/page.tsx` holds the copy, `landing.module.css` the colours and fonts (the tokens at the top, checked by `tests/landing-contrast.test.ts`).
+Motion is CSS scroll-driven animation plus one small script, `src/components/landing/story.tsx`, for the pinned five-step loop. It adds no animation library.
+Phones, reduced motion and no-script visitors get a plain vertical list.
+The pictures in `public/landing/` are screenshots of the demo workspace (sample data); retake them when those screens change.
