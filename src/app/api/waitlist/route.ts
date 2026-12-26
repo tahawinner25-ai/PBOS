@@ -5,7 +5,7 @@ import { mailer, sendMail } from '@/lib/server/mailer';
 import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { standing } from '@/lib/server/waitlist-standing';
-import { referralCode, waitlistEmail, waitlistLinks } from '@/lib/waitlist';
+import { isOwnerEmail, referralCode, waitlistEmail, waitlistLinks } from '@/lib/waitlist';
 import { joinedMail, leaveLinks } from '@/lib/waitlist-mail';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +33,9 @@ export async function POST(request: Request) {
 
   const email = waitlistEmail(body.email);
   if (!email) return json({ ok: false, error: 'Enter an email address like name@example.com.' }, 400);
+
+  // Signing in still has to prove who they are: typing the address opens nothing by itself.
+  if (isOwnerEmail(email, process.env.OWNER_EMAILS)) return json({ ok: true, owner: true });
 
   const admin = createAdminClient();
   if (!admin) return json({ ok: false, error: UNAVAILABLE }, 503);

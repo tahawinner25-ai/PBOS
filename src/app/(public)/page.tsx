@@ -5,6 +5,7 @@ import { CookieSettingsButton } from '@/components/consent-analytics';
 import { DisplaySettings } from '@/components/display-settings';
 import { ApprovalDemo } from '@/components/landing/approval-demo';
 import { MobileMenu } from '@/components/landing/mobile-menu';
+import { Shot } from '@/components/landing/shot';
 import { Story, type StoryStep } from '@/components/landing/story';
 import { WaitlistForm } from '@/components/landing/waitlist-form';
 import { MAX_STEP, MONTHS_PER_STEP, formatUsd, stepCents } from '@/lib/billing';
@@ -42,11 +43,11 @@ const GUARDRAILS = ['Never posts without your approval', 'Never sends your email
 const shot = (name: string, width: number, height: number) => ({ image: `/landing/${name}.webp`, width, height });
 
 const STEPS: ReadonlyArray<StoryStep> = [
-  { name: 'Scan', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts.', alt: 'Dashboard counting sample ideas, posts, deals and unpaid invoices', ...shot('today', 1600, 1000) },
-  { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: a late invoice, a deal that has not moved.', alt: 'List of findings from sample records', ...shot('flag', 1200, 502) },
-  { name: 'Suggest', text: 'You get one to three next actions, each with the reason and the record it came from.', alt: 'Suggested actions with reasons', ...shot('suggest', 1200, 621) },
-  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it yourself. It never sends email.', alt: 'A drafted payment reminder, ready to edit', ...shot('draft', 1200, 490) },
-  { name: 'Learn', text: 'Ignore the same suggestion twice and it pauses for 14 days. The flag stays visible, and PBOS says when it re-ranks something.', alt: 'Suggestions, each with an Ignore button', ...shot('suggest', 1200, 621) },
+  { name: 'Scan', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts.', alt: 'Dashboard counting sample ideas, posts, deals and unpaid invoices', shot: 'today', width: 1600, height: 1000, phone: [780, 1520] },
+  { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: a late invoice, a deal that has not moved.', alt: 'List of findings from sample records', shot: 'flag', width: 1200, height: 502, phone: [780, 1138] },
+  { name: 'Suggest', text: 'You get one to three next actions, each with the reason and the record it came from.', alt: 'Suggested actions with reasons', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
+  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it yourself. It never sends email.', alt: 'A drafted payment reminder, ready to edit', shot: 'draft', width: 1200, height: 490, phone: [780, 889] },
+  { name: 'Learn', text: 'Ignore the same suggestion twice and it pauses for 14 days. The flag stays visible, and PBOS says when it re-ranks something.', alt: 'Suggestions, each with an Ignore button', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
 ];
 
 /** The seven areas, with where the daily loop and the Agent meet each one. */
@@ -57,7 +58,7 @@ const AREAS = [
   { name: 'Posting and analytics', tag: 'Checked daily', text: 'Approve posts, and see numbers the platforms report.', ...shot('analytics', 1200, 888) },
   { name: 'Deals', tag: 'Checked daily', text: 'Each brand deal from first message to paid.', ...shot('deals', 1200, 888) },
   { name: 'Revenue', tag: 'Checked daily', text: 'Invoices you track, and which ones are late.', ...shot('revenue', 1200, 888) },
-  { name: 'Studio and AI images', tag: 'Supporting tools', text: 'Make the video or picture for an idea. Not part of the daily checks.', image: null, width: 0, height: 0 },
+  { name: 'Studio and AI images', tag: 'Supporting tools', text: 'Make the video or picture for an idea. Not part of the daily checks. The picture above is an illustration.', image: null, width: 0, height: 0 },
 ] as const;
 
 const FIRST = [
@@ -68,13 +69,19 @@ const FIRST = [
 
 const WONT = ['Publish without your approval', 'Send email for you', 'Pay, or collect money, on your behalf', 'Delete your records through the Agent', 'Invent numbers when data is missing', 'Share your records with other creators'] as const;
 
+const FOOTER: ReadonlyArray<{ title: string; links: ReadonlyArray<readonly [string, string]> }> = [
+  { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me']] },
+  { title: 'Legal', links: [['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/cookies', 'Cookies']] },
+  { title: 'Trust', links: [['/security', 'Security'], ['/data-deletion', 'Data deletion'], ['/accessibility', 'Accessibility']] },
+];
+
 const PRIVACY_LINE = 'Each account is private, enforced in the database. You can disconnect a platform, download your data or delete your account in Settings.';
 
 const cap = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n} ${unit}`);
 const PLANS = [
   { name: 'Free', price: '$0', note: 'No card needed', use: 'About one agent request each weekday.', lines: [cap(LIMITS.free.agent_run, 'agent requests a month'), cap(LIMITS.free.image, 'AI images a week'), cap(LIMITS.free.render, 'agent video render a month')] },
-  { name: 'Pro', price: `From ${formatUsd(stepCents(0))}`, note: 'A month', use: 'About five agent requests a day.', lines: [cap(LIMITS.pro.agent_run, 'agent requests a month'), cap(LIMITS.pro.image, 'AI images a week'), cap(LIMITS.pro.render, 'agent video renders a month')] },
-  { name: 'Max', price: formatUsd(MAX_PRICE_CENTS), note: 'A month', use: 'For heavy days: no weekly or monthly caps.', lines: [cap(LIMITS.max.agent_run, 'agent requests'), cap(LIMITS.max.image, 'AI images'), cap(LIMITS.max.render, 'agent video renders')] },
+  { name: 'Pro', price: `From ${formatUsd(stepCents(0))}`, note: 'A month', use: 'About five agent requests a day and two or three videos a week.', lines: [cap(LIMITS.pro.agent_run, 'agent requests a month'), cap(LIMITS.pro.image, 'AI images a week'), cap(LIMITS.pro.render, 'agent video renders a month')] },
+  { name: 'Max', price: formatUsd(MAX_PRICE_CENTS), note: 'A month', use: 'Choose it if you would run out on Pro: no weekly or monthly caps.', lines: [cap(LIMITS.max.agent_run, 'agent requests'), cap(LIMITS.max.image, 'AI images'), cap(LIMITS.max.render, 'agent video renders')] },
 ] as const;
 
 const FAQ = [
@@ -106,7 +113,7 @@ export default function LandingPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }} />
       <header className={styles.header}>
         <nav aria-label="Main" className={styles.nav}>
-          <Link href="/" className={styles.wordmark}>PBOS</Link>
+          <Link href="/" className={styles.wordmark}><Image src="/landing/mark.svg" width={24} height={24} alt="" unoptimized />PBOS</Link>
           <ul className={styles.navLinks}>
             {NAV.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
           </ul>
@@ -130,7 +137,7 @@ export default function LandingPage() {
 
           <figure className={styles.window}>
             <div className={styles.titlebar} aria-hidden="true"><i /><i /><i /><span>Today</span></div>
-            <Image className={styles.heroShot} src="/landing/today.webp" width={1600} height={1000} priority sizes="(max-width: 75rem) 100vw, 75rem" alt="The PBOS dashboard in the demo workspace: counts of ideas, posts, deals and invoices above a list of findings" />
+            <Shot className={styles.heroShot} name="today" width={1600} height={1000} phone={[780, 1520]} priority alt="The PBOS dashboard in the demo workspace: counts of ideas, posts, deals and invoices above a list of findings" />
             <figcaption>The real dashboard, in the demo workspace. Example, not real data.</figcaption>
           </figure>
         </section>
@@ -237,7 +244,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section aria-labelledby="end-h" className={`${styles.section} ${styles.tint}`}>
+        <section aria-labelledby="end-h" className={`${styles.section} ${styles.finale}`}>
           <div className={`${styles.wrap} ${styles.center}`}>
             <h2 id="end-h" className={styles.h2}>Be first in.</h2>
             <p><a href="#waitlist" className={styles.button}>Join the waitlist</a></p>
@@ -247,11 +254,16 @@ export default function LandingPage() {
 
       <footer className={styles.footer}>
         <div className={styles.wrap}>
-          <p>PBOS, the Personal Brand Operating System.</p>
-          <ul>
-            {[['/blog', 'Blog'], ['/work-with-me', 'Work with me'], ['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/cookies', 'Cookies'], ['/security', 'Security'], ['/data-deletion', 'Data deletion'], ['/accessibility', 'Accessibility']].map(([href, label]) => (
-              <li key={href}><Link href={href}>{label}</Link></li>
+          <div className={styles.footCols}>
+            <p><b>PBOS</b><br />The Personal Brand Operating System.</p>
+            {FOOTER.map((col) => (
+              <nav key={col.title} aria-label={col.title}>
+                <p><b>{col.title}</b></p>
+                <ul>{col.links.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
+              </nav>
             ))}
+          </div>
+          <ul className={styles.footBar}>
             <li><CookieSettingsButton className={styles.footerButton} /></li>
             <li><DisplaySettings align="right" /></li>
           </ul>

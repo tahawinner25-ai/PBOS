@@ -19,7 +19,8 @@ export function WaitlistForm() {
     setError('');
     try {
       const res = await fetch('/api/waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: data.get('email'), website: data.get('website'), ref: new URLSearchParams(window.location.search).get('ref') ?? undefined }) });
-      const body = (await res.json()) as Joined & { ok?: boolean; error?: string };
+      const body = (await res.json()) as Joined & { ok?: boolean; error?: string; owner?: boolean };
+      if (res.ok && body.ok && body.owner) return window.location.assign('/login');
       if (res.ok && body.ok) {
         setJoined(body);
         return setState('done');

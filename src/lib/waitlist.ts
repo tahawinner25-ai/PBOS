@@ -19,6 +19,11 @@ export function referralCode(raw: unknown): string | null {
   return typeof raw === 'string' && /^[0-9a-f]{10}$/.test(raw) ? raw : null;
 }
 
+/** Addresses of the people who run PBOS (OWNER_EMAILS, comma-separated). The form sends them to sign-in; it grants nothing. */
+export function isOwnerEmail(email: string, list: string | undefined): boolean {
+  return (list ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
+}
+
 export const SPOTS_PER_FRIEND = 10;
 
 export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
