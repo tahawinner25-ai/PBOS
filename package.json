@@ -42,6 +42,7 @@
     "mediabunny": "^1.29.1",
     "motion": "^12.18.1",
     "next": "15.5.28",
+    "nodemailer": "^11.2.0",
     "opencut-wasm": "^0.2.10",
     "radix-ui": "^1.4.3",
     "react": "^19.1.4",
@@ -59,6 +60,7 @@
   "devDependencies": {
     "@types/culori": "^4.0.1",
     "@types/node": "^20.16.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "autoprefixer": "^10.4.20",

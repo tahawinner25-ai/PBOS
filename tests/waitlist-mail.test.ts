@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { joinedMail, leaveLinks, mailerFrom, mailRequest, openMail, parseSender } from '../src/lib/waitlist-mail';
+import { gmailMessage, joinedMail, leaveLinks, mailerFrom, mailRequest, openMail, parseSender } from '../src/lib/waitlist-mail';
 
 test('sender: a bare or named address, nothing else', () => {
   assert.deepEqual(parseSender('PBOS <hello@example.com>'), { email: 'hello@example.com', name: 'PBOS' });
@@ -33,4 +33,15 @@ test('every waitlist email carries the leave link', () => {
   assert.ok(joinedMail(page).text.includes(page));
   const open = openMail('https://p.example', page);
   assert.ok(open.text.includes(page) && open.text.includes('https://p.example/signup'));
+});
+
+test('Gmail needs no domain: address plus app password, sent as that account', () => {
+  const config = mailerFrom({ GMAIL_USER: 'me@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh ijkl mnop' });
+  assert.deepEqual(config, { provider: 'gmail', key: 'abcdefghijklmnop', from: { email: 'me@gmail.com', name: 'PBOS' } });
+  assert.equal(mailerFrom({ GMAIL_USER: 'me@gmail.com' }), null);
+  assert.equal(mailerFrom({ GMAIL_USER: 'me@gmail.com', GMAIL_APP_PASSWORD: 'x', EMAIL_FROM: 'Taha <other@b.co>' })?.from.email, 'me@gmail.com');
+  assert.ok(config?.provider === 'gmail');
+  const message = gmailMessage(config, { to: 'x@example.com', subject: 's', text: 't', unsubscribeUrl: 'https://p.example/u' });
+  assert.equal(message.headers['List-Unsubscribe'], '<https://p.example/u>');
+  assert.ok(!JSON.stringify(message).includes(config.key));
 });
