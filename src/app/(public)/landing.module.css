@@ -135,7 +135,6 @@
 .section .center p, .section.tint .center p { margin-top: 2rem; }
 
 .footer { padding-block: 2.5rem; font-size: 0.875rem; color: var(--ink-2); border-top: 1px solid var(--line); }
-.page .footer ul { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-top: 0.5rem; }
 .footer a, .page .footerButton { display: inline-flex; min-height: 44px; align-items: center; }
 .footer a:hover, .footerButton:hover { color: var(--ink); }
 .page .footer button[aria-expanded] { color: inherit; min-height: 44px; }
@@ -157,7 +156,7 @@
   .page .storySteps { gap: 0; }
   .storySteps li { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; padding-left: 1.5rem; border-left: 3px solid var(--line); }
   .storySteps li[data-active='true'] { border-color: var(--accent); }
-  .stepShot { display: none; }
+  .story .stepShot { display: none; }
   .stage { display: block; position: sticky; top: 15vh; align-self: start; height: 70vh; }
   .stage > div { display: grid; margin-bottom: 0.75rem; }
   .stage img { grid-area: 1 / 1; align-self: center; width: 100%; height: auto; border-radius: 0.875rem; border: 1px solid var(--line); opacity: 0; transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -187,6 +186,20 @@
 .example { max-width: 30rem; margin: 2rem auto; padding: 1.5rem 2rem; border-radius: 1.375rem; border: 1px solid var(--line); background: var(--surface); }
 .example ul { margin-top: 1rem; }
 .example li { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.5rem; border-top: 1px solid var(--line); }
+
+.wordmark { gap: 0.5rem; }
+.hero { position: relative; isolation: isolate; }
+.hero::before { content: ''; position: absolute; inset: 0 0 30%; z-index: -1; pointer-events: none; background: radial-gradient(60% 55% at 50% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+.finale { background: radial-gradient(70% 90% at 50% 100%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%); }
+.areas li, .plans > div { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.5s; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .areas li:hover, .plans > div:hover { transform: translateY(-4px); border-color: var(--accent); }
+}
+:global(html[data-motion='reduce']) .areas li, :global(html[data-motion='reduce']) .plans > div { transition: none; transform: none; }
+.footCols { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 2rem; }
+.footCols b { color: var(--ink); }
+.page .footBar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-top: 1.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+@media (max-width: 40rem) { .heroShot, .stepShot { max-width: 24rem; margin-inline: auto; display: block; } }
 
 .progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 40; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 
