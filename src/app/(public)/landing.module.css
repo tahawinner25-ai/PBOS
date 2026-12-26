@@ -1,17 +1,17 @@
 /* Landing page only. Tokens are checked by tests/landing-contrast.test.ts. */
 .page {
-  --bg: #2a1263;
-  --surface: #3a1c82;
-  --tint: #341976;
+  --bg: #140730;
+  --surface: #22104a;
+  --tint: #1b0b3d;
   --ink: #ffffff;
-  --ink-2: #ddd2ff;
-  --line: #6246b0;
-  --field: #b3a0ee;
-  --accent: #c9b8ff;
-  --on-accent: #1f0b4d;
-  --link: #d6c9ff;
+  --ink-2: #d5caf7;
+  --line: #46307f;
+  --field: #9a85d6;
+  --accent: #b49cff;
+  --on-accent: #140730;
+  --link: #c9b8ff;
   --danger: #ffc2bb;
-  --glass: rgba(42, 18, 99, 0.78);
+  --glass: rgba(20, 7, 48, 0.8);
   color-scheme: dark;
   background: var(--bg);
   color: var(--ink);
@@ -22,18 +22,18 @@
 }
 @media (prefers-color-scheme: dark) {
   .page {
-    --bg: #170833;
-    --surface: #261052;
-    --tint: #1f0c43;
+    --bg: #0c031f;
+    --surface: #190b39;
+    --tint: #12072b;
     --ink: #f7f4ff;
     --ink-2: #c3b6ea;
-    --line: #48317f;
-    --field: #8d77c9;
-    --accent: #b7a2ff;
-    --on-accent: #170833;
+    --line: #3b2870;
+    --field: #846fc0;
+    --accent: #ad94ff;
+    --on-accent: #0c031f;
     --link: #c5b5ff;
     --danger: #ffb4ab;
-    --glass: rgba(23, 8, 51, 0.76);
+    --glass: rgba(12, 3, 31, 0.8);
     color-scheme: dark;
   }
 }

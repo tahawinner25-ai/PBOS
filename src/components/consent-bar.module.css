@@ -1,22 +1,22 @@
 /* The cookie bar on the landing page follows its light and dark look. */
 .landing {
-  border-color: #6246b0;
-  background: rgba(58, 28, 130, 0.94);
+  border-color: #46307f;
+  background: rgba(34, 16, 74, 0.95);
   color: #ffffff;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
 }
-.landing .primary { background: #c9b8ff; color: #1f0b4d; box-shadow: none; }
-.landing .secondary { border-color: #b3a0ee; background: transparent; color: #ffffff; }
+.landing .primary { background: #b49cff; color: #140730; box-shadow: none; }
+.landing .secondary { border-color: #9a85d6; background: transparent; color: #ffffff; }
 @media (prefers-color-scheme: dark) {
-  .landing { border-color: #48317f; background: rgba(38, 16, 82, 0.94); color: #f7f4ff; }
-  .landing .primary { background: #b7a2ff; color: #170833; }
-  .landing .secondary { border-color: #8d77c9; color: #f7f4ff; }
+  .landing { border-color: #3b2870; background: rgba(25, 11, 57, 0.95); color: #f7f4ff; }
+  .landing .primary { background: #ad94ff; color: #0c031f; }
+  .landing .secondary { border-color: #846fc0; color: #f7f4ff; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .landing { background: #3a1c82; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .landing { background: #22104a; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: dark) and (prefers-contrast: more) {
-  .landing { background: #261052; }
+  .landing { background: #190b39; }
 }
