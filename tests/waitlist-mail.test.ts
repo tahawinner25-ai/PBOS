@@ -30,7 +30,7 @@ test('every waitlist email carries the leave link', () => {
   const { page, oneClick } = leaveLinks('https://p.example', 'abc');
   assert.equal(page, 'https://p.example/waitlist/leave?token=abc');
   assert.equal(oneClick, 'https://p.example/api/waitlist/leave?token=abc');
-  assert.ok(joinedMail(page).text.includes(page));
+  assert.ok(joinedMail(page, { confirm: 'https://p.example/c', invite: 'https://p.example/i', status: 'https://p.example/s' }).text.includes(page));
   const open = openMail('https://p.example', page);
   assert.ok(open.text.includes(page) && open.text.includes('https://p.example/signup'));
 });
@@ -44,4 +44,9 @@ test('Gmail needs no domain: address plus app password, sent as that account', (
   const message = gmailMessage(config, { to: 'x@example.com', subject: 's', text: 't', unsubscribeUrl: 'https://p.example/u' });
   assert.equal(message.headers['List-Unsubscribe'], '<https://p.example/u>');
   assert.ok(!JSON.stringify(message).includes(config.key));
+});
+
+test('the joined email carries the confirm, invite and place links', () => {
+  const text = joinedMail('https://p.example/leave', { confirm: 'https://p.example/c', invite: 'https://p.example/i', status: 'https://p.example/s' }).text;
+  for (const link of ['/c', '/i', '/s']) assert.ok(text.includes(`https://p.example${link}`), link);
 });

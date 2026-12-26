@@ -126,6 +126,9 @@ Turnstile protects the contact form and the demo start. Proxying the site throug
 
 ## Waitlist
 
+Each person sees their place and gets an invite link: every friend who joins with it moves them up 10 spots (migration `0035`).
+With email on, a friend counts only after confirming from their own inbox; without email, joining is enough.
+
 The landing page collects email addresses (`/api/waitlist`, table `waitlist`, migrations `0033` and `0034`). With email set up (`GMAIL_USER` and
 `GMAIL_APP_PASSWORD`, which need no domain, or `EMAIL_FROM` with `RESEND_API_KEY` or `BREVO_API_KEY`), a new address gets one confirmation, and a founder can email everyone "PBOS is open" from
 `/founder` (only when they press the button; each address once). Every email has a leave link. Without those variables nothing

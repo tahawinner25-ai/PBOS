@@ -61,8 +61,11 @@ export function leaveLinks(siteUrl: string, token: string): { page: string; oneC
 
 const footer = (leaveUrl: string) => `\n\n--\nYou get this because this address was entered on the PBOS waitlist.\nLeave the list: ${leaveUrl}\n`;
 
-export function joinedMail(leaveUrl: string): { subject: string; text: string } {
-  return { subject: 'You’re on the PBOS waitlist', text: `Hi,\n\nThank you for joining. You’re on the list, and we’ll email you when PBOS is open.\n\nIf this wasn’t you, you can ignore this email or use the link below.${footer(leaveUrl)}` };
+export function joinedMail(leaveUrl: string, links: { confirm: string; invite: string; status: string }): { subject: string; text: string } {
+  return {
+    subject: 'You’re on the PBOS waitlist',
+    text: `Hi,\n\nThank you for joining. You’re on the list, and we’ll email you when PBOS is open.\n\nConfirm your email:\n${links.confirm}\n\nMove up: each friend who joins with your link and confirms moves you up 10 spots.\n${links.invite}\n\nSee your place:\n${links.status}\n\nIf this wasn’t you, you can ignore this email or use the link below.${footer(leaveUrl)}`,
+  };
 }
 
 export function openMail(siteUrl: string, leaveUrl: string): { subject: string; text: string } {

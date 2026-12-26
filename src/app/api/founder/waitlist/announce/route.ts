@@ -4,6 +4,7 @@ import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { isFounder } from '@/lib/server/founder';
 import { mailer, sendMail } from '@/lib/server/mailer';
 import { sharedRateLimit } from '@/lib/server/rate-limit';
+import { confirmedOnly } from '@/lib/server/waitlist-standing';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { waitlistEmail } from '@/lib/waitlist';
 import { leaveLinks, openMail } from '@/lib/waitlist-mail';
@@ -39,13 +40,14 @@ export async function POST(request: Request) {
   }
   if (body.confirm !== true) return json({ error: 'Tick the box to confirm first.' }, 400);
 
-  const next = await db.from('waitlist').select('id').is('notified_at', null).order('created_at', { ascending: true }).limit(BATCH);
+  // In queue order, so the places people were shown mean something.
+  const next = await db.rpc('waitlist_ranked', { p_confirmed_only: confirmedOnly() }).is('notified_at', null).order('place', { ascending: true }).limit(BATCH);
   if (next.error) return json({ error: 'The list could not be read.' }, 500);
-  const ids = (next.data ?? []).map((r) => (r as { id: string }).id);
+  const ids = ((next.data ?? []) as { id: string }[]).map((r) => r.id);
   if (ids.length === 0) return json({ sent: 0, remaining: 0 });
   const claim = await db.from('waitlist').update({ notified_at: new Date().toISOString() }).in('id', ids).is('notified_at', null).select('id, email, token');
   if (claim.error) return json({ error: 'The list could not be updated.' }, 500);
-  const rows = (claim.data ?? []) as Row[];
+  const rows = ((claim.data ?? []) as Row[]).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 
   const started = Date.now();
   let sent = 0;
