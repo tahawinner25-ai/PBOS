@@ -180,6 +180,7 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
   let steps = 0;
   let stopped: Stopped = 'done';
   let finalText = '';
+  let rewritten = false;
 
   for (; steps < LIMITS.steps; ) {
     const remaining = LIMITS.deadlineMs - (input.now() - started);
@@ -194,6 +195,16 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
     const uses = res.content.filter((b): b is ToolUseBlock => b.type === 'tool_use');
     if (uses.length === 0) {
       finalText = res.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n').trim();
+      // One chance to correct itself: a rewritten answer is far more use to the creator than the plain list.
+      const problems = finalText ? replyProblems(finalText, allowed) : [];
+      if (problems.length === 0 || rewritten || steps >= LIMITS.steps) break;
+      rewritten = true;
+      const draft = finalText;
+      messages.push({ role: 'user', content: `[PBOS check, not from the creator] Your reply was not shown because ${problems.join('; ')}. Write it again using only figures from the tool results and the creator’s messages, claiming only what the tools did. Do not call any tool.` });
+      const again = await llm({ system, messages, tools: toolSchemas(), maxTokens: 2000, timeoutMs: Math.min(40_000, Math.max(4000, LIMITS.deadlineMs - (input.now() - started))) });
+      steps += 1;
+      const better = again.ok && !again.content.some((b) => b.type === 'tool_use') ? again.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n').trim() : '';
+      finalText = better || draft;
       break;
     }
 

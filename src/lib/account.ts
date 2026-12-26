@@ -45,6 +45,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { key: 'media_kit_inquiries', table: 'inquiries', columns: '*', orderBy: 'created_at' },
   { key: 'stripe_connection', table: 'stripe_connections', columns: 'livemode, status, last_synced_at, charges_seen, created_at', orderBy: 'created_at' },
   { key: 'subscription', table: 'subscriptions', columns: 'status, price_step, periods_paid, current_period_end, cancel_at_period_end, created_at', orderBy: 'created_at' },
+  { key: 'agent_memories', table: 'agent_memories', columns: 'note, created_at', orderBy: 'created_at' },
   { key: 'agent_log', table: 'agent_events', columns: '*', orderBy: 'created_at' },
   {
     key: 'publish_jobs',

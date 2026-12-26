@@ -4,9 +4,9 @@ import { verifyRecord } from '@/lib/agent/verify';
 import { createAd, createDealFor, createDraftJob, createIdeaFor, createImageFor, createInvoiceFor, createPostFor, planClipFor, planEditFor, queueStudioOrderFor, renderEditFor, planVideoFor, saveIdeaScript, saveIdeaVariants } from './agent-create';
 import { buildOverview } from '@/lib/agent/overview';
 import { staticProfileContext } from '@/lib/agent/prompt';
-import { SELECT_COLUMNS, TABLE, listResult, recordResult, type ViewCtx } from '@/lib/agent/read-views';
+import { DATA_NOTE, SEARCH_RESULTS_MAX, SELECT_COLUMNS, TABLE, listResult, matchRows, recordResult, type ViewCtx } from '@/lib/agent/read-views';
 import type { ChangeCheck, RuntimeTool, ToolRunResult } from '@/lib/agent/runner';
-import { TOOLS, type SendEmailArgs, type ToolName, type WebSearchArgs, type SearchYoutubeArgs, type SearchEmailsArgs, type IssueInvoiceArgs, type PublishPostArgs } from '@/lib/agent/tools/specs';
+import { RECORD_KINDS, TOOLS, type SearchRecordsArgs, type SendEmailArgs, type ToolName, type WebSearchArgs, type SearchYoutubeArgs, type SearchEmailsArgs, type IssueInvoiceArgs, type PublishPostArgs } from '@/lib/agent/tools/specs';
 import type { AgentData } from '@/lib/agent/types';
 import { collectNumbers } from '@/lib/agent/validate';
 import { searchToolText, type WebSearch } from '@/lib/agent/web-search';
@@ -93,6 +93,18 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
       if (error) { console.error('[agent] get_record', a.kind, error.code); return bad(DB_ERROR); }
       if (!data) return bad(`No ${a.kind.replace('_', ' ')} record with that id. Use an id from list_records.`);
       return { ok: true, text: recordResult(a.kind, data as unknown as Record<string, unknown>, viewCtx()) };
+    },
+
+    search_records: async (a: SearchRecordsArgs) => {
+      const kinds = a.kind ? [a.kind] : [...RECORD_KINDS];
+      const found = await Promise.all(kinds.map(async (kind) => {
+        const { data, error } = await supabase.from(TABLE[kind]).select(SELECT_COLUMNS[kind]).eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(200);
+        if (error) { console.error('[agent] search_records', kind, error.code); return null; }
+        return matchRows(kind, (data ?? []) as unknown as Array<Record<string, unknown>>, a.query, viewCtx());
+      }));
+      if (found.every((f) => f === null)) return bad(DB_ERROR);
+      const items = found.flatMap((f) => f ?? []);
+      return { ok: true, text: JSON.stringify({ found: items.length, note: DATA_NOTE, searched: 'the newest 200 records of each kind', incomplete: found.includes(null), items: items.slice(0, SEARCH_RESULTS_MAX) }) };
     },
 
     get_insights: async () => ({ ok: true, text: JSON.stringify(computeInsights(env.data, env.now())) }),
@@ -210,6 +222,7 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
     publish_post: refuse,
     update_idea: refuse,
     update_deal: refuse,
+    remember: refuse,
   };
 
   /**

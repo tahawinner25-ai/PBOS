@@ -7,6 +7,9 @@ import { confirmAllowed } from '@/lib/server/mcp-extras';
 import { listConnectedApps } from '@/lib/server/oauth-store';
 import { listAgentTokens } from '@/lib/server/agent-tokens';
 import { timeAgo } from '@/lib/format';
+import { forgetMemory } from '@/actions/agent-memory';
+import { ActionButton } from '@/components/action-button';
+import { loadMemories } from '@/lib/server/agent-memory';
 import { AccountDanger } from '@/components/account-danger';
 import { PageHeader, Section } from '@/components/page-header';
 import { DemoControls, MediaKitAssistant, OfferForm, PersonaForm, ProfileForm, PublishControls } from '@/components/settings-forms';
@@ -47,6 +50,7 @@ export default async function SettingsPage() {
     .eq('is_demo', true);
   if (error) throw new Error(`ideas: ${error.message}`);
   const hasDemo = (count ?? 0) > 0;
+  const memories = await loadMemories(supabase, profile.id);
 
   const completeness = profileCompleteness(profile);
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '');
@@ -77,6 +81,21 @@ export default async function SettingsPage() {
               <li key={m.field} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-2">
                 <span className="font-medium">{m.label}</span>
                 <span className="max-w-xl text-muted-foreground">{m.question}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="memory" title="What the agent remembers" description="Notes you allowed. They are sent to the AI with your agent requests.">
+        {memories.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing yet. Tell the agent something like “Remember that I never post on Sundays”, then press Allow.</p>
+        ) : (
+          <ul className="ledger text-sm">
+            {memories.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span>{m.note}</span>
+                <ActionButton action={forgetMemory.bind(null, m.id)} variant="ghost" size="sm" aria-label={`Forget: ${m.note}`}>Forget</ActionButton>
               </li>
             ))}
           </ul>

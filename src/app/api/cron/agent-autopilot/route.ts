@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
+import { loadMemories } from '@/lib/server/agent-memory';
 import { autopilotMessage, isDue, RUN_EVERY_HOURS } from '@/lib/agent/autopilot';
 import { TASK_TOOLS } from '@/lib/agent/tasks';
 import { runAgent } from '@/lib/agent/runner';
@@ -81,7 +82,7 @@ async function handle(request: Request) {
         const tools = buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }).filter((t) => TASK_TOOLS.includes(t.spec.name));
         return runAgent({
           llm: makeToolLlm(),
-          system: agentSystem(profile, now().toISOString().slice(0, 10)),
+          system: agentSystem(profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, profile.id)).map((m) => m.note)),
           tools,
           history: [],
           message: autopilotMessage(row.goal),
