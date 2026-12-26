@@ -1,6 +1,9 @@
 /** Waitlist emails: what they say and how each provider is called. Pure and tested; nothing is sent here. */
 
-export type MailerConfig = { provider: 'resend' | 'brevo'; key: string; from: { email: string; name: string } };
+type Sender = { email: string; name: string };
+export type HttpMailer = { provider: 'resend' | 'brevo'; key: string; from: Sender };
+export type GmailMailer = { provider: 'gmail'; key: string; from: Sender };
+export type MailerConfig = HttpMailer | GmailMailer;
 export type Mail = { to: string; subject: string; text: string; unsubscribeUrl: string; idempotencyKey?: string };
 export type MailRequest = { url: string; headers: Record<string, string>; body: string };
 
@@ -13,17 +16,30 @@ export function parseSender(raw: string | undefined): { email: string; name: str
   return { email, name: (match ? match[1].replace(/["\r\n]/g, '').trim() : '') || 'PBOS' };
 }
 
-/** Which email service is set up. Resend wins when both keys are present. Never log the result: it holds the key. */
+/**
+ * Which email service is set up: Resend or Brevo (with EMAIL_FROM), otherwise a Gmail account with an app password, which
+ * needs no domain. Never log the result: it holds the key.
+ */
 export function mailerFrom(env: Record<string, string | undefined>): MailerConfig | null {
   const from = parseSender(env.EMAIL_FROM);
-  if (!from) return null;
-  if (env.RESEND_API_KEY) return { provider: 'resend', key: env.RESEND_API_KEY, from };
-  if (env.BREVO_API_KEY) return { provider: 'brevo', key: env.BREVO_API_KEY, from };
+  if (from && env.RESEND_API_KEY) return { provider: 'resend', key: env.RESEND_API_KEY, from };
+  if (from && env.BREVO_API_KEY) return { provider: 'brevo', key: env.BREVO_API_KEY, from };
+  const gmail = parseSender(env.GMAIL_USER);
+  // Google shows app passwords in groups of four; the spaces are not part of the password.
+  const password = (env.GMAIL_APP_PASSWORD ?? '').replace(/\s+/g, '');
+  // Gmail always sends as the signed-in account, so the address is GMAIL_USER; EMAIL_FROM may only set the name.
+  if (gmail && password) return { provider: 'gmail', key: password, from: { email: gmail.email, name: from?.name ?? gmail.name } };
   return null;
 }
 
-export function mailRequest(config: MailerConfig, mail: Mail): MailRequest {
-  const headers = { 'List-Unsubscribe': `<${mail.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+const unsubscribeHeaders = (url: string) => ({ 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+
+export function gmailMessage(config: GmailMailer, mail: Mail) {
+  return { from: { name: config.from.name, address: config.from.email }, to: mail.to, subject: mail.subject, text: mail.text, headers: unsubscribeHeaders(mail.unsubscribeUrl) };
+}
+
+export function mailRequest(config: HttpMailer, mail: Mail): MailRequest {
+  const headers = unsubscribeHeaders(mail.unsubscribeUrl);
   if (config.provider === 'resend') {
     return {
       url: 'https://api.resend.com/emails',

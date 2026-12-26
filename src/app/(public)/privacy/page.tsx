@@ -137,7 +137,7 @@ export default function PrivacyPage() {
           <ul>
             <li>Clerk: sign-in, including Google sign-in, and sessions.</li>
             <li>Supabase: database and file storage. Our project is hosted in the EU (Ireland).</li>
-            <li>Resend or Brevo: delivers the waitlist emails, if email is switched on. It receives your address and the message.</li>
+            <li>Google (Gmail), Resend or Brevo: delivers the waitlist emails, if email is switched on. It receives your address and the message.</li>
             <li>Vercel: hosts the site and keeps technical logs.</li>
             <li>Cloudflare: security services such as Turnstile spam checks on the contact form and the demo.</li>
             <li>Anthropic: AI requests for drafts, findings and answers.</li>

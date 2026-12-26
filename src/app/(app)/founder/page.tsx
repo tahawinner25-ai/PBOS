@@ -70,7 +70,7 @@ export default async function FounderPage() {
         {mailer() ? (
           untold.error ? <p className="mt-3 text-sm text-destructive">Emailing needs migration 0034.</p> : <WaitlistSender waiting={untold.count ?? 0} />
         ) : (
-          <p className="mt-3 text-sm text-muted-foreground">Email is off. Add EMAIL_FROM and RESEND_API_KEY or BREVO_API_KEY in Vercel, then redeploy.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Email is off. Add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel, then redeploy.</p>
         )}
       </Section>
       <Section title="The roadmap metrics">
