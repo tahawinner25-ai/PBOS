@@ -73,7 +73,7 @@ const FIRST = [
 const WONT = ['Publish without your approval', 'Send email for you', 'Pay, or collect money, on your behalf', 'Delete your records through the Agent', 'Invent numbers when data is missing', 'Share your records with other creators'] as const;
 
 const FOOTER: ReadonlyArray<{ title: string; links: ReadonlyArray<readonly [string, string]> }> = [
-  { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me']] },
+  { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me'], ['/login', 'Sign in']] },
   { title: 'Legal', links: [['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/cookies', 'Cookies']] },
   { title: 'Trust', links: [['/security', 'Security'], ['/data-deletion', 'Data deletion'], ['/accessibility', 'Accessibility']] },
 ];
@@ -121,7 +121,6 @@ export default function LandingPage() {
           <ul className={styles.navLinks}>
             {NAV.map((l) => <li key={l.href}><a href={l.href}>{l.label}</a></li>)}
           </ul>
-          <Link href="/login" className={styles.signIn}>Sign in</Link>
           <a href="#waitlist" className={styles.pill}>Join waitlist</a>
           <MobileMenu links={[...NAV, { href: '/login', label: 'Sign in' }]} />
         </nav>
@@ -130,13 +129,13 @@ export default function LandingPage() {
       <main id="main" tabIndex={-1}>
         <section className={styles.hero}>
           <div className={styles.wrap}>
-            <p className={styles.eyebrow}>For independent creators</p>
+            <p className={styles.eyebrow}>PBOS, your Personal Brand Operating System</p>
             <h1 className={styles.h1}>One operating system for one creator.</h1>
-            <p className={styles.sub}>See what needs you, review the draft, and approve it. Nothing goes out alone.</p>
+            <p className={styles.sub}>Ideas, posts, brand deals and invoices in one place. Connects to YouTube and Instagram. Nothing goes out without your OK.</p>
             <div id="waitlist" className={styles.anchor}>
               <WaitlistForm />
             </div>
-            <p><Link href="/demo" className={styles.textLink}>Try the 10-minute demo</Link></p>
+            <p><Link href="/demo" className={styles.ghost}>Try the 10-minute demo, no sign-up</Link></p>
           </div>
 
           <figure className={styles.window}>

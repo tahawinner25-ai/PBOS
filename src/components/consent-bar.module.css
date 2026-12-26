@@ -20,3 +20,9 @@
 @media (prefers-color-scheme: dark) and (prefers-reduced-transparency: reduce), (prefers-color-scheme: dark) and (prefers-contrast: more) {
   .landing { background: #190b39; }
 }
+
+/* On wide screens the bar is a small card in the corner, so it does not cover the product picture. */
+section.landing p { font-size: 0.8125rem; }
+@media (min-width: 48rem) {
+  section.landing { left: auto; right: 0.75rem; max-width: 19rem; margin-inline: 0; }
+}
