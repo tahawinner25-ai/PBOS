@@ -1,10 +1,11 @@
 'use client';
 
 import Image from 'next/image';
+import { Shot } from './shot';
 import { useEffect, useRef, useState } from 'react';
 import styles from '@/app/(public)/landing.module.css';
 
-export type StoryStep = { name: string; text: string; image: string; width: number; height: number; alt: string };
+export type StoryStep = { name: string; text: string; shot: string; width: number; height: number; phone: readonly [number, number]; alt: string };
 
 /**
  * The five-step loop. On wide screens the picture stays in place (CSS sticky) while the steps scroll past, and the
@@ -34,14 +35,14 @@ export function Story({ steps }: { steps: ReadonlyArray<StoryStep> }) {
             <p className={styles.stepNo}>{i + 1} of {steps.length}</p>
             <h3 className={styles.h3}>{s.name}</h3>
             <p className={styles.lead}>{s.text}</p>
-            <Image className={styles.stepShot} src={s.image} width={s.width} height={s.height} alt={s.alt} sizes="(max-width: 60rem) 100vw, 1px" />
+            <Shot className={styles.stepShot} name={s.shot} width={s.width} height={s.height} phone={s.phone} alt={s.alt} />
           </li>
         ))}
       </ol>
       <div className={styles.stage} aria-hidden="true">
         <div>
           {steps.map((s, i) => (
-            <Image key={s.name} data-active={i === active} src={s.image} width={s.width} height={s.height} alt="" sizes="(max-width: 60rem) 1px, 40rem" />
+            <Image key={s.name} data-active={i === active} src={`/landing/${s.shot}.webp`} width={s.width} height={s.height} alt="" sizes="(max-width: 60rem) 1px, 40rem" />
           ))}
         </div>
         <p className={styles.fine}>Demo workspace. Example, not real data.</p>
