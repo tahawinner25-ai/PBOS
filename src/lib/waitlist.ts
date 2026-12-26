@@ -13,3 +13,20 @@ export function waitlistCsv(rows: ReadonlyArray<{ email: string; created_at: str
   const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
   return ['email,joined_at', ...rows.map((r) => `${cell(r.email)},${cell(r.created_at)}`)].join('\n') + '\n';
 }
+
+/** An invite code from a link, or null. */
+export function referralCode(raw: unknown): string | null {
+  return typeof raw === 'string' && /^[0-9a-f]{10}$/.test(raw) ? raw : null;
+}
+
+export const SPOTS_PER_FRIEND = 10;
+
+export const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+export function waitlistLinks(siteUrl: string, row: { token: string; confirm_token: string; referral_code: string }) {
+  return {
+    invite: `${siteUrl}/?ref=${row.referral_code}#waitlist`,
+    status: `${siteUrl}/waitlist/me?token=${row.token}`,
+    confirm: `${siteUrl}/waitlist/confirm?code=${row.confirm_token}`,
+  };
+}
