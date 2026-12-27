@@ -45,7 +45,8 @@ export async function POST(request: Request) {
       allow_promotion_codes: false,
       success_url: `${origin}/billing?status=success`,
       cancel_url: `${origin}/billing?status=cancelled`,
-    });
+      // Two quick presses (or two tabs) get the same Checkout page back, so one person cannot pay twice.
+    }, `pbos-checkout-${ctx.profile.id}-${plan}-${customer ?? 'new'}-${Math.floor(Date.now() / 600_000)}`);
     if (!session.url) return json({ error: 'failed', message: 'Checkout could not be started. Try again.' }, 502);
     return json({ url: session.url });
   } catch (e) {

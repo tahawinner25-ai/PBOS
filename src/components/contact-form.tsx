@@ -54,7 +54,7 @@ export function ContactForm({ disabled = false }: { disabled?: boolean }) {
         </div>
         {turnstileSiteKey && !disabled ? <Turnstile siteKey={turnstileSiteKey} /> : null}
         <SubmitButton pendingLabel="Sending…">Send message</SubmitButton>
-        <p className="text-xs text-muted-foreground">Your message and email address go only to this creator, who may reply by email. See the privacy policy for how it is stored.</p>
+        <p className="text-xs text-muted-foreground">Your message and email address go only to this creator, who may reply by email. See the <a href="/privacy" className="underline">privacy policy</a> for how it is stored.</p>
       </fieldset>
     </ActionForm>
   );

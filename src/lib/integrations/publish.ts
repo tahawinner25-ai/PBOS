@@ -136,7 +136,7 @@ export async function uploadLibraryVideoToYouTube(env: Env, creatorId: string, j
   const [asset] = await env.media.get(creatorId, job.media_asset_ids);
   if (!asset || asset.kind !== 'video') throw new JobStateError('The attached video no longer exists.');
   const url = await env.media.signedUrl(asset, 900);
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!res.ok) throw new JobStateError('The video could not be read from your library.');
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.byteLength === 0) throw new JobStateError('The attached video is empty.');

@@ -36,7 +36,7 @@ export default function TermsPage() {
           <h2>You stay in control</h2>
           <ul>
             <li>Nothing is published to YouTube or Instagram until you approve that specific post. The AI agent can prepare drafts but cannot approve them.</li>
-            <li>PBOS does not send email, issue invoices, collect payment, or submit or pay for ads. You do each of those yourself.</li>
+            <li>PBOS does not send an email or issue an invoice unless you connect the service and approve that specific message or invoice. It does not submit or pay for ads.</li>
             <li>AI output can be wrong, generic or unsuitable. Read and edit every draft, image and ad before you use it.</li>
             <li>You are responsible for what you publish and send, and for following each platform’s rules and the laws that apply to you, including advertising and sponsorship disclosure rules.</li>
           </ul>

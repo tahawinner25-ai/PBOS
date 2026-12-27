@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 const FOOTER_LINKS = [
   { href: '/blog', label: 'Blog' },
   { href: '/privacy', label: 'Privacy policy' },
+  { href: '/refunds', label: 'Refunds' },
   { href: '/terms', label: 'Terms' },
   { href: '/cookies', label: 'Cookies' },
   { href: '/security', label: 'Security' },

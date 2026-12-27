@@ -6,6 +6,19 @@ create index if not exists ideas_adapted_from_idx on public.ideas (adapted_from)
 create index if not exists publish_jobs_idea_idx on public.publish_jobs (idea_id) where idea_id is not null;
 create index if not exists publish_jobs_post_idx on public.publish_jobs (post_id) where post_id is not null;
 
+-- The live database has this function in public; create it so a new database (or a restore test) builds from these files.
+create or replace function public.idea_owned_by(p_idea uuid, p_creator uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.ideas i where i.id = p_idea and i.creator_id = p_creator);
+$$;
+revoke all on function public.idea_owned_by(uuid, uuid) from public, anon;
+grant execute on function public.idea_owned_by(uuid, uuid) to authenticated, service_role;
+
 -- 2. RLS: (select auth.jwt()) is evaluated once per statement instead of once per row. Same rules as before.
 alter policy creator_profile_delete on public.creator_profile using (user_id = ((select auth.jwt()) ->> 'sub'));
 alter policy creator_profile_insert on public.creator_profile with check (user_id = ((select auth.jwt()) ->> 'sub'));
