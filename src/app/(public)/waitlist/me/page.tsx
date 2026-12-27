@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CopyButton } from '@/components/copy-button';
+import { PlaceCard } from '@/components/landing/place-card';
 import { PublicShell } from '@/components/public-shell';
 import { siteUrl } from '@/lib/env';
 import { standing } from '@/lib/server/waitlist-standing';
@@ -29,7 +30,8 @@ export default async function WaitlistPlacePage({ searchParams }: { searchParams
         {me ? (
           <>
             {confirmed ? <p role="status">Your email is confirmed.</p> : null}
-            <h1>You are #{me.place}</h1>
+            <h1 className="sr-only">Your place on the waitlist</h1>
+            <PlaceCard place={me.place} />
             <p>{me.total} {me.total === 1 ? 'person is' : 'people are'} on the list. Friends counted for you: {me.friends}.</p>
             <p>Each friend who joins with your link moves you up {SPOTS_PER_FRIEND} spots.</p>
             <p className="break-all rounded-lg border border-border p-3 text-sm">{me.invite}</p>

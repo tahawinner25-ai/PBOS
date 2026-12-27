@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { PlaceCard } from './place-card';
 import styles from '@/app/(public)/landing.module.css';
 
 type Joined = { already?: boolean; emailed?: boolean; place?: number; total?: number; inviteUrl?: string; statusUrl?: string; confirm?: boolean };
@@ -40,10 +41,10 @@ export function WaitlistForm() {
             <p className={styles.joined}>You’re already on the list.{joined.emailed ? ' Check your email for your place and invite link.' : ''}</p>
           ) : (
             <>
-              <p className={styles.joined}>{joined.place ? `You are #${joined.place} on the list.` : 'You’re on the list.'} We’ll email you when it’s open.</p>
+              {joined.place ? <PlaceCard place={joined.place}>We’ll email you when it’s open.</PlaceCard> : <p className={styles.joined}>You’re on the list. We’ll email you when it’s open.</p>}
               {joined.inviteUrl ? (
                 <>
-                  <p className={styles.fine}>Move up 10 spots for each friend who joins with your link{joined.confirm ? ' and confirms their email' : ''}.</p>
+                  <p className={`${styles.fine} ${styles.invite}`}>Move up 10 spots for each friend who joins with your link{joined.confirm ? ' and confirms their email' : ''}.</p>
                   <div className={styles.waitForm}>
                     <input readOnly value={joined.inviteUrl} aria-label="Your invite link" className={styles.input} onFocus={(e) => e.target.select()} />
                     <button type="button" className={styles.button} onClick={() => navigator.clipboard?.writeText(joined.inviteUrl ?? '').then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy link'}</button>
@@ -64,9 +65,11 @@ export function WaitlistForm() {
         </form>
       )}
       <p className={styles.error} role="alert">{error}</p>
-      <p id="waitlist-note" className={styles.fine}>
-        Invite friends to move up, 10 spots each. We use your address only to email you about access, and every email has a link to leave. <a href="/privacy" className={styles.link}>Privacy policy</a>.
-      </p>
+      {state !== 'done' ? (
+  <p id="waitlist-note" className={styles.fine}>
+          Invite friends to move up, 10 spots each. We use your address only to email you about access, and every email has a link to leave. <a href="/privacy" className={styles.link}>Privacy policy</a>.
+        </p>
+      ) : null}
     </div>
   );
 }
