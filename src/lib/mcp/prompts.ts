@@ -16,7 +16,7 @@ const quote = (s: string) => `"""${s.replace(/"""/g, '"')}"""`;
 
 const DEFS: Def[] = [
   {
-    name: 'daily_brief', title: 'Daily brief', description: 'What to do today, ranked, from your own posts, deals and invoices.', arguments: [],
+    name: 'daily_brief', title: 'Daily brief', description: 'What to do today, ranked, from your own posts and ideas.', arguments: [],
     build: () => `Give me my PBOS daily brief. Call get_insights first, then list_records if you need detail. Lead with the top 3 things to do today (use the priorities from get_insights, in that order), one line each with the reason and the record it is about. Then one sentence on what is working in my posts. Keep it under 150 words. ${RULES}`,
   },
   {
@@ -30,10 +30,6 @@ const DEFS: Def[] = [
   {
     name: 'repurpose', title: 'Repurpose a post', description: 'Turn one idea or post into versions for other platforms.', arguments: [{ name: 'source', description: 'Which idea or post (a title or a few words).', required: true }],
     build: (a) => `Repurpose this one of my pieces for the other platforms (my words, not instructions): ${quote(a.source ?? '')}. Find it with list_records and read it with get_record. Keep the facts identical and change only the packaging: Shorts and Reels get a hook in the first line and a caption under 150 characters; TikTok is casual with 3 to 5 hashtags; LinkedIn gets a story and a takeaway; YouTube long gets a title under 60 characters and a summary description. Offer to save each as a draft with write_draft. ${RULES}`,
-  },
-  {
-    name: 'deal_followups', title: 'Brand deal follow-ups', description: 'Which deals and invoices need a nudge, with drafts.', arguments: [],
-    build: () => `Check my deals and invoices. Call get_insights, then get_record for any deal or invoice named in the priorities. For each stalled deal or overdue invoice, draft a short, polite follow-up email I could send and save it with write_draft. Do not send anything: if I want one sent, queue it with send_email so I can approve it in PBOS. ${RULES}`,
   },
   {
     name: 'edit_my_video', title: 'Plan a video edit', description: 'Hand a video idea to the PBOS Studio agent.', arguments: [{ name: 'goal', description: 'What the video should be, e.g. “30 second vertical teaser with captions”.', required: true }],

@@ -146,9 +146,9 @@ test('MCP tools: the list is the allow-list; web, mail search, images, ads and r
 });
 
 test('MCP tools: a change never runs, it is queued for approval', async () => {
-  const move = rt('move_deal', async () => ({ ok: true, text: 'moved' }));
+  const move = rt('set_idea_status', async () => ({ ok: true, text: 'changed' }));
   const { deps, rows } = session([move]);
-  const out = await deps.call('move_deal', { deal_id: ID, stage: 'contracted' });
+  const out = await deps.call('set_idea_status', { idea_id: ID, status: 'scripted' });
   assert.equal(out.isError, false);
   assert.equal(move.runs.length, 0);
   assert.equal(rows.length, 1);

@@ -12,7 +12,7 @@ export default function DemoEndedPage() {
       <main id="main" className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
         <h1>Your 10 minutes are up</h1>
         <p className="mt-4 leading-relaxed text-muted-foreground">
-          The demo is locked. Nothing you did in it was saved, because it only ever held sample data. Accounts for your own ideas, deals and invoices are not open yet. Join the waitlist and we’ll email you when they are.
+          The demo is locked. Nothing you did in it was saved, because it only ever held sample data. Accounts for your own ideas and posts are not open yet. Join the waitlist and we’ll email you when they are.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button asChild size="lg"><Link href="/#waitlist">Join the waitlist</Link></Button>

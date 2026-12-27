@@ -3,41 +3,31 @@
  * Every destination is its own page: nothing is hidden behind an anchor on a long page.
  */
 export type NavIcon =
-  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'deals' | 'revenue' | 'agent' | 'connections' | 'settings' | 'billing';
+  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'agent' | 'connections' | 'settings' | 'billing';
 
 export type NavItem = { href: string; label: string; icon: NavIcon };
-export type NavGroup = { label: string; items: NavItem[] };
+/** `collapsed` groups stay folded in the sidebar until opened or until you are on one of their pages. */
+export type NavGroup = { label: string; items: NavItem[]; collapsed?: boolean };
 
 export const APP_NAV: NavGroup[] = [
   {
     label: 'Home',
     items: [
-      { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+      { href: '/dashboard', label: 'Today', icon: 'dashboard' },
       { href: '/agent', label: 'Agent', icon: 'agent' },
-    ],
-  },
-  {
-    label: 'Create',
-    items: [
       { href: '/ideas', label: 'Ideation', icon: 'ideas' },
-      { href: '/library', label: 'AI images', icon: 'images' },
-      { href: '/video', label: 'Video', icon: 'video' },
-      { href: '/studio', label: 'Studio', icon: 'studio' },
-      { href: '/ads', label: 'Ad drafts', icon: 'ads' },
-    ],
-  },
-  {
-    label: 'Grow',
-    items: [
       { href: '/publish', label: 'Posting', icon: 'publish' },
       { href: '/analytics', label: 'Analytics', icon: 'analytics' },
     ],
   },
   {
-    label: 'Business',
+    label: 'More tools',
+    collapsed: true,
     items: [
-      { href: '/deals', label: 'Deals', icon: 'deals' },
-      { href: '/revenue', label: 'Revenue', icon: 'revenue' },
+      { href: '/library', label: 'AI images', icon: 'images' },
+      { href: '/video', label: 'Video', icon: 'video' },
+      { href: '/studio', label: 'Studio', icon: 'studio' },
+      { href: '/ads', label: 'Ad drafts', icon: 'ads' },
     ],
   },
   {
@@ -57,7 +47,7 @@ export const DEMO_NAV: NavGroup[] = [
   {
     label: 'Home',
     items: [
-      { href: DEMO, label: 'Dashboard', icon: 'dashboard' },
+      { href: DEMO, label: 'Today', icon: 'dashboard' },
       { href: `${DEMO}/agent`, label: 'Agent', icon: 'agent' },
     ],
   },
@@ -74,13 +64,6 @@ export const DEMO_NAV: NavGroup[] = [
     items: [
       { href: `${DEMO}/posting`, label: 'Posting', icon: 'publish' },
       { href: `${DEMO}/analytics`, label: 'Analytics', icon: 'analytics' },
-    ],
-  },
-  {
-    label: 'Business',
-    items: [
-      { href: `${DEMO}/deals`, label: 'Deals', icon: 'deals' },
-      { href: `${DEMO}/revenue`, label: 'Revenue', icon: 'revenue' },
     ],
   },
   { label: 'Account', items: [{ href: `${DEMO}/connections`, label: 'Connections', icon: 'connections' }] },

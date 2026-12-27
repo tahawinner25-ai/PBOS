@@ -12,10 +12,10 @@ export const metadata: Metadata = { title: 'Agent · PBOS demo', robots: { index
 export const dynamic = 'force-dynamic';
 
 const RULES: Array<[string, string]> = [
-  ['Reads', 'Your ideas, posts, deals, invoices, publish drafts, library, ad drafts and inquiries. Never tokens, contact emails or file paths.'],
+  ['Reads', 'Your ideas, posts, publish drafts, library, ad drafts and inquiries. Never tokens, contact emails or file paths.'],
   ['Makes on its own', 'New ideas, scripts, hook variants, publish drafts (never approved), AI images, ad copy and written drafts. Each can be undone with one click.'],
-  ['Asks first', 'Moving a deal, changing an invoice or idea status, scheduling an idea, saving metrics. Nothing changes until you press Approve.'],
-  ['Cannot do', 'Publish, approve a post, send email, collect payment, spend on ads, or delete anything.'],
+  ['Asks first', 'Changing an idea status, scheduling an idea, saving metrics. Nothing changes until you press Approve.'],
+  ['Cannot do', 'Publish, approve a post, send email, spend on ads, or delete anything.'],
 ];
 
 export default async function DemoAgentPage() {
@@ -28,7 +28,7 @@ export default async function DemoAgentPage() {
       <Section title="Ask the agent" description="The AI is switched off in the demo, so this box is not active.">
         <div className="space-y-3 rounded-lg border border-border bg-card p-5">
           <label htmlFor="agent-input" className="text-sm font-medium">What should the agent do?</label>
-          <Textarea id="agent-input" rows={3} disabled placeholder="For example: draft a follow-up for the invoice that is past due." />
+          <Textarea id="agent-input" rows={3} disabled placeholder="For example: write a script for my oldest idea." />
           <Button disabled>Send to the agent</Button>
         </div>
       </Section>

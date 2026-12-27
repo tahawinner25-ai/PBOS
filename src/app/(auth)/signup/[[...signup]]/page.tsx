@@ -15,7 +15,7 @@ export default async function SignupPage() {
   return (
     <>
       <h1 className="mb-1">Create your account</h1>
-      <p className="mb-6 text-sm text-muted-foreground">Your workspace is private to you: other creators can never see your ideas, deals, numbers or connected accounts. Sign up with Google or email.</p>
+      <p className="mb-6 text-sm text-muted-foreground">Your workspace is private to you: other creators can never see your ideas, numbers or connected accounts. Sign up with Google or email.</p>
 
       {gate.open ? (
         <SignUp routing="path" path="/signup" signInUrl="/login" fallbackRedirectUrl="/onboarding" />

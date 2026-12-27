@@ -66,7 +66,7 @@ export default async function DataDeletionPage({ searchParams: searchParamsPromi
           <h2>Delete only what came from YouTube or Instagram</h2>
           <p>
             Open <Link href="/connections">Connections</Link>, choose <strong>Disconnect and delete data</strong> on the platform. That removes the stored tokens, the analytics numbers, the posts
-            synced from the platform and the publish history for it. Your ideas, deals and invoices are not touched.
+            synced from the platform and the publish history for it. Your ideas are not touched.
           </p>
         </section>
 

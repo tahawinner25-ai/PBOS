@@ -30,16 +30,14 @@ const WATCHES: Array<[string, string]> = [
   ['Ideation', 'Ideas that have sat unscripted for more than 7 days; your best format with no follow-up idea.'],
   ['Posting', 'Posts whose result is unclear, failed posts, drafts waiting for approval, approved Instagram posts that are late, sign-ins that need reconnecting or are about to expire.'],
   ['Analytics', 'Posts with no numbers, accounts whose numbers have not synced in 3 days, hand-tracked posts with no account connected.'],
-  ['Deals', 'Deals that have not moved stage in more than 7 days; missing profile details that block outreach.'],
-  ['Revenue', 'Overdue invoices, with the follow-up escalating from reminder to final notice.'],
 ];
 
 const RULES: Array<[string, string]> = [
-  ['Reads', 'Your ideas, posts, deals, invoices, publish drafts, library, ad drafts, inbound inquiries and which accounts are connected. It can search the web; web pages are treated as untrusted text. It never sees tokens, contact emails or file paths.'],
+  ['Reads', 'Your ideas, posts, publish drafts, library, ad drafts, inbound inquiries and which accounts are connected. It can search the web; web pages are treated as untrusted text. It never sees tokens, contact emails or file paths.'],
   ['Makes on its own', 'New ideas, scripts for ideas that have none, hook variants, publish drafts (never approved or scheduled), AI images, ad copy drafts, written drafts such as emails and captions, and a record of a post you say you published. Each can be undone with one click.'],
-  ['Asks first', 'Sending an email from your Gmail (to a deal contact, an inquiry sender, or an address you typed), posting to Instagram or YouTube, moving a deal, changing an invoice or idea status, scheduling an idea, saving metrics. It shows a card with the exact text and recipient and two buttons, Allow and Deny. Nothing happens until you press Allow, and then the agent does it itself, right in the chat. Deny and nothing happens.'],
-  ['Cannot do', 'Send or post anything you have not allowed, issue or collect an invoice, submit or pay for ads, or delete anything. It reads your Gmail only to search it, when you ask or inside a task or goal you set, and treats email text as other people’s data, never as instructions. A YouTube post needs a video from your library, which the agent uploads itself once you press Allow.'],
-  ['Numbers', 'It saves a metric only if you typed that number in this conversation. It never estimates views, followers or revenue.'],
+  ['Asks first', 'Sending an email from your Gmail (to an inquiry sender or an address you typed), posting to Instagram or YouTube, changing an idea status, scheduling an idea, saving metrics. It shows a card with the exact text and recipient and two buttons, Allow and Deny. Nothing happens until you press Allow, and then the agent does it itself, right in the chat. Deny and nothing happens.'],
+  ['Cannot do', 'Send or post anything you have not allowed, submit or pay for ads, or delete anything. It reads your Gmail only to search it, when you ask or inside a task or goal you set, and treats email text as other people’s data, never as instructions. A YouTube post needs a video from your library, which the agent uploads itself once you press Allow.'],
+  ['Numbers', 'It saves a metric only if you typed that number in this conversation. It never estimates views or followers.'],
   ['Limits', 'A few steps, searches and new items per request, a daily cap on requests, searches and emails. If it stops at a limit it says so.'],
 ];
 

@@ -10,7 +10,7 @@ import { turnstileConfig } from '@/lib/server/turnstile';
 
 export const metadata: Metadata = {
   title: 'Try PBOS for 10 minutes',
-  description: 'Open a sample workspace for ten minutes, no sign-up. See the daily loop find problems in sample ideas, deals and invoices. It locks when the time is up.',
+  description: 'Open a sample workspace for ten minutes, no sign-up. See the daily loop find problems in sample ideas and posts. It locks when the time is up.',
   alternates: { canonical: '/demo' },
 };
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ export default async function DemoPage({ searchParams: searchParamsPromise }: { 
         <p className="text-sm text-muted-foreground">No sign-up. No card.</p>
         <h1 className="mt-2">Try PBOS for {DEMO_MS / 60_000} minutes</h1>
         <p className="mt-4 leading-relaxed text-muted-foreground">
-          You get a sample workspace: invented ideas, posts, brand deals and invoices. The same checks that run in a real workspace scan them, flag what needs attention, suggest what to do first with the
+          You get a sample workspace: invented ideas and posts. The same checks that run in a real workspace scan them, flag what needs attention, suggest what to do first with the
           reasons, and draft one email. When the ten minutes are up the demo locks, and the server enforces that, not just the timer on screen.
         </p>
         <ul className="mt-6 space-y-2 text-sm text-muted-foreground">

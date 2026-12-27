@@ -59,7 +59,7 @@ export function CommandPalette({ className }: { className?: string }) {
             aria-expanded="true"
             aria-controls={listId}
             aria-activedescendant={results[active] ? `${listId}-${active}` : undefined}
-            placeholder="Where to? Try “studio”, “deals”, “connect”"
+            placeholder="Where to? Try “studio”, “ideas”, “connect”"
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>

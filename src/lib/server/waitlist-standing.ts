@@ -2,8 +2,11 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { mailer } from '@/lib/server/mailer';
 
-/** With email on, a friend counts only once they confirm; without it nobody could confirm, so joining counts. */
-export const confirmedOnly = () => mailer() !== null;
+/**
+ * With email on, a friend counts only once they confirm; without it nobody could confirm, so joining counts.
+ * WAITLIST_COUNT_UNCONFIRMED=true does the same while email is set up but not delivering.
+ */
+export const confirmedOnly = () => mailer() !== null && process.env.WAITLIST_COUNT_UNCONFIRMED !== 'true';
 
 export type Standing = { place: number; total: number; friends: number };
 
