@@ -384,3 +384,12 @@ test('the same read twice in one request runs once; web searches stop at LIMITS.
   assert.equal(search.runs.length, LIMITS.searches);
   assert.match(JSON.stringify(b.seen[1]), /web searches allowed/);
 });
+
+test('progress names each real step as it starts, and marks changes as waiting for approval', async () => {
+  const read = tool('get_overview', async () => okText('{}'));
+  const move = tool('move_deal', async () => okText('x'));
+  const seen: string[] = [];
+  const { input } = base({ steps: [use('get_overview', {}, 'p1'), use('move_deal', { deal_id: ID1, stage: 'contracted' }, 'p2'), say('Queued.')], tools: [read, move], onProgress: (label) => seen.push(label) });
+  await runAgent(input);
+  assert.deepEqual(seen, ['Read the workspace overview', 'Preparing for your approval: Move a deal to contracted']);
+});

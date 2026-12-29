@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bot, Clapperboard, Film, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, PlugZap, Send, Settings } from 'lucide-react';
+import { BarChart3, Bot, Clapperboard, Film, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, PlugZap, Send, Settings, Repeat, SlidersHorizontal } from 'lucide-react';
 import { APP_NAV, type NavGroup, type NavIcon } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard, ideas: Lightbulb, images: ImageIcon, video: Clapperboard, studio: Film, ads: Megaphone, publish: Send,
-  analytics: BarChart3, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard,
+  analytics: BarChart3, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard, automations: Repeat, persona: SlidersHorizontal,
 };
 
 /**
@@ -16,7 +16,7 @@ const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
  * for example for the sample workspace. A link is "current" on its own page and below it, except the root of a
  * section such as /demo/workspace, which is current only on itself.
  */
-export function NavLinks({ orientation, groups = APP_NAV, exact = [], badges = {} }: { orientation: 'vertical' | 'horizontal'; groups?: NavGroup[]; exact?: string[]; badges?: Record<string, number> }) {
+export function NavLinks({ orientation, groups = APP_NAV, exact = ['/agent'], badges = {} }: { orientation: 'vertical' | 'horizontal'; groups?: NavGroup[]; exact?: string[]; badges?: Record<string, number> }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || (!exact.includes(href) && pathname.startsWith(`${href}/`));
 

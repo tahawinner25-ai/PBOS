@@ -13,7 +13,7 @@ export default async function OnboardingPage() {
   const ctx = await sessionOrSetupPage();
   if (!ctx.configured) return <SetupNeeded />;
   if (!ctx.user) redirect('/login');
-  if (ctx.profile) redirect('/dashboard');
+  if (ctx.profile) redirect('/agent');
 
   const gate = await signupGate();
   if (!gate.open) {

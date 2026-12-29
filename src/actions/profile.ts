@@ -19,7 +19,7 @@ export async function createProfile(formData: FormData): Promise<ActionResult> {
   const ctx = await getSessionContext();
   if (!ctx.configured) return fail('Sign-in or the database is not configured. See the README.');
   if (!ctx.user) return fail('Sign in first.');
-  if (ctx.profile) redirect('/dashboard');
+  if (ctx.profile) redirect('/agent');
 
   // Single-creator guard, enforced on the server so it cannot be skipped from the browser.
   const gate = await signupGate();
@@ -51,7 +51,7 @@ export async function createProfile(formData: FormData): Promise<ActionResult> {
   // 23505: the profile already exists (double submit). Continue to the dashboard.
   if (error && error.code !== '23505') return dbFail('createProfile', error);
   revalidatePath('/', 'layout');
-  redirect('/dashboard');
+  redirect('/agent');
 }
 
 export async function updateProfile(formData: FormData): Promise<ActionResult> {

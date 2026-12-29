@@ -64,6 +64,8 @@ export type RunResult =
   | { ok: false; code: 'ai_unavailable' | 'ai_failed'; message: string; actions: ActionView[] };
 
 export type RunInput = {
+  /** Called as each step really starts, so the screen can show what is happening. */
+  onProgress?: (label: string) => void;
   llm: ToolLlm;
   system: string;
   tools: RuntimeTool[];
@@ -246,6 +248,7 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
     if (!parsed.ok) return { text: parsed.error, isError: true };
     const args = parsed.value as Record<string, unknown>;
     const summary = spec.summary(parsed.value);
+    input.onProgress?.(spec.tier === 'change' ? `Preparing for your approval: ${summary}` : summary);
 
     if (spec.tier === 'read') {
       // The same read twice in one request costs a round trip (and, for a search, money) and teaches nothing new.

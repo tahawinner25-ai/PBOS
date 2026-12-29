@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
 import { loadMemories } from '@/lib/server/agent-memory';
+import { loadPreferences } from '@/lib/server/agent-preferences';
 import { runAgent } from '@/lib/agent/runner';
 import { BACKGROUND_PAID_NOTE, canRunInBackground } from '@/lib/plans';
 import { planOf } from '@/lib/server/allowance';
@@ -88,7 +89,7 @@ async function runOne(admin: NonNullable<ReturnType<typeof createAdminClient>>, 
       const tools = buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }).filter((t) => TASK_TOOLS.includes(t.spec.name));
       return runAgent({
         llm: makeToolLlm(),
-        system: agentSystem(profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, profile.id)).map((m) => m.note)),
+        system: agentSystem(profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, profile.id)).map((m) => m.note), await loadPreferences(ctx.supabase, profile.id)),
         tools, history: [], message: taskMessage(row.instruction), runId,
         store: createActionStore(ctx.supabase, profile.id),
         now: () => Date.now(),

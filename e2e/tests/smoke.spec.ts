@@ -25,7 +25,7 @@ test('the app can be installed: manifest and icons are served', async ({ request
   expect(res.status()).toBe(200);
   const m = await res.json();
   expect(m.display).toBe('standalone');
-  expect(m.start_url).toBe('/dashboard');
+  expect(m.start_url).toBe('/agent');
   for (const icon of m.icons as Array<{ src: string }>) {
     const r = await request.get(icon.src);
     expect(r.status(), icon.src).toBe(200);

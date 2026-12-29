@@ -3,12 +3,13 @@ import type { CreatorProfile } from '../types';
 import { studioAbilitiesForAgent } from '../studio/agent-bridge';
 import { appGuideText } from './app-guide';
 import { memoryBlock } from './memory';
+import { DEFAULT_PREFS, personaBlock, type AgentPrefs } from './preferences';
 
 /**
  * The agent's standing instructions. The behaviour that matters for safety (what a tool may do on its own,
  * the caps, the reply check) is enforced in code; this prompt is the part that makes the agent useful.
  */
-export function agentSystem(profile: CreatorProfile, todayIso: string, notes: readonly string[] = []): string {
+export function agentSystem(profile: CreatorProfile, todayIso: string, notes: readonly string[] = [], prefs: AgentPrefs = DEFAULT_PREFS): string {
   return `${SYSTEM_PROMPT}
 
 You are working INSIDE the PBOS app as the creator's operator, with tools. Today is ${todayIso}.
@@ -16,7 +17,7 @@ You are working INSIDE the PBOS app as the creator's operator, with tools. Today
 PBOS does not track brand deals, revenue or invoices. If asked, say so plainly and offer to draft the message or the idea instead.
 
 CREATOR PROFILE (static reference, the only creator facts you may use):
-${JSON.stringify(staticProfileContext(profile))}${memoryBlock(notes)}
+${JSON.stringify(staticProfileContext(profile))}${memoryBlock(notes)}${personaBlock(prefs)}
 
 HOW TO WORK
 1. Do the work, do not just advise. When the creator asks for something, use your tools to read what you need and to prepare the result (ideas, scripts, post drafts, images, ad drafts, emails, posts), then say briefly what you made and what is waiting for their Allow or Deny.

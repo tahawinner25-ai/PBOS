@@ -12,6 +12,7 @@ export async function forgetMemory(id: string): Promise<ActionResult> {
     const { error } = await supabase.from('agent_memories').delete().eq('id', idRes.value).eq('creator_id', profile.id);
     if (error) return dbFail('forgetMemory', error);
     revalidatePath('/settings');
+    revalidatePath('/agent/settings');
     return ok('Forgotten.');
   });
 }

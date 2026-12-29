@@ -9,8 +9,8 @@ import { NavLinks } from '@/components/nav-links';
 import { cn } from '@/lib/utils';
 
 const PRIMARY = [
+  { href: '/agent', label: 'Home', Icon: Bot },
   { href: '/dashboard', label: 'Today', Icon: LayoutDashboard },
-  { href: '/agent', label: 'Agent', Icon: Bot },
   { href: '/studio', label: 'Studio', Icon: Film },
   { href: '/publish', label: 'Posting', Icon: Send },
 ] as const;

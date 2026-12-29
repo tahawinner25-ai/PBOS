@@ -10,7 +10,7 @@ const withClerk = clerkMiddleware(
   async (auth, request) => {
     const { userId, redirectToSignIn } = await auth();
     if (!userId && isPrivatePage(request)) return redirectToSignIn({ returnBackUrl: request.url });
-    if (userId && isAuthPage(request)) return NextResponse.redirect(new URL('/dashboard', request.url));
+    if (userId && isAuthPage(request)) return NextResponse.redirect(new URL('/agent', request.url));
     return NextResponse.next();
   },
   { signInUrl: '/login', signUpUrl: '/signup' },

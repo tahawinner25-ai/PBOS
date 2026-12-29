@@ -2,6 +2,7 @@ import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { randomUUID } from 'node:crypto';
 import { agentSystem } from '@/lib/agent/agent-prompt';
 import { loadMemories } from '@/lib/server/agent-memory';
+import { loadPreferences } from '@/lib/server/agent-preferences';
 import { cleanHistory, MESSAGE_MAX } from '@/lib/agent/request';
 import { runAgent, type RunResult } from '@/lib/agent/runner';
 import { getCreatorContext } from '@/lib/auth';
@@ -61,27 +62,47 @@ export async function POST(request: Request) {
     else if (Number(bumped.data ?? 0) > dailyRunLimit()) return json({ error: `You have used today’s ${dailyRunLimit()} agent requests. The allowance resets at midnight UTC.` }, 429);
   }
 
-  try {
-    const now = () => new Date();
-    const data = await loadAgentData(ctx.supabase, ctx.profile);
-    const runId = randomUUID();
-    const result: RunResult = await runAgent({
-      llm: makeToolLlm(),
-      system: agentSystem(ctx.profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, ctx.profile.id)).map((m) => m.note)),
-      tools: buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }),
-      history: cleanHistory(body.history),
-      message,
-      runId,
-      store: createActionStore(ctx.supabase, ctx.profile.id),
+  const run = async (onProgress?: (label: string) => void): Promise<{ status: number; body: Record<string, unknown> }> => {
+    try {
+      const now = () => new Date();
+      const data = await loadAgentData(ctx.supabase, ctx.profile);
+      const runId = randomUUID();
+      const result: RunResult = await runAgent({
+        llm: makeToolLlm(),
+        system: agentSystem(ctx.profile, now().toISOString().slice(0, 10), (await loadMemories(ctx.supabase, ctx.profile.id)).map((m) => m.note), await loadPreferences(ctx.supabase, ctx.profile.id)),
+        tools: buildRuntimeTools({ ctx, data, now, search: makeWebSearch() }),
+        history: cleanHistory(body.history),
+        message,
+        runId,
+        store: createActionStore(ctx.supabase, ctx.profile.id),
       now: () => Date.now(),
       dataNumbers: dataNumbersFor(data, now()),
+        onProgress,
     });
-    if (!result.ok) return json({ error: result.message, code: result.code, actions: result.actions }, result.code === 'ai_unavailable' ? 503 : 502);
-    return json({ runId, reply: result.reply, notice: result.notice, actions: result.actions, stopped: result.stopped });
+    if (!result.ok) return { status: result.code === 'ai_unavailable' ? 503 : 502, body: { error: result.message, code: result.code, actions: result.actions } };
+    return { status: 200, body: { runId, reply: result.reply, notice: result.notice, actions: result.actions, stopped: result.stopped } };
   } catch (err) {
     console.error('[api/agent/run]', err instanceof Error ? err.message : 'unknown');
-    return json({ error: 'The agent could not finish. Anything it already made is listed in your activity. Try again in a moment.' }, 500);
+    return { status: 500, body: { error: 'The agent could not finish. Anything it already made is listed in your activity. Try again in a moment.' } };
   }
+  };
+
+  // The app asks for a stream of lines: one per real step, then the result. Anything else gets one JSON answer.
+  if (!request.headers.get('accept')?.includes('application/x-ndjson')) {
+    const out = await run();
+    return json(out.body, out.status);
+  }
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      // The creator may leave the page: the run still finishes and its actions are stored.
+      const send = (line: unknown) => { try { controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`)); } catch { /* nobody is listening */ } };
+      const out = await run((label) => send({ type: 'progress', label: label.slice(0, 160) }));
+      send({ type: 'result', status: out.status, ...out.body });
+      try { controller.close(); } catch { /* already closed */ }
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
 export async function GET() {
