@@ -42,7 +42,7 @@
     "lucide-react-oc": "npm:lucide-react@^0.562.0",
     "mediabunny": "^1.29.1",
     "motion": "^12.18.1",
-    "next": "15.5.28",
+    "next": "15.5.31",
     "nodemailer": "^11.2.0",
     "opencut-wasm": "^0.2.10",
     "radix-ui": "^1.4.3",
@@ -66,7 +66,7 @@
     "@types/react-dom": "^19.1.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.0",
-    "eslint-config-next": "15.5.28",
+    "eslint-config-next": "15.5.31",
     "postcss": "^8.4.45",
     "tailwindcss": "^3.4.10",
     "tsx": "^4.19.0",
@@ -76,7 +76,7 @@
     "next": {
       "postcss": "^8.5.23"
     },
-    "tar": "^8.1.2",
+    "tar": "^8.2.3",
     "sharp": "^0.35.6"
   }
 }
