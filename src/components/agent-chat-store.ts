@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { CHAT_LIMITS, chatKey, parseChat, serializeChat, withInterruptedNote, type StoredMessage, type StoredTurn } from '@/lib/agent/chat-store';
+import { CHAT_LIMITS, chatKey, parseChat, serializeChat, withInterruptedNote, rememberMade, type StoredMessage, type StoredTurn } from '@/lib/agent/chat-store';
 import { viewToFeedItem, type FeedItem } from '@/lib/agent/activity';
 import type { ActionView } from '@/lib/agent/runner';
 
@@ -97,7 +97,7 @@ export async function sendMessage(raw: string): Promise<void> {
       set({ draft: message });
       return;
     }
-    set({ turns: [...state.turns, { role: 'user', text: message }, { role: 'assistant', text: body.reply }].slice(-CHAT_LIMITS.turns) as StoredTurn[] });
+    set({ turns: [...state.turns, { role: 'user', text: message }, { role: 'assistant', text: rememberMade(body.reply, body.actions ?? []) }].slice(-CHAT_LIMITS.turns) as StoredTurn[] });
     add({ id: `a-${stamp0}`, role: 'agent', text: body.reply, itemIds: made.map((x) => x.id), notice: body.notice ?? null });
   } catch {
     add({ id: `a-${stamp0}`, role: 'agent', text: 'I could not reach the server. Check your connection and try again.', itemIds: [], error: true });

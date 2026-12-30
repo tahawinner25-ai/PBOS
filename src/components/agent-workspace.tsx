@@ -142,8 +142,12 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
 
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, pending]);
+    if (!el) return;
+    const still = document.documentElement.dataset.motion === 'reduce' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+  }, [messages, pending, progress]);
+  // The box grows while typing; once the message is sent it goes back to one line.
+  useEffect(() => { if (text === '' && field.current) field.current.style.height = 'auto'; }, [text]);
 
   function send(raw: string) {
     stopSpeaking();
@@ -186,11 +190,11 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
           {messages.map((m) => {
             const items = m.itemIds.map((id) => feed.find((x) => x.id === id)).filter((x): x is FeedItem => Boolean(x));
             return m.role === 'user' ? (
-              <div key={m.id} className="flex justify-end">
+              <div key={m.id} className="msg-in flex justify-end">
                 <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground">{m.text}</p>
               </div>
             ) : (
-              <div key={m.id} className="flex max-w-[92%] flex-col gap-2">
+              <div key={m.id} className="msg-in flex max-w-[92%] flex-col gap-2">
                 <p className="text-xs font-medium text-muted-foreground">{prefs.name}</p>
                 <div className={`space-y-3 rounded-2xl rounded-bl-md border px-4 py-3 ${m.error ? 'border-destructive/50 bg-destructive/10' : 'border-border bg-secondary'}`}>
                   <p className="whitespace-pre-line text-sm leading-relaxed">{m.text}</p>
@@ -203,10 +207,10 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
           })}
 
           {pending ? (
-            <div className="flex max-w-[92%] flex-col gap-2" role="status">
+            <div className="msg-in flex max-w-[92%] flex-col gap-2" role="status">
               <p className="text-xs font-medium text-muted-foreground">{prefs.name}</p>
               <div className="w-fit rounded-2xl rounded-bl-md border border-border bg-secondary px-4 py-3 text-sm text-muted-foreground">
-                {progress.length === 0 ? <p>Working on it…</p> : (
+                {progress.length === 0 ? <p className="flex items-center gap-2"><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>Thinking…</p> : (
                   <ul className="space-y-1">
                     {progress.map((label, i) => <li key={`${i}-${label}`} className={i === progress.length - 1 ? 'text-foreground' : undefined}>{label}</li>)}
                   </ul>

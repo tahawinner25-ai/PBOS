@@ -42,14 +42,15 @@ const STATUS: Record<AssistantCode, number> = {
 /**
  * Turns a creator's written request and a numeric description of their timeline into a validated edit PROPOSAL.
  * It changes nothing: the browser shows the proposal and applies it only when the creator presses Apply.
- * No media is accepted or sent to the model; see src/lib/studio/assistant.ts.
+ * No media is accepted or sent to the model. The words spoken in the video are accepted only when the creator switched
+ * that on in the Studio; they are never stored or logged. See src/lib/studio/assistant.ts.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return json({ error: 'Cross-origin requests are not allowed.' }, 403);
   const ctx = await getCreatorContext();
   if (!ctx) return json({ error: 'Sign in to use the Studio assistant.' }, 401);
 
-  const body = await readJsonObject(request, 24_000);
+  const body = await readJsonObject(request, 64_000);
   if (body === null) return json({ error: 'The request body must be a small JSON object.' }, 400);
   if (typeof body.request === 'string' && body.request.length > MAX_REQUEST_CHARS * 4) return json({ error: `Keep the request under ${MAX_REQUEST_CHARS} characters.` }, 400);
 
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await proposeEdit({ request: body.request, snapshot: body.snapshot, llm: makeStudioLlm(), context: { niche: ctx.profile.niche, positioning: ctx.profile.positioning, voice: ctx.profile.voice, audience: ctx.profile.audience_notes } });
+    const result = await proposeEdit({ request: body.request, snapshot: body.snapshot, speech: body.speech, recent: body.recent, llm: makeStudioLlm(), context: { niche: ctx.profile.niche, positioning: ctx.profile.positioning, voice: ctx.profile.voice, audience: ctx.profile.audience_notes } });
     await recordOutcome(admin, ctx.profile.id, result.ok ? 'ok' : result.code);
     if (!result.ok) return json({ error: result.message, code: result.code }, STATUS[result.code]);
     return json({ proposal: result.proposal, lines: result.lines, seconds: result.seconds });

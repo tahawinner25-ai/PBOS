@@ -2,6 +2,7 @@
 // to /api/studio/assistant, then checks the answer again against the live timeline. Changes nothing by itself.
 
 import { formatSeconds, PROPOSAL_VERSION, snapshotRevision, validateProposal, type EditOperation, type EditProposal } from "@/lib/studio/edit-proposal";
+import type { SpeechLine } from "@/lib/studio/speech";
 import type { StudioHost } from "./host-types";
 import { readTimelineView } from "./proposal-apply";
 
@@ -18,7 +19,14 @@ export type ProposalAnswer =
 	/** code "ai_unavailable" means the server has no DeepSeek key; callers may fall back to the built-in editor. */
 	| { ok: false; error: string; code?: string };
 
-export async function requestProposal(host: StudioHost, text: string): Promise<ProposalAnswer> {
+export interface ProposalExtras {
+	/** Spoken lines, only when the creator switched on "Let the AI read what is said". */
+	speech?: SpeechLine[];
+	/** The creator's earlier typed requests, for follow-ups. */
+	recent?: string[];
+}
+
+export async function requestProposal(host: StudioHost, text: string, extras: ProposalExtras = {}): Promise<ProposalAnswer> {
 	const view = readTimelineView(host);
 	if (view.snapshot.clips.length === 0) return { ok: false, error: "Import a video and put it on the timeline first.", code: "empty" };
 	if (view.snapshot.complex) {
@@ -28,7 +36,7 @@ export async function requestProposal(host: StudioHost, text: string): Promise<P
 		const res = await fetch("/api/studio/assistant", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ request: text, snapshot: view.snapshot }),
+			body: JSON.stringify({ request: text, snapshot: view.snapshot, ...(extras.speech?.length ? { speech: extras.speech } : {}), ...(extras.recent?.length ? { recent: extras.recent } : {}) }),
 			signal: AbortSignal.timeout(85_000),
 		});
 		const data = (await res.json().catch(() => null)) as { error?: string; code?: string; proposal?: unknown } | null;

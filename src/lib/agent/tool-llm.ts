@@ -25,7 +25,7 @@ export type ToolLlm = (args: { system: string; messages: ToolMessage[]; tools: T
 
 export type ToolLlmConfig = { apiKey?: string; model?: string; baseUrl?: string; fetchImpl?: typeof fetch };
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 export function createToolLlm(cfg: ToolLlmConfig): ToolLlm {
   return async ({ system, messages, tools, maxTokens = 2000, timeoutMs = 40_000 }) => {

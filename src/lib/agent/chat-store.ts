@@ -10,7 +10,7 @@ export type StoredMessage = { id: string; role: 'user' | 'agent'; text: string; 
 export type StoredTurn = { role: 'user' | 'assistant'; text: string };
 export type StoredChat = { v: 1; messages: StoredMessage[]; turns: StoredTurn[]; draft: string };
 
-export const CHAT_LIMITS = { messages: 40, textMax: 6000, turns: 8, itemIds: 20, draft: 4000 } as const;
+export const CHAT_LIMITS = { messages: 40, textMax: 6000, turns: 16, itemIds: 20, draft: 4000 } as const;
 export const chatKey = (owner: string) => `pbos-agent-chat:${owner}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,4 +60,15 @@ export function withInterruptedNote(messages: StoredMessage[]): StoredMessage[] 
 export function decisionMessage(decision: 'allowed' | 'denied', summary: string, result: string | undefined): string {
   if (decision === 'denied') return `Denied. I did not do this: ${summary}`;
   return `Allowed and done. ${result ?? summary}`.trim();
+}
+
+/**
+ * Appends what was made to the answer the agent keeps in its history, so a follow-up such as "make it shorter" or
+ * "schedule that one" can find the record again. Not shown on screen. The reply is shortened first so the list survives.
+ */
+export function rememberMade(reply: string, actions: ReadonlyArray<{ summary: string; status: string; record?: { kind: string; id: string } }>): string {
+  const lines = actions.slice(0, 8).map((a) => `- ${a.summary.slice(0, 120)}${a.record ? ` (${a.record.kind} id ${a.record.id})` : ''}${a.status === 'done' ? '' : ` [${a.status === 'pending' ? 'waiting for approval' : 'failed'}]`}`);
+  if (!lines.length) return reply;
+  const list = `\n\n[PBOS note, items from this answer:\n${lines.join('\n')}]`;
+  return `${reply.slice(0, Math.max(0, 2000 - list.length))}${list}`;
 }

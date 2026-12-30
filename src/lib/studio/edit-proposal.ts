@@ -74,6 +74,7 @@ export interface EditSnapshot {
 export type EditOperation =
   | { op: 'trim_clip'; clipId: string; start: number; end: number }
   | { op: 'split_clip'; clipId: string; at: number }
+  | { op: 'cut_range'; start: number; end: number }
   | { op: 'remove_clip'; clipId: string }
   | { op: 'reorder_clips'; order: string[] }
   | { op: 'set_volume'; clipId: string; volume: number }
@@ -88,7 +89,7 @@ export type EditOperation =
   | { op: 'add_transition'; clipId: string; seconds: number }
   | { op: 'add_shape'; shape: (typeof SHAPES)[number]; size: (typeof SHAPE_SIZES)[number]; color: (typeof SHAPE_COLORS)[number]; position: (typeof TEXT_POSITIONS)[number]; start: number; end: number; animation?: (typeof SHAPE_ANIMATIONS)[number] };
 
-export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_effect', 'add_text', 'add_transition', 'add_shape'] as const;
+export const OPERATION_NAMES = ['trim_clip', 'split_clip', 'cut_range', 'remove_clip', 'reorder_clips', 'set_volume', 'set_aspect', 'set_look', 'zoom_clip', 'fade_clip', 'set_speed', 'add_audio', 'add_effect', 'add_text', 'add_transition', 'add_shape'] as const;
 export const SHAPES = ['rectangle', 'ellipse', 'star'] as const;
 export const SHAPE_SIZES = ['bar', 'small', 'medium', 'large'] as const;
 export const SHAPE_COLORS = ['white', 'yellow', 'black', 'red'] as const;
@@ -268,6 +269,36 @@ function clipIndex(w: Working, id: unknown): number {
 /** "clip 2" for the plain-language lines: position in the order at the time of the operation. */
 const label = (i: number) => `clip ${i + 1}`;
 
+/** Removes a stretch of the timeline, splitting a clip when the stretch falls inside it. Too-small leftovers go too. */
+function cutRange(clips: PlannedClip[], from: number, to: number): PlannedClip[] {
+  const taken = new Set(clips.map((c) => c.id));
+  const out: PlannedClip[] = [];
+  let at = 0;
+  for (const c of clips) {
+    const speed = c.speed ?? 1;
+    const start = at;
+    const end = at + clipLen(c);
+    at = end;
+    if (to <= start + EPS || from >= end - EPS) { out.push(c); continue; }
+    const headEnd = round3(c.start + Math.max(0, from - start) * speed);
+    const tailStart = round3(c.start + (Math.min(end, to) - start) * speed);
+    const head = from > start && headEnd - c.start >= MIN_CLIP_SECONDS;
+    const tail = to < end && c.end - tailStart >= MIN_CLIP_SECONDS;
+    if (head) out.push({ ...c, end: headEnd, fadeOut: undefined });
+    if (tail) {
+      let id = c.id;
+      if (head) {
+        let n = 2;
+        while (taken.has(`${c.id}.${n}`)) n += 1;
+        id = `${c.id}.${n}`;
+        taken.add(id);
+      }
+      out.push({ ...c, id, start: tailStart, fadeIn: undefined });
+    }
+  }
+  return out;
+}
+
 /**
  * Runs the operations against a copy of the snapshot. Nothing outside this function is mutated, so a rejected
  * proposal leaves the real timeline exactly as it was. Returns the planned edit or the first problem found.
@@ -315,6 +346,20 @@ export function simulate(snapshot: EditSnapshot, operations: unknown): Checked<{
         w.clips.splice(k + 1, 0, second);
         w.lines.push(`Split ${label(k)} at ${formatSeconds(at)} of the source into two clips.`);
         clean.push({ op: 'split_clip', clipId: c.id, at });
+        break;
+      }
+      case 'cut_range': {
+        const total = length(w.clips);
+        if (!isNum(raw.start) || !isNum(raw.end)) return bad(i, 'the times to cut must be numbers.');
+        if (raw.start < 0 || raw.end <= raw.start || raw.start >= total - EPS || raw.end > total + 0.05) return bad(i, `the cut must be inside the ${formatSeconds(total)} edit and end after it starts.`);
+        const from = round3(raw.start);
+        const to = round3(Math.min(raw.end, total));
+        const kept = cutRange(w.clips, from, to);
+        if (kept.length === 0) return bad(i, 'it would remove the whole video.');
+        if (kept.length > MAX_CLIPS) return bad(i, `the timeline would have more than ${MAX_CLIPS} clips.`);
+        w.clips = kept;
+        w.lines.push(`Cut out ${formatSeconds(from)} to ${formatSeconds(to)} of the edit.`);
+        clean.push({ op: 'cut_range', start: from, end: to });
         break;
       }
       case 'remove_clip': {
