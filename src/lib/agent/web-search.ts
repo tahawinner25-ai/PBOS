@@ -22,7 +22,7 @@ export type WebSearchConfig = {
   fetchImpl?: typeof fetch;
 };
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
 const DEFAULT_TOOL = 'web_search_20250305';
 export const SUMMARY_MAX = 1600;
 

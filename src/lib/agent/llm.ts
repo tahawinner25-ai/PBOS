@@ -23,7 +23,7 @@ export type LlmConfig = {
   fetchImpl?: typeof fetch;
 };
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 /** Parse a JSON object out of model text, tolerating code fences or stray prose. */
 export function extractJson(text: string): unknown {

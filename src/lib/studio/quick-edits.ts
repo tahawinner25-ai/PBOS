@@ -62,6 +62,28 @@ export function speedEdit(clips: SnapshotClip[], want: { speed: number; clip: nu
   return { kind: 'edit', summary: `${what}: ${want.clip === null ? (clips.length === 1 ? 'the clip' : `all ${clips.length} clips`) : `clip ${want.clip + 1}`}. The video gets ${want.speed < 1 ? 'longer' : want.speed > 1 ? 'shorter' : 'its normal length'}; the voice keeps its pitch.`, operations };
 }
 
+/* ---------------------------- cut a part ---------------------------- */
+
+const CLOCK = String.raw`(\d+(?::\d{1,2})?(?:\.\d+)?)\s*(?:s|secs?|seconds?)?`;
+const asSeconds = (v: string) => (v.includes(':') ? Number(v.split(':')[0]) * 60 + Number(v.split(':')[1]) : Number(v));
+
+/** "cut from 5 to 8 seconds", "remove 0:12-0:20", "delete between 3s and 6s". */
+export function detectRangeCut(text: string): { start: number; end: number } | null {
+  const m = text.toLowerCase().match(new RegExp(String.raw`^\s*(?:please\s+)?(?:cut|remove|delete|trim)(?:\s+out)?(?:\s+(?:the\s+)?(?:part|bit|section))?\s+(?:from\s+|between\s+)?${CLOCK}\s*(?:-|–|to|and|until)\s*${CLOCK}\s*[.!]?\s*$`));
+  if (!m) return null;
+  const start = asSeconds(m[1]);
+  const end = asSeconds(m[2]);
+  return end > start ? { start: round3(start), end: round3(end) } : null;
+}
+
+export function rangeCutEdit(clips: SnapshotClip[], want: { start: number; end: number }): QuickEdit {
+  const t = clips.reduce((a, c) => a + len(c) / (c.speed ?? 1), 0);
+  if (want.start >= t) return { kind: 'reply', text: `The video is only ${round3(t)} seconds long, so there is nothing at ${want.start} seconds.` };
+  const end = round3(Math.min(want.end, t));
+  if (want.start <= 0 && end >= t) return { kind: 'reply', text: 'That would remove the whole video, so nothing was changed.' };
+  return { kind: 'edit', summary: `Cut out ${want.start} to ${end} seconds.`, operations: [{ op: 'cut_range', start: want.start, end }] };
+}
+
 /* ------------------------------- blur ------------------------------- */
 
 /** "blur the video", "blur the first 3 seconds", "blur from 2 to 5 seconds". */
@@ -319,6 +341,8 @@ export function textEdit(clips: SnapshotClip[], want: { kind: TextKind; text: st
  * the AI planner. `clips` is the current main row (empty means the caller should ask for footage first).
  */
 export function quickEdit(text: string, clips: SnapshotClip[]): QuickEdit | null {
+  const range = detectRangeCut(text);
+  if (range) return rangeCutEdit(clips, range);
   if (clips.length === 0) return null;
   const words = text.trim().split(/\s+/).length;
   if (words > 18) return null; // long, free-form requests belong to the AI planner

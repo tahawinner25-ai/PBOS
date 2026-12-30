@@ -16,6 +16,7 @@ import { applyStudioPlan } from "./plan-bridge";
 import { createStudioAgent } from "./studio-agent";
 import { wouldRebuildByAccident } from "./brain";
 import { ProposalPanel } from "./proposal-panel";
+import { speechLines, type SpeechLine } from "@/lib/studio/speech";
 import { applyProposal, readTimelineView } from "./proposal-apply";
 import { proposalFromOperations, requestProposal, type ShownProposal } from "./proposal-client";
 import { audioLevelFor, silenceRangesFor } from "./analyze";
@@ -59,6 +60,8 @@ const START_CHIPS = ["Edit it for me", "Fast 15s reel", "Calm cinematic film"];
 const REFINE_CHIPS = ["Shorter", "More energetic", "Calmer", "Longer", "Undo"];
 const TOOL_CHIPS = ["Add captions from speech", "Remove silences", "Remove the ums", "Balance the audio", "Fade in and out", "Slow zoom in", "Cinematic look", "Black and white"];
 
+const READ_SPEECH_KEY = "pbos.studio.readSpeech";
+
 async function downloadLibraryVideo(video: LibraryVideo): Promise<File | null> {
 	try {
 		const signed = await signedVideoUrl(video.id);
@@ -86,7 +89,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			role: "assistant",
 			text: planRequested && !plan
 				? "I could not find the edit your agent planned, or none of its videos are in your library any more. Import a video and tell me what you want instead."
-				: "Hi! Import your videos and tell me what you want. I build a first cut on the timeline, then you can ask the AI planner for changes in plain words (trims, order, captions, volume, vertical or square). It shows a plan first and changes nothing until you press Apply. It cannot watch or hear your video, so give it exact times and words.",
+				: "Hi! Import your videos and tell me what you want. I build a first cut on the timeline, then you can ask the AI planner for changes in plain words (trims, order, captions, volume, vertical or square). It shows a plan first and changes nothing until you press Accept. It cannot watch your video. Tick “Let the AI read what is said” below if you want it to cut by what you say.",
 		},
 	]);
 	const [busy, setBusy] = useState<string | null>(null);
@@ -112,10 +115,18 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 	const fileInput = useRef<HTMLInputElement>(null);
 	const nextId = useRef(1);
 	const endRef = useRef<HTMLDivElement>(null);
+	const recentAsks = useRef<string[]>([]);
+	// Off until the creator ticks it. Remembered in this browser only.
+	const [readSpeech, setReadSpeech] = useState(false);
+	useEffect(() => { try { setReadSpeech(window.localStorage.getItem(READ_SPEECH_KEY) === "1"); } catch { /* storage blocked: stays off */ } }, []);
+	function chooseReadSpeech(on: boolean) {
+		setReadSpeech(on);
+		try { window.localStorage.setItem(READ_SPEECH_KEY, on ? "1" : "0"); } catch { /* storage blocked: lasts while the page is open */ }
+	}
 
 	const push = useCallback((m: Omit<Message, "id">) => {
 		setMessages((cur) => [...cur, { ...m, id: nextId.current++ }]);
-		requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "end" }));
+		requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
 	}, []);
 
 	const afterImport = useCallback(
@@ -265,8 +276,18 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 
 			// With clips on the timeline, typed requests go to the AI (DeepSeek). It only PROPOSES; the creator applies.
 			if (!local && hasClips && aiReady !== false && !LOCAL_WORDS.test(t)) {
+				let speech: SpeechLine[] | undefined;
+				if (readSpeech) {
+					try {
+						speech = speechLines(await host.speechWords((step) => setBusy(step)), view.snapshot.clips);
+						if (!speech.length) push({ role: "assistant", text: "I did not hear any speech, so I will plan from your words and the clip times." });
+					} catch {
+						push({ role: "assistant", text: "I could not read the speech in this video, so I will plan from your words and the clip times." });
+					}
+				}
 				setBusy("Asking the AI to plan the edit. Your timeline is not touched…");
-				const answer = await requestProposal(host, t);
+				const answer = await requestProposal(host, t, { speech, recent: recentAsks.current });
+				recentAsks.current = [...recentAsks.current, t].slice(-3);
 				if (answer.ok) {
 					push({ role: "assistant", text: answer.shown.proposal.summary || "Here is my plan.", proposal: answer.shown, proposalState: "open" });
 					return;
@@ -562,7 +583,7 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 
 			<div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-live="polite" aria-label="Conversation">
 				{messages.map((m) => (
-					<div key={m.id} className={cn("max-w-[92%] whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed shadow-sm", m.role === "user" ? "bg-primary text-primary-foreground ml-auto rounded-2xl rounded-br-sm" : "bg-accent rounded-2xl rounded-bl-sm")}>
+					<div key={m.id} className={cn("msg-in max-w-[92%] whitespace-pre-wrap px-3 py-2 text-sm leading-relaxed shadow-sm", m.role === "user" ? "bg-primary text-primary-foreground ml-auto rounded-2xl rounded-br-sm" : "bg-accent rounded-2xl rounded-bl-sm")}>
 						{m.text}
 						{m.proposal ? (
 							<div className="bg-background mt-2 space-y-2 whitespace-normal rounded-xl border p-3">
@@ -651,6 +672,13 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 						))}
 					</div>
 				</details>
+				<label className="flex cursor-pointer items-start gap-2 text-xs">
+					<input type="checkbox" className="accent-primary mt-0.5" checked={readSpeech} disabled={Boolean(busy)} onChange={(e) => chooseReadSpeech(e.target.checked)} />
+					<span>
+						<span className="font-medium">Let the AI read what is said</span>
+						<span className="text-muted-foreground block">{readSpeech ? "On: the words are written down in your browser and sent as text to the AI provider with your request. The audio and video stay here." : "Lets it cut by what you say. Off: it only gets your request and the clip times."}</span>
+					</span>
+				</label>
 				<div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
 					{(edited ? REFINE_CHIPS : []).map((c) => (
 						<Button key={c} size="sm" variant="outline" className="shrink-0 rounded-full" disabled={Boolean(busy)} onClick={() => void say(c, true)}>{c}</Button>

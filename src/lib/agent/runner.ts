@@ -187,7 +187,7 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
   for (; steps < LIMITS.steps; ) {
     const remaining = LIMITS.deadlineMs - (input.now() - started);
     if (remaining < 4000) { stopped = 'deadline'; break; }
-    const res = await llm({ system, messages, tools: toolSchemas(), maxTokens: 2000, timeoutMs: Math.min(40_000, remaining) });
+    const res = await llm({ system, messages, tools: toolSchemas(), maxTokens: 3500, timeoutMs: Math.min(60_000, remaining) });
     steps += 1;
     if (!res.ok) {
       if (actions.length > 0) { stopped = 'ai_error'; break; }
@@ -203,7 +203,7 @@ export async function runAgent(input: RunInput): Promise<RunResult> {
       rewritten = true;
       const draft = finalText;
       messages.push({ role: 'user', content: `[PBOS check, not from the creator] Your reply was not shown because ${problems.join('; ')}. Write it again using only figures from the tool results and the creator’s messages, claiming only what the tools did. Do not call any tool.` });
-      const again = await llm({ system, messages, tools: toolSchemas(), maxTokens: 2000, timeoutMs: Math.min(40_000, Math.max(4000, LIMITS.deadlineMs - (input.now() - started))) });
+      const again = await llm({ system, messages, tools: toolSchemas(), maxTokens: 3500, timeoutMs: Math.min(60_000, Math.max(4000, LIMITS.deadlineMs - (input.now() - started))) });
       steps += 1;
       const better = again.ok && !again.content.some((b) => b.type === 'tool_use') ? again.content.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n').trim() : '';
       finalText = better || draft;

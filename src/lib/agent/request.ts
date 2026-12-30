@@ -1,8 +1,8 @@
 /** Limits and cleaning for what the browser may send to the agent. Pure, so it is tested without a server. */
 
 export const MESSAGE_MAX = 1000;
-export const HISTORY_MAX_TURNS = 8;
-export const HISTORY_TURN_CHARS = 1500;
+export const HISTORY_MAX_TURNS = 16;
+export const HISTORY_TURN_CHARS = 2000;
 
 export type Turn = { role: 'user' | 'assistant'; text: string };
 
