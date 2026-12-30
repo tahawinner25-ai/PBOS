@@ -16,7 +16,7 @@ const COPY = {
   },
   gmail: {
     name: 'Gmail',
-    does: 'Send the emails you approve (brand follow-ups, invoice reminders) from your own Gmail address, and let the agent search your inbox when you ask.',
+    does: 'Send the emails you approve (such as replies to people who contact you) from your own Gmail address, and let the agent search your inbox when you ask.',
     needs: 'You will be asked for two permissions: send email on your behalf, and read your email (used only for the searches you ask the agent to make). PBOS cannot delete or change your mail, it shows the agent only sender, subject, date and a short preview, it stores none of it, and nothing is sent until you press Approve on that exact message.',
   },
 } as const;

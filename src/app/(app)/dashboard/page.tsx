@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { respondToSuggestion } from '@/actions/agent';
+import { setInquiryStatus } from '@/actions/deals';
 import { ActionButton } from '@/components/action-button';
 import { DraftSheet } from '@/components/draft-sheet';
 import { EmptyState } from '@/components/empty-state';
@@ -20,15 +21,14 @@ import { GetStarted } from '@/components/get-started';
 import { buildChecklist } from '@/lib/get-started';
 import { aiReady } from '@/lib/server/ai';
 import { requireCreator } from '@/lib/auth';
-import { plural, timeAgo, truncate } from '@/lib/format';
+import { formatDate, plural, timeAgo, truncate } from '@/lib/format';
+import type { Inquiry } from '@/lib/types';
 import { AGENT_CRITICAL_FIELDS, goalSummary, missingProfileFields } from '@/lib/profile';
 import { loadAgentData } from '@/lib/server/data';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
 const DRAFT_TITLE: Record<string, string> = {
-  invoices_overdue: 'Overdue invoice follow-up',
-  deals_stale: 'Outreach email for a stalled deal',
   format_followup: 'Follow-up hook for your best format',
   ideas_stale: 'Script for an idea that has been waiting',
 };
@@ -39,6 +39,9 @@ export default async function DashboardPage() {
   const ctx = await requireCreator();
   if (!ctx) return null;
   const { profile, supabase } = ctx;
+
+  const inquiriesRes = await supabase.from('inquiries').select('*').eq('creator_id', profile.id).neq('status', 'archived').order('created_at', { ascending: false }).limit(20);
+  const inquiries = (inquiriesRes.data ?? []) as Inquiry[];
 
   const now = new Date();
   const data = await loadAgentData(supabase, profile);
@@ -67,7 +70,6 @@ export default async function DashboardPage() {
     hasName: Boolean(profile.name),
     hasNiche: Boolean(profile.niche),
     ideas: data.ideas.length,
-    deals: data.deals.length,
     posts: data.posts.length,
     loopRan: Boolean(run),
     goalSet: Boolean(background?.goal?.trim()),
@@ -84,8 +86,12 @@ export default async function DashboardPage() {
   const opening = buildOpening({ name: profile.name, insights, connected: { youtube: active.has('youtube'), instagram: active.has('instagram'), gmail: active.has('gmail') }, ideas: data.ideas.length, hasNiche: Boolean(profile.niche) });
   const noAccounts = active.size === 0;
   const hasRecords = plan.hasRecords;
-  const hasFindings = view.flags.length > 0;
   const shownDraft = view.draft;
+  // The first screen: at most three things, stored suggestions first, then anything found since the last run.
+  const today = [
+    ...view.suggestions.filter((s) => s.decision !== 'ignored'),
+    ...view.newFindings.map((c) => ({ ...c, event_id: null, decision: null })),
+  ].slice(0, 3);
 
   return (
     <>
@@ -100,7 +106,138 @@ export default async function DashboardPage() {
         actions={<RunLoopButton creatorId={profile.id} hasRun={Boolean(run)} />}
       />
 
-      <section aria-labelledby="agent-says" className="mb-8 rounded-xl border border-primary/30 bg-primary/5 p-5">
+      {!hasRecords ? (
+        <EmptyState
+          title={noAccounts ? 'Start by connecting your channel' : 'Nothing to scan yet'}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              {noAccounts ? (
+                <Button asChild>
+                  <Link href="/connections">Connect YouTube or Instagram</Link>
+                </Button>
+              ) : null}
+              <Button asChild variant={noAccounts ? 'outline' : 'default'}>
+                <Link href="/ideas">Add an idea</Link>
+              </Button>
+            </div>
+          }
+        >
+          {noAccounts
+            ? 'Connect an account and PBOS imports your recent posts with their real numbers, then shows what is working. You can also add ideas by hand, or load clearly-labelled demo data from Settings to see the loop work.'
+            : 'Your account is connected but no posts have come in yet. Use “Sync now” on the Connections page, or add ideas by hand.'}
+        </EmptyState>
+      ) : (
+        <section aria-labelledby="today" className="mb-10">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="today" className="text-xl">Needs you today</h2>
+            <p className="text-xs text-muted-foreground" role="status">
+              {view.runAt ? `Checked ${timeAgo(view.runAt, now)}${view.stale ? '. That is over a day old, so refresh it' : ''}.` : 'Press the button above and PBOS writes the drafts.'}
+            </p>
+          </div>
+
+          {waiting > 0 ? (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/10 p-4">
+              <p className="min-w-0 flex-1 text-sm font-medium">{plural(waiting, 'change')} {waiting === 1 ? 'is' : 'are'} waiting for your approval.</p>
+              <Button asChild size="sm"><Link href="/agent">Review and approve</Link></Button>
+            </div>
+          ) : null}
+
+          {today.length === 0 ? (
+            <EmptyState title="You are all caught up">Nothing else needs you right now.</EmptyState>
+          ) : (
+            <ol className="space-y-3" aria-label="Needs you today">
+              {today.map((s) => {
+                const draft = shownDraft && shownDraft.key === s.key ? shownDraft : null;
+                return (
+                  <li key={s.key} className="space-y-3 rounded-xl border border-border bg-card p-5">
+                    <p className="font-serif text-lg leading-snug">{s.action}</p>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{s.reason}</p>
+                    {draft ? (
+                      <DraftSheet
+                        title={DRAFT_TITLE[draft.key] ?? 'Draft'}
+                        body={draft.content}
+                        meta={draft.platform ? `For ${draft.platform}` : null}
+                        source={run?.source === 'llm' ? 'llm' : 'rules'}
+                      />
+                    ) : null}
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">Where this comes from</summary>
+                      <SourceLinks refs={s.source_record_ids.map((id) => resolveSource(id, data))} className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1" />
+                    </details>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button asChild size="sm"><Link href={s.href}>{draft ? 'Use this draft' : 'Do this now'}</Link></Button>
+                      {s.event_id && !s.decision ? (
+                        <>
+                          <ActionButton size="sm" variant="outline" action={respondToSuggestion.bind(null, s.event_id, 'accepted')} pendingLabel="Saving…">Accept</ActionButton>
+                          <ActionButton size="sm" variant="ghost" action={respondToSuggestion.bind(null, s.event_id, 'ignored')} pendingLabel="Saving…">Ignore</ActionButton>
+                        </>
+                      ) : null}
+                      {s.decision ? <Badge variant={s.decision === 'accepted' ? 'success' : 'secondary'}>{DECISION_LABEL[s.decision]}</Badge> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      )}
+
+      {inquiries.length > 0 ? (
+        <Section id="inquiries" title="Messages from your media kit" description="Sent through the contact form on your public page.">
+          <ul className="ledger" aria-label="Messages from your media kit">
+            {inquiries.map((m) => (
+              <li key={m.id} className="space-y-2 py-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{m.name}</span>
+                  {m.company ? <span className="text-sm text-muted-foreground">{m.company}</span> : null}
+                  {m.status === 'new' ? <Badge>New</Badge> : null}
+                  <span className="ml-auto text-xs text-muted-foreground">{formatDate(m.created_at)}</span>
+                </div>
+                <p className="text-sm"><a href={`mailto:${m.email}`} className="underline underline-offset-4">{m.email}</a></p>
+                <p className="max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{m.message}</p>
+                <div className="flex flex-wrap gap-2">
+                  {m.status === 'new' ? <ActionButton size="sm" variant="outline" action={setInquiryStatus.bind(null, m.id, 'read')} pendingLabel="Saving…">Mark as read</ActionButton> : null}
+                  <ActionButton size="sm" variant="ghost" action={setInquiryStatus.bind(null, m.id, 'archived')} pendingLabel="Archiving…">Archive</ActionButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {nextQuestion ? (
+        <Alert variant="info" title={nextQuestion.question} className="mb-8">
+          PBOS asks for one missing detail at a time instead of guessing it.{' '}
+          <Link href="/settings" className="font-medium">
+            Answer in Settings
+          </Link>
+        </Alert>
+      ) : null}
+
+      <GetStarted {...checklist} />
+
+      <details className="group mt-8 border-t border-border pt-4">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">Everything else: all findings, what your agent did, what PBOS learned</summary>
+        <div className="mt-6">
+      {view.flags.length > 0 ? (
+          <Section id="flags" title="All findings" description="Facts found by scanning your records. Each one links to the records behind it.">
+            <ul className="ledger" aria-label="Flags">
+              {view.flags.map((f) => (
+                <li key={f.key} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
+                  <Badge variant="outline" className="mt-0.5 shrink-0">
+                    {f.pillar}
+                  </Badge>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className="text-sm leading-relaxed">{f.message}</p>
+                    <SourceLinks refs={f.source_record_ids.map((id) => resolveSource(id, data))} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Section>
+      ) : null}
+
+      <section aria-labelledby="agent-says" className="mb-8 mt-6 rounded-xl border border-primary/30 bg-primary/5 p-5">
         <h2 id="agent-says" className="text-sm font-medium uppercase tracking-wide text-muted-foreground">Your agent</h2>
         <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{opening.text.split('\n\n').slice(1, -1).join('\n\n')}</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -115,8 +252,6 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <GetStarted {...checklist} />
-
       {learned.length > 0 ? (
         <Section id="learned" title="What PBOS has learned about you" description="Worked out from your own posts, with no AI guessing. It updates every time your numbers sync.">
           <ul className="space-y-1.5 text-sm">
@@ -127,7 +262,7 @@ export default async function DashboardPage() {
         </Section>
       ) : null}
 
-      <Section id="agent" title="Your agent" description="What the agent has done for you and what still needs you.">
+      <Section id="agent" title="Agent activity" description="What the agent has done for you and what still needs you.">
         <div className="mb-8 grid gap-3 sm:grid-cols-3">
           <Link href="/agent" className="rounded-lg border p-3 text-sm hover:bg-muted/50">
             <p className="text-2xl font-semibold">{waiting}</p>
@@ -149,164 +284,6 @@ export default async function DashboardPage() {
         </p>
       </Section>
 
-      {nextQuestion ? (
-        <Alert variant="info" title={nextQuestion.question} className="mb-8">
-          PBOS asks for one missing detail at a time instead of guessing it.{' '}
-          <Link href="/settings" className="font-medium">
-            Answer in Settings
-          </Link>
-        </Alert>
-      ) : null}
-
-      <p className="mb-8 text-sm text-muted-foreground" role="status">
-        {view.runAt ? (
-          <>
-            Last run {timeAgo(view.runAt, now)}
-            {run?.source === 'rules' ? ' (rule-based wording)' : ''}.
-            {view.stale ? ' That was more than a day ago, so refresh before you act.' : ''}
-          </>
-        ) : (
-          'The loop has not run yet. The flags below come straight from your records; run the loop for recommendations and a draft.'
-        )}
-        {view.resolved > 0 ? ` ${plural(view.resolved, 'earlier suggestion')} no longer applies, so ${view.resolved === 1 ? 'it was' : 'they were'} removed.` : ''}
-      </p>
-
-      {!hasRecords ? (
-        <EmptyState
-          title={noAccounts ? 'Start by connecting your channel' : 'Nothing to scan yet'}
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              {noAccounts ? (
-                <Button asChild>
-                  <Link href="/connections">Connect YouTube or Instagram</Link>
-                </Button>
-              ) : null}
-              <Button asChild variant={noAccounts ? 'outline' : 'default'}>
-                <Link href="/ideas">Add an idea</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/deals">Add a deal</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/revenue">Log an invoice</Link>
-              </Button>
-            </div>
-          }
-        >
-          {noAccounts
-            ? 'Connect an account and PBOS imports your recent posts with their real numbers, then shows what is working. You can also add ideas, deals and invoices by hand, or load clearly-labelled demo data from Settings to see the loop work.'
-            : 'Your account is connected but no posts have come in yet. Use “Sync now” on the Connections page, or add ideas, deals and invoices by hand.'}
-        </EmptyState>
-      ) : !hasFindings ? (
-        <EmptyState title="All checks passed">
-          Nothing in your ideas, posts, deals or invoices needs attention right now. PBOS will flag it here when something does.
-        </EmptyState>
-      ) : (
-        <>
-          <Section id="flags" title="Flags" description="Facts found by scanning your records. Each one links to the records behind it.">
-            <ul className="ledger" aria-label="Flags">
-              {view.flags.map((f) => (
-                <li key={f.key} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
-                  <Badge variant="outline" className="mt-0.5 shrink-0">
-                    {f.pillar}
-                  </Badge>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="text-sm leading-relaxed">{f.message}</p>
-                    <SourceLinks refs={f.source_record_ids.map((id) => resolveSource(id, data))} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          <Section
-            id="recommendations"
-            title="Recommended next actions"
-            description="Up to three, ranked by what your records say matters most. Accepting records your decision; you still do the work yourself."
-          >
-            {view.suggestions.length > 0 ? (
-              <ol className="ledger" aria-label="Recommendations">
-                {view.suggestions.map((s) => (
-                  <li key={s.event_id} className="space-y-3 py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge>{s.pillar}</Badge>
-                      {s.decision ? <Badge variant={s.decision === 'accepted' ? 'success' : 'secondary'}>{DECISION_LABEL[s.decision]}</Badge> : null}
-                    </div>
-                    <p className="font-serif text-lg leading-snug">{s.action}</p>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      <span className="font-medium text-foreground">Why: </span>
-                      {s.reason}
-                    </p>
-                    <div className="space-y-1 text-xs text-muted-foreground">
-                      <p className="font-medium text-foreground">Source data</p>
-                      <SourceLinks refs={s.source_record_ids.map((id) => resolveSource(id, data))} />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button asChild variant="outline" size="sm">
-                        <Link href={s.href}>Open the records</Link>
-                      </Button>
-                      {!s.decision ? (
-                        <>
-                          <ActionButton size="sm" action={respondToSuggestion.bind(null, s.event_id, 'accepted')} pendingLabel="Saving…">
-                            Accept
-                          </ActionButton>
-                          <ActionButton size="sm" variant="ghost" action={respondToSuggestion.bind(null, s.event_id, 'ignored')} pendingLabel="Saving…">
-                            Ignore
-                          </ActionButton>
-                        </>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : view.newFindings.length === 0 ? (
-              <EmptyState title="No open recommendations">
-                Every current finding is either paused by your recent Accept or Ignore choices or already handled. The flags above are still true.
-              </EmptyState>
-            ) : null}
-
-            {view.newFindings.length > 0 ? (
-              <div className={view.suggestions.length > 0 ? 'mt-6' : undefined}>
-                <h3 className="mb-1 text-sm">{view.suggestions.length > 0 ? 'Found since the last run' : 'Found in your records'}</h3>
-                <p className="mb-2 text-sm text-muted-foreground">Run the loop to confirm these, get wording, and store them so you can accept or ignore them.</p>
-                <ul className="ledger" aria-label="Findings not yet reviewed">
-                  {view.newFindings.map((c) => (
-                    <li key={c.key} className="space-y-1.5 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{c.pillar}</Badge>
-                        <span className="text-sm">{c.action}</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{c.reason}</p>
-                      <SourceLinks refs={c.source_record_ids.map((id) => resolveSource(id, data))} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </Section>
-
-          <Section id="draft" title="Drafted for you" description="The single highest-value asset for today. Edit it, then send or post it yourself.">
-            {shownDraft ? (
-              <DraftSheet
-                title={DRAFT_TITLE[shownDraft.key] ?? 'Draft'}
-                body={shownDraft.content}
-                meta={shownDraft.platform ? `For ${shownDraft.platform}` : null}
-                source={run?.source === 'llm' ? 'llm' : 'rules'}
-              >
-                <div className="space-y-1 text-xs text-paper-foreground/75">
-                  <p className="font-medium text-paper-foreground">Built from</p>
-                  <SourceLinks refs={shownDraft.source_record_ids.map((id) => resolveSource(id, data))} className="flex flex-wrap items-center gap-x-4 gap-y-1" />
-                </div>
-              </DraftSheet>
-            ) : (
-              <EmptyState title="No draft yet">
-                {run ? 'Today’s findings do not call for a draft, or the draft did not pass PBOS’s checks. Refresh the loop to try again.' : 'Run the daily loop and PBOS will draft the most useful asset for your records.'}
-              </EmptyState>
-            )}
-          </Section>
-        </>
-      )}
-
       {plan.feedback.notes.length > 0 ? (
         <Section id="learning" title="What PBOS learned from your choices">
           <ul className="space-y-1.5 text-sm text-muted-foreground">
@@ -316,6 +293,8 @@ export default async function DashboardPage() {
           </ul>
         </Section>
       ) : null}
+        </div>
+      </details>
     </>
   );
 }

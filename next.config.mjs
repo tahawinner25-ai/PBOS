@@ -41,6 +41,10 @@ const nextConfig = {
     config.output.webassemblyModuleFilename = isServer ? '../static/wasm/[modulehash].wasm' : 'static/wasm/[modulehash].wasm';
     return config;
   },
+  // Deals and revenue were removed; old links and bookmarks land on the dashboard.
+  async redirects() {
+    return ['/deals', '/revenue', '/demo/workspace/deals', '/demo/workspace/revenue'].map((source) => ({ source, destination: source.startsWith('/demo') ? '/demo/workspace' : '/dashboard', permanent: false }));
+  },
   async headers() {
     return [
       {

@@ -18,14 +18,11 @@ import type { Opening } from '@/lib/agent/opening';
 const EXAMPLES = [
   'Give me my daily brief: what should I do today?',
   'What is working in my posts, and what should I make more of?',
-  'Which deals or invoices need a follow-up, with drafts?',
   'Plan my next week of content from my ideas.',
   'Write a script for my newest idea that has none.',
-  'Email the contact on the deal that has sat longest with a short follow-up.',
   'Make a private Instagram draft from my best idea and queue it for approval.',
   'Plan a 30-second vertical video about my newest idea.',
   'Plan an edit of my latest imported video with a caption at the start.',
-  'Make an image for my newest idea, add a deal for a brand I will name, then log an invoice.',
   'Search the web for what changed in YouTube Shorts rules this year.',
 ];
 
@@ -42,7 +39,7 @@ const STATUS: Record<FeedItem['status'], { label: string; variant: 'default' | '
 const GREETING: StoredMessage = {
   id: 'greeting',
   role: 'agent',
-  text: 'Hi, I’m your agent. Tell me what to do and I’ll read your workspace and get it done. Drafts, ideas, images, ad copy, new deals and invoices I make myself. For videos I plan the scenes or the edit and hand it to the Video page or the Studio, where your browser makes it. Anything that sends an email, posts, or changes something that already exists comes back here as a card with Allow and Deny. Press Allow and I do it right here, myself; press Deny and nothing happens.',
+  text: 'Hi, I’m your agent. Tell me what to do and I’ll read your workspace and get it done. Drafts, ideas, images and ad copy I make myself. For videos I plan the scenes or the edit and hand it to the Video page or the Studio, where your browser makes it. Anything that sends an email, posts, or changes something that already exists comes back here as a card with Allow and Deny. Press Allow and I do it right here, myself; press Deny and nothing happens.',
   itemIds: [],
 };
 

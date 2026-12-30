@@ -63,7 +63,7 @@ export const FORECAST_LABEL = 'Estimate, not guaranteed income.';
 export const AI_PERSONA_DISCLOSURE =
   'This persona is AI-generated. You are not talking to a human, and it does not speak for the creator unless they say so.';
 export const DRAFT_DISCLAIMER =
-  'Draft only. Review and edit before you send it. PBOS never sends email or publishes anything. This is not legal advice.';
+  'Draft only. Review and edit before you send it. PBOS does not send or publish a draft on its own. This is not legal advice.';
 
 export const STAGE_LABEL: Record<DealStage, string> = {
   prospecting: 'Prospecting',

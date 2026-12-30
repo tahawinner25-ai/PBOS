@@ -46,27 +46,25 @@ const GUARDRAILS = ['Never posts without your approval', 'Never sends your email
 const shot = (name: string, width: number, height: number) => ({ image: `/landing/${name}.webp`, width, height });
 
 const STEPS: ReadonlyArray<StoryStep> = [
-  { name: 'Scan', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts.', alt: 'Dashboard counting sample ideas, posts, deals and unpaid invoices', shot: 'today', width: 1600, height: 1000, phone: [780, 1520] },
-  { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: a late invoice, a deal that has not moved.', alt: 'List of findings from sample records', shot: 'flag', width: 1200, height: 502, phone: [780, 1138] },
+  { name: 'Scan', text: 'PBOS reads your ideas, posts and connected accounts.', alt: 'The Today screen with what needs you', shot: 'today', width: 1600, height: 1000, phone: [780, 1520] },
+  { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: an idea left waiting, a post with no numbers.', alt: 'List of findings from sample records', shot: 'flag', width: 1200, height: 502, phone: [780, 1138] },
   { name: 'Suggest', text: 'You get one to three next actions, each with the reason and the record it came from.', alt: 'Suggested actions with reasons', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
-  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it. Nothing is sent without your approval.', alt: 'A drafted payment reminder, ready to edit', shot: 'draft', width: 1200, height: 490, phone: [780, 889] },
+  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it. Nothing is sent without your approval.', alt: 'A drafted post outline, ready to copy', shot: 'draft', width: 1200, height: 490, phone: [780, 889] },
   { name: 'Learn', text: 'Ignore the same suggestion twice and it pauses for 14 days. The flag stays visible, and PBOS says when it re-ranks something.', alt: 'Suggestions, each with an Ignore button', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
 ];
 
-/** The seven areas, with where the daily loop and the Agent meet each one. */
+/** The five areas, with where the daily loop and the Agent meet each one. */
 const AREAS = [
   { name: 'Dashboard', tag: 'The loop', text: 'Where flags, suggestions and drafts appear each day.', ...shot('today', 1600, 1000) },
   { name: 'Agent', tag: 'On request', text: 'Ask for something specific. It drafts, and waits before changing a record.', ...shot('agent', 1200, 888) },
   { name: 'Ideation', tag: 'Checked daily', text: 'Ideas and hooks, with a flag for ones left waiting.', ...shot('ideas', 1200, 888) },
   { name: 'Posting and analytics', tag: 'Checked daily', text: 'Approve posts, and see numbers the platforms report.', ...shot('analytics', 1200, 888) },
-  { name: 'Deals', tag: 'Checked daily', text: 'Each brand deal from first message to paid.', ...shot('deals', 1200, 888) },
-  { name: 'Revenue', tag: 'Checked daily', text: 'Invoices you track, and which ones are late.', ...shot('revenue', 1200, 888) },
   { name: 'Studio and AI images', tag: 'Supporting tools', text: 'Make the video or picture for an idea. Not part of the daily checks. The picture above is an illustration.', image: null, width: 0, height: 0 },
 ] as const;
 
 const FIRST = [
-  { name: 'Add your work, or open the demo', text: 'The demo is already loaded with sample records. In your own account, connect YouTube or Instagram, or type in ideas, deals and invoices.' },
-  { name: 'See your first flag', text: 'Flags come from your records, so the first useful one appears once there is something to check, such as an invoice with a due date.' },
+  { name: 'Add your work, or open the demo', text: 'The demo is already loaded with sample records. In your own account, connect YouTube or Instagram, or type in ideas.' },
+  { name: 'See your first flag', text: 'Flags come from your records, so the first useful one appears once there is something to check, such as a post with no numbers logged.' },
   { name: 'Review your first draft', text: 'Edit it, then approve a post or copy an email to send yourself.' },
 ] as const;
 
@@ -131,7 +129,7 @@ export default function LandingPage() {
           <div className={styles.wrap}>
             <p className={styles.eyebrow}>PBOS, your Personal Brand Operating System</p>
             <h1 className={styles.h1}>One operating system for one creator.</h1>
-            <p className={styles.sub}>Ideas, posts, brand deals and invoices in one place. Connects to YouTube and Instagram. Nothing goes out without your OK.</p>
+            <p className={styles.sub}>Ideas, scripts, video and posting in one place. Connects to YouTube and Instagram. Nothing goes out without your OK.</p>
             <div id="waitlist" className={styles.anchor}>
               <WaitlistForm />
             </div>
@@ -140,7 +138,7 @@ export default function LandingPage() {
 
           <figure className={styles.window}>
             <div className={styles.titlebar} aria-hidden="true"><i /><i /><i /><span>Today</span></div>
-            <Shot className={styles.heroShot} name="today" width={1600} height={1000} phone={[780, 1520]} priority alt="The PBOS dashboard in the demo workspace: counts of ideas, posts, deals and invoices above a list of findings" />
+            <Shot className={styles.heroShot} name="today" width={1600} height={1000} phone={[780, 1520]} priority alt="The PBOS dashboard in the demo workspace: up to three things that need you today" />
             <figcaption>The real dashboard, in the demo workspace. Example, not real data.</figcaption>
           </figure>
         </section>
@@ -158,7 +156,7 @@ export default function LandingPage() {
 
         <section id="features" aria-labelledby="features-h" className={`${styles.section} ${styles.tint}`}>
           <div className={styles.wrap}>
-            <h2 id="features-h" className={styles.h2}>Seven areas, one screen.</h2>
+            <h2 id="features-h" className={styles.h2}>Five areas, one screen.</h2>
             <p className={styles.sub}>The loop checks your records and reports on the Dashboard. The Agent is for when you want to ask.</p>
             <ul className={styles.areas}>
               {AREAS.map((a) => (
@@ -179,7 +177,7 @@ export default function LandingPage() {
         <section aria-labelledby="demo-h" className={styles.section}>
           <div className={`${styles.wrap} ${styles.center} ${styles.reveal}`}>
             <h2 id="demo-h" className={styles.h2}>Try it before you join.</h2>
-            <p className={styles.sub}>Change a sample invoice or deal and watch the findings update. No sign-up.</p>
+            <p className={styles.sub}>Change a sample record and watch the findings update. No sign-up.</p>
             <p><Link href="/demo" className={styles.button}>Try the 10-minute demo</Link></p>
           </div>
         </section>

@@ -5,7 +5,7 @@ needs attention, **suggests** up to three next actions with the reason and the r
 highest-value asset, and **learns** from what you accept or ignore. An in-app **agent** can do the preparation work for
 you; you approve anything that changes an existing record, and nothing is ever published, sent or paid without you.
 
-Areas: Ideation · Posting (YouTube and Instagram) · Analytics · Deals · Revenue · Create (images and ad drafts) · Studio
+Areas: Ideation · Posting (YouTube and Instagram) · Analytics · Create (images and ad drafts) · Studio
 (video editing) · Agent.
 
 **Rules the product follows**

@@ -66,7 +66,7 @@ export async function seedDemoData(): Promise<ActionResult> {
     if ((count ?? 0) > 0) return fail('Demo data is already loaded. Remove it first to reload.');
 
     const rows = buildDemoRows(profile.id, new Date());
-    for (const table of ['ideas', 'deals', 'posts', 'revenue_entries'] as const) {
+    for (const table of ['ideas', 'posts'] as const) {
       const { error } = await supabase.from(table).insert(rows[table]);
       if (error) {
         // Roll back whatever was inserted so a half-loaded demo never lingers.

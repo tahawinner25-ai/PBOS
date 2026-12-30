@@ -48,7 +48,7 @@ export function AccountDanger() {
       <div className="space-y-3">
         <h3 className="text-sm">Download your data</h3>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          One JSON file with your profile, ideas, posts, deals, invoices, drafts, publish history, analytics numbers and connection details. Passwords and access tokens are never included.
+          One JSON file with your profile, ideas, posts, drafts, any older deals and invoices,, publish history, analytics numbers and connection details. Passwords and access tokens are never included.
         </p>
         <Button asChild variant="outline">
           <a href="/api/account/export" download>

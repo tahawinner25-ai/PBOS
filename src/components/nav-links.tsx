@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bot, Clapperboard, Film, Handshake, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, PlugZap, Send, Settings, Wallet } from 'lucide-react';
+import { BarChart3, Bot, Clapperboard, Film, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, PlugZap, Send, Settings } from 'lucide-react';
 import { APP_NAV, type NavGroup, type NavIcon } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard, ideas: Lightbulb, images: ImageIcon, video: Clapperboard, studio: Film, ads: Megaphone, publish: Send,
-  analytics: BarChart3, deals: Handshake, revenue: Wallet, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard,
+  analytics: BarChart3, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard,
 };
 
 /**
@@ -52,14 +52,25 @@ export function NavLinks({ orientation, groups = APP_NAV, exact = [], badges = {
   }
   return (
     <div className="flex flex-col gap-4">
-      {groups.map((g) => (
-        <div key={g.label}>
-          <p className="mb-1 px-3 text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground">{g.label}</p>
+      {groups.map((g) => {
+        const list = (
           <ul className="flex flex-col gap-0.5">
             {g.items.map((i) => <li key={i.href}>{link(i.href, i.label, i.icon)}</li>)}
           </ul>
-        </div>
-      ))}
+        );
+        const heading = 'mb-1 px-3 text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground';
+        return g.collapsed ? (
+          <details key={g.label} open={g.items.some((i) => isActive(i.href)) || undefined}>
+            <summary className={cn(heading, 'cursor-pointer hover:text-foreground')}>{g.label}</summary>
+            {list}
+          </details>
+        ) : (
+          <div key={g.label}>
+            <p className={heading}>{g.label}</p>
+            {list}
+          </div>
+        );
+      })}
     </div>
   );
 }

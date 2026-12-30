@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { disconnectStripeAction } from '@/actions/stripe-revenue';
+import { ActionButton } from '@/components/action-button';
 import { ConnectionCard } from '@/components/connection-card';
 import { TikTokImport } from '@/components/tiktok-import';
 import { PageHeader, Section } from '@/components/page-header';
@@ -38,6 +40,10 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
     siteUrl: Boolean(process.env.NEXT_PUBLIC_SITE_URL),
   });
 
+  // Revenue was removed. A key saved earlier must still be deletable, so it is shown here until it is gone.
+  const admin = createAdminClient();
+  const stripeKey = admin ? await admin.from('stripe_connections').select('creator_id').eq('creator_id', profile.id).maybeSingle() : null;
+
   const setup = loadIntegrations();
   const apps = platformsConfigured();
   const err = connectError(searchParams.error);
@@ -73,6 +79,13 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
         <ConnectionCard platform="youtube" connection={youtube} configured={setup.ok && apps.youtube} />
         <ConnectionCard platform="gmail" connection={gmail} configured={setup.ok && apps.gmail} />
         <TikTokImport />
+        {stripeKey?.data ? (
+          <div className="rounded-lg border border-border bg-card p-4 text-sm">
+            <p className="font-medium">Saved Stripe key</p>
+            <p className="mb-3 text-muted-foreground">PBOS no longer tracks revenue, so this key is not used. Disconnect it to delete the key and the payments imported with it.</p>
+            <ActionButton size="sm" variant="outline" action={disconnectStripeAction} confirm="Delete the saved Stripe key and the imported payments?" pendingLabel="Deleting…">Disconnect Stripe</ActionButton>
+          </div>
+        ) : null}
       </div>
 
       <Section title="Planned, not connected yet" description="These are not available. Nothing here connects, posts or reads data until it is built and switched on. A live TikTok connection is waiting on TikTok's app review; until then, use the file import above." className="mt-10">

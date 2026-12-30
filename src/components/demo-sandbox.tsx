@@ -1,17 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { CopyButton } from '@/components/copy-button';
+import { DraftSheet } from '@/components/draft-sheet';
 import { Section } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input, Select, Textarea } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { resolveSource } from '@/lib/agent/sources';
 import type { AgentData } from '@/lib/agent/types';
-import { DEAL_STAGES, type DealStage } from '@/lib/constants';
 import { sandboxApply, sandboxView, type SandboxAction } from '@/lib/demo-sandbox';
-import { formatMoney } from '@/lib/format';
-import { daysOverdue, effectiveStatus } from '@/lib/revenue';
 
 /** Change the sample records and watch the findings update. Kept in the browser only. */
 export function DemoSandbox({ initial, nowISO }: { initial: AgentData; nowISO: string }) {
@@ -20,7 +17,6 @@ export function DemoSandbox({ initial, nowISO }: { initial: AgentData; nowISO: s
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
   const [hook, setHook] = useState('');
   const [views, setViews] = useState<Record<string, string>>({});
-  const [edited, setEdited] = useState<Record<string, string>>({});
   const [said, setSaid] = useState('');
   const view = useMemo(() => sandboxView(data, ignored, now), [data, ignored, now]);
 
@@ -30,70 +26,44 @@ export function DemoSandbox({ initial, nowISO }: { initial: AgentData; nowISO: s
     const left = sandboxView(next, ignored, now).flags.length;
     setSaid(`${message} PBOS checked again: ${left} ${left === 1 ? 'finding' : 'findings'}.`);
   };
-  const reset = () => { setData(initial); setIgnored(new Set()); setEdited({}); setViews({}); setSaid('Sample records reset.'); };
+  const reset = () => { setData(initial); setIgnored(new Set()); setViews({}); setSaid('Sample records reset.'); };
 
-  const unpaid = data.revenue.filter((e) => e.status !== 'paid');
-  const openDeals = data.deals.filter((d) => d.stage !== 'paid');
   const unmeasured = data.posts.filter((p) => p.views === null);
   const rough = data.ideas.filter((i) => i.status === 'idea' || i.status === 'scheduled');
-  const dealName = (id: string | null) => data.deals.find((d) => d.id === id)?.brand ?? 'No linked deal';
-  const draftText = view.draft ? edited[view.draft.key] ?? view.draft.body : '';
   const row = 'flex flex-wrap items-center gap-3 py-3 text-sm';
 
   return (
     <>
-      <Section title="What PBOS found" description="Change a record below and this list updates. These are the same rules a real workspace uses.">
+      <section aria-labelledby="today" className="mb-10">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p role="status" className="text-sm text-muted-foreground">{said || `${view.flags.length} findings right now.`}</p>
+          <h2 id="today" className="text-xl">Needs you today</h2>
           <Button size="sm" variant="ghost" onClick={reset}>Reset sample</Button>
         </div>
-        {view.flags.length === 0 ? <p className="text-sm">All clear. Nothing needs you in the sample records.</p> : (
+        {view.top.length === 0 ? <p className="text-sm">All clear. Nothing needs you in the sample records.</p> : (
+          <ol className="space-y-3" aria-label="Needs you today">
+            {view.top.map((c) => (
+              <li key={c.key} className="space-y-3 rounded-xl border border-border bg-card p-5">
+                <p className="font-serif text-lg leading-snug">{c.action}</p>
+                <p className="text-sm leading-relaxed text-muted-foreground">{c.reason}</p>
+                {view.draft?.key === c.key ? <DraftSheet title={view.draft.title} body={view.draft.body} source="template" /> : null}
+                <p className="text-xs text-muted-foreground">From: {c.source_record_ids.map((id) => resolveSource(id, data).label).join(' · ')}</p>
+                <Button size="sm" variant="ghost" onClick={() => setIgnored(new Set(ignored).add(c.key))}>Ignore this</Button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <Section title="All findings" description="Change a record below and this list updates. These are the same rules a real workspace uses.">
+        <p role="status" className="mb-3 text-sm text-muted-foreground">{said || `${view.flags.length} findings right now.`}</p>
+        {view.flags.length === 0 ? null : (
           <ul className="ledger" aria-label="Findings">
             {view.flags.map((f) => <li key={f.key} className="flex flex-wrap items-start gap-3 py-3 text-sm"><Badge variant="outline">{f.pillar}</Badge><span className="min-w-0 flex-1 leading-relaxed">{f.message}</span></li>)}
           </ul>
         )}
-        {view.top.length > 0 ? (
-          <>
-            <h3 className="mb-1 mt-8 text-base">Do next</h3>
-            <ol className="ledger">
-              {view.top.map((c) => (
-                <li key={c.key} className="space-y-2 py-4">
-                  <p className="font-serif text-lg leading-snug">{c.action}</p>
-                  <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">Why: </span>{c.reason}</p>
-                  <p className="text-xs text-muted-foreground">From: {c.source_record_ids.map((id) => resolveSource(id, data).label).join(' · ')}</p>
-                  <Button size="sm" variant="ghost" onClick={() => setIgnored(new Set(ignored).add(c.key))}>Ignore this</Button>
-                </li>
-              ))}
-            </ol>
-          </>
-        ) : null}
       </Section>
 
       <Section title="Try it: change the records" description="Everything here stays in this tab and disappears when you leave the page.">
-        <h3 className="text-base">Invoices</h3>
-        <ul className="ledger mb-6">
-          {unpaid.length === 0 ? <li className={row}>Every sample invoice is paid.</li> : unpaid.map((e) => (
-            <li key={e.id} className={row}>
-              <span className="min-w-0 flex-1">{dealName(e.deal_id)} · {formatMoney(Number(e.amount), e.currency)}{effectiveStatus(e, now) === 'overdue' ? ` · ${daysOverdue(e, now)} days late` : ''}</span>
-              <Button size="sm" onClick={() => run({ type: 'mark_paid', id: e.id }, `Marked ${dealName(e.deal_id)} paid.`)}>Mark paid</Button>
-            </li>
-          ))}
-        </ul>
-
-        <h3 className="text-base">Deals</h3>
-        <ul className="ledger mb-6">
-          {openDeals.map((d) => (
-            <li key={d.id} className={row}>
-              <span className="min-w-0 flex-1">{d.brand}</span>
-              <label className="flex items-center gap-2"><span className="sr-only">Stage for {d.brand}</span>
-                <Select value={d.stage} onChange={(e) => run({ type: 'move_deal', id: d.id, stage: e.target.value as DealStage }, `Moved ${d.brand}.`)}>
-                  {DEAL_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </Select>
-              </label>
-            </li>
-          ))}
-        </ul>
-
         <h3 className="text-base">Posts without numbers</h3>
         <ul className="ledger mb-6">
           {unmeasured.length === 0 ? <li className={row}>Every sample post has numbers.</li> : unmeasured.map((p) => (
@@ -122,17 +92,6 @@ export function DemoSandbox({ initial, nowISO }: { initial: AgentData; nowISO: s
             </li>
           ))}
         </ul>
-      </Section>
-
-      <Section title="Drafted for you" description="Built from a template here. Edit it, copy it, send it yourself: PBOS never sends it.">
-        {view.draft ? (
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{view.draft.subject}</p>
-            <label htmlFor="demo-draft" className="sr-only">Draft message</label>
-            <Textarea id="demo-draft" rows={9} value={draftText} onChange={(e) => setEdited({ ...edited, [view.draft!.key]: e.target.value })} />
-            <CopyButton text={`Subject: ${view.draft.subject ?? ''}\n\n${draftText}`} label="Copy draft" />
-          </div>
-        ) : <p className="text-sm text-muted-foreground">No draft is needed for the records as they are now.</p>}
       </Section>
     </>
   );

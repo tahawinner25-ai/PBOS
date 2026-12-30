@@ -6,9 +6,8 @@
 import { buildDailyPlan, type DailyPlan } from './agent/daily';
 import type { AgentData } from './agent/types';
 import { buildDemoRows } from './demo';
-import { sandboxDraft, type SandboxDraft } from './demo-sandbox';
 import { summarizeAnalytics, type AnalyticsSummary } from './metrics';
-import type { CreatorProfile, Deal, Idea, Post, RevenueEntry } from './types';
+import type { CreatorProfile, Idea, Post } from './types';
 
 export const SAMPLE_CREATOR = 'sample-creator';
 
@@ -19,7 +18,7 @@ export const SAMPLE_PROFILE: CreatorProfile = {
   niche: 'personal finance for freelancers',
   positioning: 'Plain-language money habits for people with irregular income.',
   voice: 'Calm, practical, no hype.',
-  goals: { primary: 'Land two sponsored deals this quarter', secondary: 'Grow the newsletter' },
+  goals: { primary: 'Post three times a week this quarter', secondary: 'Grow the newsletter' },
   audience_notes: 'Freelance designers and developers in their first three years.',
   services: [{ name: 'Sponsored short video', description: 'One short video with a clear call to action.' }],
   rate_card: [{ item: 'Sponsored short video', price: null, currency: 'USD', notes: 'Sample only' }],
@@ -31,13 +30,10 @@ export const SAMPLE_PROFILE: CreatorProfile = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
-export type DemoDraft = SandboxDraft;
-
 export type DemoView = {
   data: AgentData;
   plan: DailyPlan;
   analytics: AnalyticsSummary;
-  draft: DemoDraft | null;
 };
 
 /** Sample records with stable, obviously fake ids. */
@@ -47,13 +43,11 @@ export function demoAgentData(now: Date): AgentData {
   const at = now.toISOString();
   const ideas: Idea[] = rows.ideas.map((r) => ({ script: null, hook_variants: [], scheduled_for: null, adapted_from: null, updated_at: at, ...r }) as unknown as Idea);
   const posts: Post[] = rows.posts.map((r, i) => ({ id: `sample-post-${i + 1}`, idea_id: null, clicks: null, shares: null, saves: null, likes: null, comments: null, views: null, created_at: (r.published_at as string) ?? at, updated_at: at, source: 'manual', ...r }) as unknown as Post);
-  const deals: Deal[] = rows.deals.map((r) => ({ expected_close_date: null, updated_at: at, ...r }) as unknown as Deal);
-  const revenue: RevenueEntry[] = rows.revenue_entries.map((r, i) => ({ id: `sample-invoice-${i + 1}`, paid_at: null, created_at: at, updated_at: at, ...r }) as unknown as RevenueEntry);
-  return { profile: SAMPLE_PROFILE, ideas, posts, deals, revenue, events: [] };
+  return { profile: SAMPLE_PROFILE, ideas, posts, deals: [], revenue: [], events: [] };
 }
 
 export function buildDemoView(now: Date): DemoView {
   const data = demoAgentData(now);
   const plan = buildDailyPlan(data, now);
-  return { data, plan, analytics: summarizeAnalytics(data.posts), draft: sandboxDraft(data, new Set(plan.ranked.map((c) => c.key)), now) };
+  return { data, plan, analytics: summarizeAnalytics(data.posts) };
 }

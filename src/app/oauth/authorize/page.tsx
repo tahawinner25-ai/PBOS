@@ -37,8 +37,8 @@ export default async function AuthorizePage({ searchParams: searchParamsPromise 
       <p className="mt-3 text-muted-foreground">After you allow it, this app will send you back to <strong className="text-foreground">{host}</strong>. Only continue if you started this from that app.</p>
       <h2 className="mt-6 text-lg">It will be able to</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-        <li>read your ideas, posts, deals, invoices and agent reports</li>
-        <li>make private drafts: ideas, scripts, notes, deals, invoices</li>
+        <li>read your ideas, posts and agent reports</li>
+        <li>make private drafts: ideas, scripts, notes</li>
         <li>hand work to the PBOS main agent and the Studio agent (they use your daily allowance)</li>
         <li>ask PBOS to change something: it waits for your approval, in PBOS or, if you switch it on in Settings, in the chat of the app after you say yes</li>
       </ul>

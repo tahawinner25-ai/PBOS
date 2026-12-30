@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { toFeedItem, recordOf, draftOf, viewToFeedItem, type ActionRow } from '../src/lib/agent/activity';
 import { cleanHistory, HISTORY_MAX_TURNS, HISTORY_TURN_CHARS } from '../src/lib/agent/request';
 import { SELECT_COLUMNS, TABLE, listResult, recordResult, type ViewCtx } from '../src/lib/agent/read-views';
-import { toolByName, toolSchemas, TOOLS, RECORD_KINDS, type ToolCtx } from '../src/lib/agent/tools/specs';
+import { toolByName, toolSchemas, TOOLS, offered, RECORD_KINDS, type ToolCtx } from '../src/lib/agent/tools/specs';
 import { collectUserNumbers } from '../src/lib/agent/validate';
 
 const NOW = new Date('2026-10-24T12:00:00Z');
@@ -13,7 +13,8 @@ const parseTool = (name: string, raw: unknown, c = ctx()) => toolByName(name)!.p
 
 test('every tool has a schema the model can read, and a unique name', () => {
   const schemas = toolSchemas();
-  assert.equal(new Set(schemas.map((s) => s.name)).size, TOOLS.length);
+  assert.equal(new Set(schemas.map((s) => s.name)).size, TOOLS.filter((t) => offered(t.name)).length);
+  for (const gone of ['add_deal', 'add_invoice', 'move_deal', 'set_invoice_status', 'update_deal', 'issue_stripe_invoice']) assert.ok(!schemas.some((s) => s.name === gone), `${gone} is no longer offered`);
   for (const s of schemas) {
     assert.match(s.description, /^\[(read|create|change)\] /);
     assert.equal(s.input_schema.type, 'object');
@@ -27,8 +28,10 @@ test('read tools: kinds and limits are validated', () => {
   assert.equal(parseTool('list_records', { kind: 'secrets' }).ok, false);
   assert.equal(parseTool('list_records', { kind: 'ideas', limit: 500 }).ok, false);
   assert.equal(parseTool('list_records', { kind: 'ideas', limit: 0 }).ok, false);
-  assert.equal(parseTool('get_record', { kind: 'deals', id: 'not-a-uuid' }).ok, false);
-  assert.ok(parseTool('get_record', { kind: 'deals', id: ID }).ok);
+  assert.equal(parseTool('get_record', { kind: 'ideas', id: 'not-a-uuid' }).ok, false);
+  assert.ok(parseTool('get_record', { kind: 'ideas', id: ID }).ok);
+  assert.equal(parseTool('get_record', { kind: 'deals', id: ID }).ok, false, 'deals were removed from the product');
+  assert.equal(parseTool('list_records', { kind: 'invoices' }).ok, false);
   assert.equal(parseTool('get_overview', { sneaky: true }).ok, false);
 });
 

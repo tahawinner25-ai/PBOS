@@ -6,7 +6,7 @@ import { buildOverview } from '@/lib/agent/overview';
 import { staticProfileContext } from '@/lib/agent/prompt';
 import { DATA_NOTE, SEARCH_RESULTS_MAX, SELECT_COLUMNS, TABLE, listResult, matchRows, recordResult, type ViewCtx } from '@/lib/agent/read-views';
 import type { ChangeCheck, RuntimeTool, ToolRunResult } from '@/lib/agent/runner';
-import { RECORD_KINDS, TOOLS, type SearchRecordsArgs, type SendEmailArgs, type ToolName, type WebSearchArgs, type SearchYoutubeArgs, type SearchEmailsArgs, type IssueInvoiceArgs, type PublishPostArgs } from '@/lib/agent/tools/specs';
+import { offered, OFFERED_KINDS, TOOLS, type SearchRecordsArgs, type SendEmailArgs, type ToolName, type WebSearchArgs, type SearchYoutubeArgs, type SearchEmailsArgs, type IssueInvoiceArgs, type PublishPostArgs } from '@/lib/agent/tools/specs';
 import type { AgentData } from '@/lib/agent/types';
 import { collectNumbers } from '@/lib/agent/validate';
 import { searchToolText, type WebSearch } from '@/lib/agent/web-search';
@@ -96,7 +96,7 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
     },
 
     search_records: async (a: SearchRecordsArgs) => {
-      const kinds = a.kind ? [a.kind] : [...RECORD_KINDS];
+      const kinds = a.kind ? [a.kind] : [...OFFERED_KINDS];
       const found = await Promise.all(kinds.map(async (kind) => {
         const { data, error } = await supabase.from(TABLE[kind]).select(SELECT_COLUMNS[kind]).eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(200);
         if (error) { console.error('[agent] search_records', kind, error.code); return null; }
@@ -327,7 +327,7 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
     },
   };
 
-  return TOOLS.map((spec) => ({ spec, run: impl[spec.name as ToolName], ...(checks[spec.name as ToolName] ? { check: checks[spec.name as ToolName] } : {}) }));
+  return TOOLS.filter((spec) => offered(spec.name)).map((spec) => ({ spec, run: impl[spec.name as ToolName], ...(checks[spec.name as ToolName] ? { check: checks[spec.name as ToolName] } : {}) }));
 }
 
 async function refuse(): Promise<ToolRunResult> {

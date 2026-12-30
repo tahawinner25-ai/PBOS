@@ -4,7 +4,7 @@ import { json, clientIp, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { mailer, sendMail } from '@/lib/server/mailer';
 import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { standing } from '@/lib/server/waitlist-standing';
+import { confirmedOnly, standing } from '@/lib/server/waitlist-standing';
 import { isOwnerEmail, referralCode, waitlistEmail, waitlistLinks } from '@/lib/waitlist';
 import { joinedMail, leaveLinks } from '@/lib/waitlist-mail';
 
@@ -65,8 +65,8 @@ export async function POST(request: Request) {
       await sendMail(config, { to: email, ...joinedMail(leave.page, links), unsubscribeUrl: leave.oneClick, idempotencyKey: `waitlist-joined/${row.id}/${new Date().toISOString().slice(0, 10)}` });
     });
   }
-  if (!fresh) return json({ ok: true, already: true, emailed: config !== null });
+  if (!fresh) return json({ ok: true, already: true, emailed: confirmedOnly() });
   const place = await standing(admin, fresh.id);
   const links = waitlistLinks(siteUrl(), fresh);
-  return json({ ok: true, ...(place ?? {}), inviteUrl: links.invite, statusUrl: links.status, confirm: config !== null });
+  return json({ ok: true, ...(place ?? {}), inviteUrl: links.invite, statusUrl: links.status, confirm: confirmedOnly() });
 }

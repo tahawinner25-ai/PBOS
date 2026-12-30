@@ -27,7 +27,7 @@ export default function TermsPage() {
         <section>
           <h2>What PBOS is</h2>
           <p>
-            PBOS is a workspace for creators to organise ideas, posts, deals and invoices, to connect YouTube and Instagram, to prepare and approve posts, to generate images and ad drafts, and to get
+            PBOS is a workspace for creators to organise ideas and posts, to connect YouTube and Instagram, to prepare and approve posts, to generate images and ad drafts, and to get
             recommendations and drafts from an AI agent based on what they enter or connect. It is provided as is and as available, without a guarantee that it will be uninterrupted, error-free or suitable for a particular purpose.
           </p>
         </section>
@@ -36,7 +36,7 @@ export default function TermsPage() {
           <h2>You stay in control</h2>
           <ul>
             <li>Nothing is published to YouTube or Instagram until you approve that specific post. The AI agent can prepare drafts but cannot approve them.</li>
-            <li>PBOS does not send an email or issue an invoice unless you connect the service and approve that specific message or invoice. It does not submit or pay for ads.</li>
+            <li>PBOS does not send an email unless you connect the service and approve that specific message. It does not submit or pay for ads.</li>
             <li>AI output can be wrong, generic or unsuitable. Read and edit every draft, image and ad before you use it.</li>
             <li>You are responsible for what you publish and send, and for following each platform’s rules and the laws that apply to you, including advertising and sponsorship disclosure rules.</li>
           </ul>
@@ -57,7 +57,7 @@ export default function TermsPage() {
         <section>
           <h2>No promises about results</h2>
           <p>
-            Nothing in PBOS promises or predicts income, audience growth, reach, brand deals or any other outcome. Forecasts such as the weighted pipeline are estimates built from fixed assumptions and the values you
+            Nothing in PBOS promises or predicts income, audience growth, reach, brand deals or any other outcome. Any forecast is an estimate built from fixed assumptions and the values you
             enter. They are not guaranteed income.
           </p>
         </section>
@@ -67,7 +67,7 @@ export default function TermsPage() {
           <p>
             You keep ownership of what you upload, enter or generate. You give us permission to store, process and transmit it, including to the platforms you choose and to the processors listed in the{' '}
             <Link href="/privacy">privacy policy</Link>, only as needed to run PBOS for you. You promise you have the rights to your content, and that you are responsible for the accuracy of what you enter. PBOS does not verify
-            metrics, invoices or deal values; if you publish figures on a media kit, make sure they are true and not misleading.
+            metrics; if you publish figures on a media kit, make sure they are true and not misleading.
           </p>
         </section>
 

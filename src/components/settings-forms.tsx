@@ -261,11 +261,11 @@ export function DemoControls({ hasDemo }: { hasDemo: boolean }) {
   return (
     <div className="space-y-3">
       <p className="max-w-2xl text-sm text-muted-foreground">
-        Demo data fills the app with clearly labelled sample ideas, posts, deals and invoices so you can try the full loop. Every demo row is marked “Demo”, and none of it ever appears on your public media kit. Remove it before you enter your real records.
+        Demo data fills the app with clearly labelled sample ideas and posts so you can try the full loop. Every demo row is marked “Demo”, and none of it ever appears on your public media kit. Remove it before you enter your real records.
       </p>
       <div className="flex flex-wrap gap-2">
         {hasDemo ? (
-          <ActionButton variant="outline" confirm="Remove all demo ideas, posts, deals and invoices? Your own records are not touched." action={clearDemoData} pendingLabel="Removing…">
+          <ActionButton variant="outline" confirm="Remove all demo ideas and posts? Your own records are not touched." action={clearDemoData} pendingLabel="Removing…">
             Remove demo data
           </ActionButton>
         ) : (
