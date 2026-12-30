@@ -64,6 +64,9 @@ export default function PrivacyPage() {
           <ul>
             <li>Upload videos to your channel (<code>youtube.upload</code>). Used only to upload a video you have approved.</li>
             <li>View your YouTube account (<code>youtube.readonly</code>). Used to show your channel name and the details of your videos.</li>
+            <li>
+              <strong>Voice, only if you switch it on.</strong> Speaking to your agent uses your browser’s speech recognition. Some browsers, including Chrome, send the audio to their own speech service to turn it into text. PBOS receives only the text you send, and does not record or keep audio. Spoken replies are read by your browser’s voices, some of which are online voices run by the browser maker. Both switches are off until you turn them on in Agent settings.
+            </li>
             <li>View YouTube Analytics reports (<code>yt-analytics.readonly</code>). Used to show you your views, watch time and subscriber figures.</li>
           </ul>
           <p>

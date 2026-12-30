@@ -3,7 +3,7 @@
  * Every destination is its own page: nothing is hidden behind an anchor on a long page.
  */
 export type NavIcon =
-  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'agent' | 'connections' | 'settings' | 'billing';
+  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'agent' | 'connections' | 'settings' | 'billing' | 'automations' | 'persona';
 
 export type NavItem = { href: string; label: string; icon: NavIcon };
 /** `collapsed` groups stay folded in the sidebar until opened or until you are on one of their pages. */
@@ -13,8 +13,8 @@ export const APP_NAV: NavGroup[] = [
   {
     label: 'Home',
     items: [
+      { href: '/agent', label: 'Home', icon: 'agent' },
       { href: '/dashboard', label: 'Today', icon: 'dashboard' },
-      { href: '/agent', label: 'Agent', icon: 'agent' },
       { href: '/ideas', label: 'Ideation', icon: 'ideas' },
       { href: '/publish', label: 'Posting', icon: 'publish' },
       { href: '/analytics', label: 'Analytics', icon: 'analytics' },
@@ -33,6 +33,8 @@ export const APP_NAV: NavGroup[] = [
   {
     label: 'Account',
     items: [
+      { href: '/agent/automations', label: 'Automations', icon: 'automations' },
+      { href: '/agent/settings', label: 'Agent settings', icon: 'persona' },
       { href: '/connections', label: 'Connections', icon: 'connections' },
       { href: '/billing', label: 'Billing', icon: 'billing' },
       { href: '/settings', label: 'Settings', icon: 'settings' },

@@ -13,7 +13,7 @@ export default function LoginPage() {
       <h1 className="mb-1">Sign in</h1>
       <p className="mb-6 text-sm text-muted-foreground">Open your daily operator view.</p>
 
-      <SignIn routing="path" path="/login" signUpUrl="/signup" fallbackRedirectUrl="/dashboard" />
+      <SignIn routing="path" path="/login" signUpUrl="/signup" fallbackRedirectUrl="/agent" />
 
       <p className="mt-6 text-sm text-muted-foreground">
         First time here?{' '}

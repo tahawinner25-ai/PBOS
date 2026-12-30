@@ -15,7 +15,7 @@ export function AppShell({ name, niche, waiting = 0, children }: { name: string 
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="hidden border-r border-border bg-card/50 backdrop-blur lg:flex lg:flex-col" aria-label="Sidebar">
         <div className="sticky top-0 flex h-screen flex-col gap-6 p-5">
-          <Brand href="/dashboard" />
+          <Brand href="/agent" />
           <CommandPalette />
           <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto pr-1">
             <NavLinks orientation="vertical" badges={{ '/agent': waiting }} />
@@ -41,7 +41,7 @@ export function AppShell({ name, niche, waiting = 0, children }: { name: string 
       <div className="min-w-0">
         <div className="border-b border-border bg-card/40 lg:hidden">
           <div className="flex items-center justify-between px-4 pb-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <Brand href="/dashboard" />
+            <Brand href="/agent" />
             <div className="flex items-center gap-3">
               <DisplaySettings align="right" className="[&>div]:bottom-auto [&>div]:top-full [&>div]:mb-0 [&>div]:mt-2" />
               <UserButton />

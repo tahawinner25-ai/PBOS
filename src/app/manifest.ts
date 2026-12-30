@@ -1,12 +1,12 @@
 import type { MetadataRoute } from 'next';
 
-/** Lets PBOS be added to a phone's home screen and open like an app (no browser bars). Opens on the dashboard. */
+/** Lets PBOS be added to a phone's home screen and open like an app (no browser bars). Opens on the agent home. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'PBOS: Personal Brand Operating System',
     short_name: 'PBOS',
     description: 'Your agent, studio and records for one creator.',
-    start_url: '/dashboard',
+    start_url: '/agent',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

@@ -5,8 +5,10 @@
 export type GuideEntry = { path: string; page: string; does: string };
 
 export const APP_GUIDE: GuideEntry[] = [
-  { path: '/dashboard', page: 'Dashboard', does: 'Today: what PBOS learned from your posts, flags from your records, recommendations and one draft.' },
-  { path: '/agent', page: 'Agent', does: 'This chat, the cards waiting for Allow or Deny, a goal for background work, and repeating tasks.' },
+  { path: '/dashboard', page: 'Today', does: 'Today: what PBOS learned from your posts, flags from your records, recommendations and one draft.' },
+  { path: '/agent', page: 'Home', does: 'This chat, the cards waiting for Allow or Deny, scheduled work and recent activity.' },
+  { path: '/agent/automations', page: 'Automations', does: 'Tasks for the agent, once or repeating, and a goal for background work.' },
+  { path: '/agent/settings', page: 'Agent settings', does: 'The agent’s name, tone, reply length and language, optional voice, and the notes it remembers.' },
   { path: '/ideas', page: 'Ideation', does: 'Add ideas, write hooks and scripts, schedule an idea.' },
   { path: '/library', page: 'AI images', does: 'Make pictures with AI and keep your uploads (images and videos).' },
   { path: '/video', page: 'Video', does: 'Turn a plan into a short video in the browser, or generate an AI clip.' },

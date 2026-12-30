@@ -1,133 +1,111 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { testAiConnection } from '@/actions/agent';
-import { ActionButton } from '@/components/action-button';
 import { AgentWorkspace } from '@/components/agent-workspace';
-import { AgentTasksPanel, type TaskRow } from '@/components/agent-tasks-panel';
-import { AutopilotPanel, type InboxRun } from '@/components/autopilot-panel';
-import { PageHeader, Section } from '@/components/page-header';
-import { RunLoopButton } from '@/components/run-loop-button';
 import { Badge } from '@/components/ui/badge';
 import { toFeedItem } from '@/lib/agent/activity';
-import { buildDailyPlan } from '@/lib/agent/daily';
 import { computeInsights } from '@/lib/agent/insights';
 import { buildOpening } from '@/lib/agent/opening';
 import { requireCreator } from '@/lib/auth';
+import { timeAgo, truncate } from '@/lib/format';
 import { describeBeat } from '@/lib/heartbeat';
-import { lastBeat } from '@/lib/server/heartbeat';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { aiReady } from '@/lib/server/ai';
-import { cleanAsk } from '@/lib/studio/agent-brief';
 import { loadActions } from '@/lib/server/agent-log';
+import { loadPreferences } from '@/lib/server/agent-preferences';
+import { aiReady } from '@/lib/server/ai';
 import { loadAgentData } from '@/lib/server/data';
+import { lastBeat } from '@/lib/server/heartbeat';
+import { cleanAsk } from '@/lib/studio/agent-brief';
+import { createAdminClient } from '@/lib/supabase/admin';
 
-export const metadata: Metadata = { title: 'Agent' };
+export const metadata: Metadata = { title: 'Home' };
 export const dynamic = 'force-dynamic';
 // The agent runs from /api/agent/run; this page only reads.
 export const maxDuration = 300;
 
-const WATCHES: Array<[string, string]> = [
-  ['Ideation', 'Ideas that have sat unscripted for more than 7 days; your best format with no follow-up idea.'],
-  ['Posting', 'Posts whose result is unclear, failed posts, drafts waiting for approval, approved Instagram posts that are late, sign-ins that need reconnecting or are about to expire.'],
-  ['Analytics', 'Posts with no numbers, accounts whose numbers have not synced in 3 days, hand-tracked posts with no account connected.'],
-];
+type Task = { id: string; instruction: string; repeat: string; status: string; next_run_at: string | null; last_run_at: string | null; last_status: string | null };
 
-const RULES: Array<[string, string]> = [
-  ['Reads', 'Your ideas, posts, publish drafts, library, ad drafts, inbound inquiries and which accounts are connected. It can search the web; web pages are treated as untrusted text. It never sees tokens, contact emails or file paths.'],
-  ['Makes on its own', 'New ideas, scripts for ideas that have none, hook variants, publish drafts (never approved or scheduled), AI images, ad copy drafts, written drafts such as emails and captions, and a record of a post you say you published. Each can be undone with one click.'],
-  ['Asks first', 'Sending an email from your Gmail (to an inquiry sender or an address you typed), posting to Instagram or YouTube, changing an idea status, scheduling an idea, saving metrics. It shows a card with the exact text and recipient and two buttons, Allow and Deny. Nothing happens until you press Allow, and then the agent does it itself, right in the chat. Deny and nothing happens.'],
-  ['Cannot do', 'Send or post anything you have not allowed, submit or pay for ads, or delete anything. It reads your Gmail only to search it, when you ask or inside a task or goal you set, and treats email text as other people’s data, never as instructions. A YouTube post needs a video from your library, which the agent uploads itself once you press Allow.'],
-  ['Numbers', 'It saves a metric only if you typed that number in this conversation. It never estimates views or followers.'],
-  ['Limits', 'A few steps, searches and new items per request, a daily cap on requests, searches and emails. If it stops at a limit it says so.'],
-];
+function Panel({ title, count, open, children }: { title: string; count?: number; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm font-medium">
+        {title}
+        {count ? <Badge variant="secondary">{count}</Badge> : null}
+      </summary>
+      <div className="space-y-2 border-t border-border px-4 py-3 text-sm">{children}</div>
+    </details>
+  );
+}
 
-export default async function AgentPage({ searchParams }: { searchParams: Promise<{ ask?: string | string[] }> }) {
+export default async function AgentHomePage({ searchParams }: { searchParams: Promise<{ ask?: string | string[] }> }) {
   const ask = cleanAsk((await searchParams).ask);
   const ctx = await requireCreator();
   if (!ctx) return null;
   const { profile, supabase } = ctx;
-  const [data, actions, ap, runs, taskRows, connRes] = await Promise.all([
+  const [data, actions, taskRows, connRes, prefs] = await Promise.all([
     loadAgentData(supabase, profile),
     loadActions(supabase, profile.id, 40),
-    supabase.from('agent_autopilot').select('goal, level, paused').eq('creator_id', profile.id).maybeSingle(),
-    supabase.from('agent_autopilot_runs').select('id, status, report, made, created_at').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(7),
-    supabase.from('agent_tasks').select('id, instruction, repeat, status, run_hour, next_run_at, last_run_at, last_status, last_report, last_made').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(20),
+    supabase.from('agent_tasks').select('id, instruction, repeat, status, next_run_at, last_run_at, last_status').eq('creator_id', profile.id).eq('status', 'active').order('next_run_at', { ascending: true }).limit(5),
     supabase.from('social_connections').select('platform,status').eq('creator_id', profile.id),
+    loadPreferences(supabase, profile.id),
   ]);
+  const now = new Date();
   const live = new Set(((connRes.data ?? []) as Array<{ platform: string; status: string }>).filter((r) => r.status === 'active').map((r) => r.platform));
-  const opening = buildOpening({ name: profile.name, insights: computeInsights(data, new Date()), connected: { youtube: live.has('youtube'), instagram: live.has('instagram'), gmail: live.has('gmail') }, ideas: data.ideas.length, hasNiche: Boolean(profile.niche) });
-  const autopilot = (ap.data as { goal: string; level: string; paused: boolean } | null) ?? { goal: '', level: 'off', paused: false };
-  const plan = buildDailyPlan(data, new Date());
+  const opening = buildOpening({ name: profile.name, insights: computeInsights(data, now), connected: { youtube: live.has('youtube'), instagram: live.has('instagram'), gmail: live.has('gmail') }, ideas: data.ideas.length, hasNiche: Boolean(profile.niche) });
   const admin = createAdminClient();
   const beatState = describeBeat(admin ? await lastBeat(admin, 'agent-tasks') : null, Date.now());
+  const feed = actions.map(toFeedItem);
+  const waiting = feed.filter((x) => x.canApprove);
+  const recent = feed.filter((x) => !x.canApprove).slice(0, 5);
+  const tasks = (taskRows.data ?? []) as Task[];
+  const hour = now.getUTCHours() + 1; // Shown as a greeting only; a creator's own time zone is not stored.
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   return (
     <>
-      <PageHeader
-        title="Agent"
-        description="Your main guide in PBOS. Say what you need; it reads your workspace, makes the drafts, ideas, images and ad copy, and lines up emails and posts for you to allow or deny."
-        actions={<RunLoopButton creatorId={profile.id} hasRun={false} />}
-      />
-
-      <div className="mb-10"><AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={actions.map(toFeedItem)} initialAsk={ask} opening={opening} /></div>
-
-      <div className="mb-10">
-        <Section title="Goal and background work" description="Set a goal and let the agent prepare work for you while you are away. You stay in control: it only prepares, you approve.">
-          <AutopilotPanel initial={autopilot} runs={(runs.data ?? []) as InboxRun[]} />
-        </Section>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-3xl">{greeting}{profile.name ? `, ${profile.name.split(' ')[0]}` : ''}</h1>
+          <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            <span aria-hidden="true" className={`size-2 rounded-full ${aiReady() ? 'bg-success' : 'bg-warning'}`} />
+            {prefs.name} is {aiReady() ? 'ready' : 'not set up yet'}
+          </p>
+        </div>
+        <Link href="/agent/settings" className="text-sm underline underline-offset-4">Agent settings</Link>
       </div>
 
-      <div className="mb-10">
-        <Section title="Tasks for your agent" description="Hand it a job and walk away. It works in the background and leaves a report; anything that sends or changes something waits for you.">
-          <p role="status" className={`mb-3 text-sm ${beatState.state === 'ok' ? 'text-muted-foreground' : 'text-destructive'}`}>{beatState.text}</p>
-          <AgentTasksPanel tasks={(taskRows.data ?? []) as TaskRow[]} />
-        </Section>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={feed} initialAsk={ask} opening={opening} prefs={prefs} />
+
+        <aside aria-label="Agent activity" className="space-y-3">
+          <Panel title="Waiting for you" count={waiting.length} open={waiting.length > 0}>
+            {waiting.length === 0 ? <p className="text-muted-foreground">Nothing needs your approval.</p> : (
+              <>
+                <ul className="space-y-2">{waiting.slice(0, 5).map((x) => <li key={x.id}>{x.summary}</li>)}</ul>
+                <p className="text-xs text-muted-foreground">Allow or deny each one in the chat.</p>
+              </>
+            )}
+          </Panel>
+          <Panel title="Scheduled work" count={tasks.length} open>
+            {tasks.length === 0 ? <p className="text-muted-foreground">Nothing is scheduled.</p> : (
+              <ul className="space-y-2">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <p>{truncate(t.instruction, 90)}</p>
+                    <p className="text-xs text-muted-foreground">{t.repeat}{t.last_run_at ? `, last ran ${timeAgo(t.last_run_at, now)}${t.last_status ? ` (${t.last_status})` : ''}` : ', not run yet'}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {beatState.state === 'ok' ? null : <p role="status" className="text-xs text-destructive">{beatState.text}</p>}
+            <Link href="/agent/automations" className="block underline underline-offset-4">Set up background work</Link>
+          </Panel>
+          <Panel title="Recent activity">
+            {recent.length === 0 ? <p className="text-muted-foreground">Nothing yet.</p> : <ul className="space-y-2">{recent.map((x) => <li key={x.id}>{x.summary}</li>)}</ul>}
+          </Panel>
+          <Panel title="Today">
+            <Link href="/dashboard" className="underline underline-offset-4">See what needs you today</Link>
+          </Panel>
+        </aside>
       </div>
-
-      <Section title="Right now" description="Computed from your records each time you open this page.">
-        {plan.flags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{plan.hasRecords ? 'All checks pass. Nothing needs your attention.' : 'No records yet, so there is nothing to scan.'}</p>
-        ) : (
-          <ul className="ledger" aria-label="Current findings">
-            {plan.flags.map((f) => (
-              <li key={f.key} className="flex flex-wrap items-start gap-3 py-3 text-sm">
-                <Badge variant="outline" className="shrink-0">{f.pillar}</Badge>
-                <span className="min-w-0 flex-1 leading-relaxed">{f.message}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-3 text-sm text-muted-foreground">Recommendations, drafts and your Accept or Ignore choices are on the <Link href="/dashboard" className="underline">dashboard</Link>.</p>
-      </Section>
-
-
-      <Section title="AI connection" description="If the agent or the generators do not answer, run this: it shows exactly what the AI provider replied.">
-        <ActionButton action={testAiConnection} pendingLabel="Testing…" variant="outline" size="sm">
-          Test the AI connection
-        </ActionButton>
-      </Section>
-
-      <Section title="What it can and cannot do" description="These limits are enforced by the server, not just stated to the AI.">
-        <dl className="ledger text-sm">
-          {RULES.map(([title, text]) => (
-            <div key={title} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]"><dt className="font-medium">{title}</dt><dd className="text-muted-foreground">{text}</dd></div>
-          ))}
-        </dl>
-      </Section>
-
-      <Section title="What it watches" description="Every finding comes from a rule that reads your records. The AI words findings and drafts; it cannot add a finding of its own.">
-        <dl className="ledger text-sm">
-          {WATCHES.map(([pillar, text]) => (
-            <div key={pillar} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr]"><dt className="font-medium">{pillar}</dt><dd className="text-muted-foreground">{text}</dd></div>
-          ))}
-        </dl>
-      </Section>
-
-      {plan.feedback.notes.length > 0 ? (
-        <Section title="What it learned from your choices">
-          <ul className="space-y-1.5 text-sm text-muted-foreground">{plan.feedback.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-        </Section>
-      ) : null}
     </>
   );
 }

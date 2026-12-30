@@ -6,6 +6,8 @@ import { addAgentMessage, openChat, sendMessage, setDraft, useChat } from '@/com
 import { decisionMessage } from '@/lib/agent/chat-store';
 import { Send } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
+import { MicButton, speak, SpeakButton, stopSpeaking } from '@/components/agent-voice';
+import { DEFAULT_PREFS, type AgentPrefs } from '@/lib/agent/preferences';
 import { CopyButton } from '@/components/copy-button';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -96,7 +98,7 @@ function ActionCard({ item, highlight, settle }: { item: FeedItem; highlight?: b
  * approval for appears as a card inside its reply. Approve, Dismiss and Undo are the creator's own buttons: they call
  * server actions that act on the stored row, not on anything this component holds.
  */
-export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', opening }: { owner: string; aiReady: boolean; initialFeed: FeedItem[]; initialAsk?: string; opening?: Opening }) {
+export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', opening, prefs = DEFAULT_PREFS }: { owner: string; aiReady: boolean; initialFeed: FeedItem[]; initialAsk?: string; opening?: Opening; prefs?: AgentPrefs }) {
   const waitingAtOpen = initialFeed.filter((x) => x.canApprove).map((x) => x.id);
   // Opening the page restores the saved conversation (or starts one). Switching tabs keeps it: it lives in the chat store.
   const chat = useChat();
@@ -105,7 +107,26 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
     openChat(owner, (waiting) => (waiting.length > 0 ? { ...greeting, text: `${greeting.text}\n\n${waiting.length === 1 ? 'One request is' : `${waiting.length} requests are`} still waiting for your decision from earlier:`, itemIds: waiting } : greeting), waitingAtOpen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opened once per page load for this creator
   }, [owner]);
-  const { messages, pending, latestRun, draft: text } = chat;
+  const { messages, pending, progress, latestRun, draft: text } = chat;
+  const [speaking, setSpeaking] = useState<string | null>(null);
+  // With spoken replies on, only an answer that arrives while this screen is open is read aloud, never old history.
+  const heard = useRef<string | null>(null);
+  const last = messages[messages.length - 1];
+  useEffect(() => {
+    if (!last) return;
+    const first = heard.current === null;
+    if (heard.current === last.id) return;
+    heard.current = last.id;
+    if (first || !prefs.voiceOutput || last.role !== 'agent') return;
+    setSpeaking(last.id);
+    speak(last.text, prefs, () => setSpeaking(null));
+  }, [last, prefs]);
+  useEffect(() => stopSpeaking, []);
+  function toggleSpeak(id: string, words: string) {
+    if (speaking === id) { stopSpeaking(); setSpeaking(null); return; }
+    setSpeaking(id);
+    speak(words, prefs, () => setSpeaking((now) => (now === id ? null : now)));
+  }
   // A note handed over from the Studio is only placed in the message box. The creator reads it and presses send.
   useEffect(() => {
     if (initialAsk) setDraft(initialAsk);
@@ -125,6 +146,8 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
   }, [messages, pending]);
 
   function send(raw: string) {
+    stopSpeaking();
+    setSpeaking(null);
     void sendMessage(raw).then(() => field.current?.focus());
   }
 
@@ -144,9 +167,9 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
     <div className="flex flex-col gap-3">
       {!aiReady ? <Alert variant="info" title="The agent needs the AI key">This deployment has no AI key yet (set AI_API_KEY; a free Google Gemini key works). The daily review on the dashboard still works from rules.</Alert> : null}
 
-      <div className="flex h-[72vh] min-h-[26rem] flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex h-[70vh] min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-          <p className="text-sm font-medium">Chat with your agent</p>
+          <p className="text-sm font-medium">Chat with {prefs.name === DEFAULT_PREFS.name ? 'your agent' : prefs.name}</p>
           {waitingNow > 0 ? <Badge variant="warning">{waitingNow} waiting for your decision</Badge> : <span className="text-xs text-muted-foreground">Nothing waiting for your decision</span>}
         </div>
 
@@ -168,20 +191,27 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
               </div>
             ) : (
               <div key={m.id} className="flex max-w-[92%] flex-col gap-2">
-                <p className="text-xs font-medium text-muted-foreground">Agent</p>
+                <p className="text-xs font-medium text-muted-foreground">{prefs.name}</p>
                 <div className={`space-y-3 rounded-2xl rounded-bl-md border px-4 py-3 ${m.error ? 'border-destructive/50 bg-destructive/10' : 'border-border bg-secondary'}`}>
                   <p className="whitespace-pre-line text-sm leading-relaxed">{m.text}</p>
                   {m.notice ? <p className="text-xs text-muted-foreground">{m.notice}</p> : null}
                   {items.map((item) => <ActionCard key={item.id} item={item} highlight={item.runId === latestRun} settle={settle} />)}
                 </div>
+                {prefs.voiceOutput ? <div><SpeakButton speaking={speaking === m.id} onClick={() => toggleSpeak(m.id, m.text)} /></div> : null}
               </div>
             );
           })}
 
           {pending ? (
             <div className="flex max-w-[92%] flex-col gap-2" role="status">
-              <p className="text-xs font-medium text-muted-foreground">Agent</p>
-              <p className="w-fit rounded-2xl rounded-bl-md border border-border bg-secondary px-4 py-3 text-sm text-muted-foreground">Working on it… this can take up to a minute.</p>
+              <p className="text-xs font-medium text-muted-foreground">{prefs.name}</p>
+              <div className="w-fit rounded-2xl rounded-bl-md border border-border bg-secondary px-4 py-3 text-sm text-muted-foreground">
+                {progress.length === 0 ? <p>Working on it…</p> : (
+                  <ul className="space-y-1">
+                    {progress.map((label, i) => <li key={`${i}-${label}`} className={i === progress.length - 1 ? 'text-foreground' : undefined}>{label}</li>)}
+                  </ul>
+                )}
+              </div>
             </div>
           ) : null}
         </div>
@@ -215,6 +245,7 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
               disabled={!aiReady}
               className="max-h-40 min-h-[2.75rem] flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             />
+            {prefs.voiceInput ? <MicButton language={prefs.language} base={text} onText={setDraft} /> : null}
             <button
               type="submit"
               disabled={!aiReady || pending || text.trim().length < 3}
