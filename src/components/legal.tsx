@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { contactEmail } from '@/lib/env';
 
-export const LEGAL_UPDATED = 'October 24, 2026';
+export const LEGAL_UPDATED = 'December 27, 2026';
 
 /** Prose wrapper for legal pages: readable measure, serif headings from the base styles. */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {

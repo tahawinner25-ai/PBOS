@@ -224,7 +224,7 @@ export async function registerMedia(input: { path: string; label?: string; width
     const signed = await bucket.createSignedUrl(input.path, 60);
     let head: Uint8Array | null = null;
     if (signed.data?.signedUrl) {
-      const res = await fetch(signed.data.signedUrl, { headers: { Range: 'bytes=0-31' } }).catch(() => null);
+      const res = await fetch(signed.data.signedUrl, { headers: { Range: 'bytes=0-31' }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
       if (res && (res.status === 200 || res.status === 206)) head = new Uint8Array((await res.arrayBuffer()).slice(0, 32));
     }
     const sniffed = head ? sniffMedia(head) : null;

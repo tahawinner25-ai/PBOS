@@ -67,7 +67,7 @@ export function WaitlistForm() {
       <p className={styles.error} role="alert">{error}</p>
       {state !== 'done' ? (
   <p id="waitlist-note" className={styles.fine}>
-          Invite friends to move up, 10 spots each. We use your address only to email you about access, and every email has a link to leave. <a href="/privacy" className={styles.link}>Privacy policy</a>.
+          Invite friends to move up, 10 spots each. For ages 16 and over. We use your address only to email you about access, and every email has a link to leave. <a href="/privacy" className={styles.link}>Privacy policy</a>.
         </p>
       ) : null}
     </div>

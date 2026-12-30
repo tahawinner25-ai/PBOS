@@ -33,7 +33,8 @@ Supabase's free plan does not give you downloadable backups, so take your own:
    and check that row counts in `creator_profile`, `ideas`, `deals` match the original. Then delete the second project.
 3. Run the backup weekly and keep the last few copies somewhere private (the file holds user data and encrypted tokens). Never commit it: `backups/` is git-ignored.
 
-Not yet done: the restore test has not been run (it needs a database password and a second project that only you can create).
+`npm run test:restore` repeats the backup and restore on a throwaway local database (no production data).
+Not yet done: a restore of the real data has not been run (it needs a database password and a second project that only you can create).
 
 ## Background agent (goal + "Prepare" mode)
 

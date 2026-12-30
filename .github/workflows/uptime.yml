@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Ask /api/health
         env:
-          PBOS_URL: ${{ secrets.PBOS_URL }}
+          PBOS_URL: ${{ secrets.PBOS_URL || 'https://pbos-app-green.vercel.app' }}
         run: |
           if [ -z "$PBOS_URL" ]; then echo "PBOS_URL secret is not set; nothing to check."; exit 0; fi
           for i in 1 2 3; do

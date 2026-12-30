@@ -113,12 +113,11 @@ export default function PrivacyPage() {
         <section>
           <h2>How AI is used</h2>
           <p>
-            When you run the daily review, ask the agent to do something, or request a draft, we send the fields needed for that task to Anthropic’s API: your request, parts of your profile, and the specific records involved, such as
-            an idea’s hook, a deal’s brand, stage and deliverables, an invoice’s amount and due date, your post and platform figures, or the name, company and message of a contact-form inquiry. The agent reads your records one step at a time, and what each step returns is sent along so it can continue. Notes you asked the agent to remember, and allowed, are sent with each agent request until you delete them in Settings. Contact email addresses are not included. When you generate an image, your prompt
-            is sent to OpenAI’s Images API. We send the minimum needed for the task, and these providers act on our instructions. Drafts are never sent or published without your approval, and generated images are marked as AI-generated in your library.
+            When you run the daily review, ask the agent to do something, or request a draft, we send the fields needed for that task to the AI provider this site is set up with (Anthropic, or a service with an OpenAI-compatible interface such as Google Gemini or APInex): your request, parts of your profile, and the specific records involved, such as
+            an idea’s hook, a deal’s brand, stage and deliverables, an invoice’s amount and due date, your post and platform figures, or the name, company and message of a contact-form inquiry. The agent reads your records one step at a time, and what each step returns is sent along so it can continue. Notes you asked the agent to remember, and allowed, are sent with each agent request until you delete them in Settings. Contact email addresses are not included. The Studio assistant can also use DeepSeek: it receives your instruction and the editing details needed to plan the change. When you generate an image, your prompt is sent to APInex, OpenAI or, as a free fallback, Pollinations. When you generate a video, your prompt and any picture you pick for it are sent to Muapi. Searching sounds sends your search words to Openverse. We send the minimum needed for the task, and these providers act on our instructions. Drafts are never sent or published without your approval, and generated images are marked as AI-generated in your library.
           </p>
           <p>
-            <strong>Gmail.</strong> If you connect Gmail, you can let the agent send emails you approve and search your inbox when you ask it to. A search returns the sender, subject, date and a short preview of up to eight matching emails. Those details are sent to Anthropic’s API for that request so the agent can answer you, and PBOS does not store them. We never open full messages or attachments, and we cannot change or delete your mail. PBOS’s Google app is not yet verified by Google. You can disconnect at any time and remove PBOS in your Google account permissions.
+            <strong>Gmail.</strong> If you connect Gmail, you can let the agent send emails you approve and search your inbox when you ask it to. A search returns the sender, subject, date and a short preview of up to eight matching emails. Those details are sent to the AI provider for that request so the agent can answer you, and PBOS does not store them. We never open full messages or attachments, and we cannot change or delete your mail. PBOS’s Google app is not yet verified by Google. You can disconnect at any time and remove PBOS in your Google account permissions.
           </p>
         </section>
 
@@ -140,8 +139,8 @@ export default function PrivacyPage() {
             <li>Google (Gmail), Resend or Brevo: delivers the waitlist emails, if email is switched on. It receives your address and the message.</li>
             <li>Vercel: hosts the site and keeps technical logs.</li>
             <li>Cloudflare: security services such as Turnstile spam checks on the contact form and the demo.</li>
-            <li>Anthropic: AI requests for drafts, findings and answers.</li>
-            <li>OpenAI: image generation.</li>
+            <li>Anthropic, Google (Gemini), DeepSeek or APInex, depending on how the site is set up: AI requests for drafts, findings, answers and editing plans.</li>
+            <li>APInex, OpenAI or Pollinations: image generation. Muapi: video generation. Openverse: sound search.</li>
             <li>Google (YouTube) and Meta (Instagram): the platforms you choose to connect, receiving what you publish.</li>
             <li>Plausible: optional visit counts on public pages, only if enabled and only after you accept.</li>
             <li>PostHog (United States): optional visit counts on public pages, only after you accept, with no cookies. Our servers also send it anonymous business events, such as “a subscription started” and the price step, under a one-way code, never your name, email or content.</li>

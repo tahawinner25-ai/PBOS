@@ -49,7 +49,7 @@ const STEPS: ReadonlyArray<StoryStep> = [
   { name: 'Scan', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts.', alt: 'Dashboard counting sample ideas, posts, deals and unpaid invoices', shot: 'today', width: 1600, height: 1000, phone: [780, 1520] },
   { name: 'Flag', text: 'Plain rules, not a model’s opinion, mark what needs attention: a late invoice, a deal that has not moved.', alt: 'List of findings from sample records', shot: 'flag', width: 1200, height: 502, phone: [780, 1138] },
   { name: 'Suggest', text: 'You get one to three next actions, each with the reason and the record it came from.', alt: 'Suggested actions with reasons', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
-  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it yourself. It never sends email.', alt: 'A drafted payment reminder, ready to edit', shot: 'draft', width: 1200, height: 490, phone: [780, 889] },
+  { name: 'Draft', text: 'For the most valuable one, PBOS writes a draft. You edit it, then use it. Nothing is sent without your approval.', alt: 'A drafted payment reminder, ready to edit', shot: 'draft', width: 1200, height: 490, phone: [780, 889] },
   { name: 'Learn', text: 'Ignore the same suggestion twice and it pauses for 14 days. The flag stays visible, and PBOS says when it re-ranks something.', alt: 'Suggestions, each with an Ignore button', shot: 'suggest', width: 1200, height: 621, phone: [780, 1200] },
 ];
 
@@ -74,7 +74,7 @@ const WONT = ['Publish without your approval', 'Send email for you', 'Pay, or co
 
 const FOOTER: ReadonlyArray<{ title: string; links: ReadonlyArray<readonly [string, string]> }> = [
   { title: 'Product', links: [['/demo', '10-minute demo'], ['/blog', 'Blog'], ['/work-with-me', 'Work with me'], ['/login', 'Sign in']] },
-  { title: 'Legal', links: [['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/cookies', 'Cookies']] },
+  { title: 'Legal', links: [['/privacy', 'Privacy policy'], ['/terms', 'Terms'], ['/refunds', 'Refunds'], ['/cookies', 'Cookies']] },
   { title: 'Trust', links: [['/security', 'Security'], ['/data-deletion', 'Data deletion'], ['/accessibility', 'Accessibility']] },
 ];
 
@@ -91,7 +91,7 @@ const FAQ = [
   { q: 'When can I sign up?', a: 'Accounts are not open yet. Join the waitlist and we’ll email you when they are.' },
   { q: 'Who is PBOS for?', a: 'One creator running their own brand, especially with short videos. It is not built for agencies or teams sharing a workspace.' },
   { q: 'Which platforms does it work with?', a: 'YouTube and Instagram connect directly, to publish what you approve and to sync numbers. TikTok has no live connection yet because TikTok must approve the app first; until then you can upload the data file from TikTok Studio. We have no date for the live connection.' },
-  { q: 'Will it post or email for me?', a: 'It posts to YouTube or Instagram only after you approve that post. It never sends email: it drafts, and you send.' },
+  { q: 'Will it post or email for me?', a: 'It posts to YouTube or Instagram only after you approve that post. It drafts email, and if you connect Gmail it can send one after you approve that message.' },
   { q: 'Where does the AI come in?', a: 'The checks are plain rules run on your records. AI words the findings and writes drafts, and the in-app agent can make new ideas, drafts and images for you to review.' },
   { q: 'Can I try it now?', a: 'Yes. The 10-minute demo is a sample workspace with a countdown. It needs no sign-up, and it cannot post or connect anything.' },
   { q: 'What should I expect in the first 10 minutes?', a: 'In the demo, flags and a draft are on the first screen. In your own account, PBOS can only check what you have connected or typed in.' },

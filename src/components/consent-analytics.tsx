@@ -93,7 +93,7 @@ export function ConsentAndAnalytics({ plausibleDomain, posthogKey = null, postho
               {anyAnalytics ? 'Accept analytics' : 'Got it'}
             </Button>
             {anyAnalytics ? (
-              <Button size="sm" variant="outline" className={cn('h-11 rounded-full', bar.secondary)} onClick={() => decide('declined')}>
+              <Button size="sm" className={cn('h-11 rounded-full', bar.primary)} onClick={() => decide('declined')}>
                 Decline
               </Button>
             ) : null}
