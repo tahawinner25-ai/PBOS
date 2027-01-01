@@ -13,6 +13,7 @@ import { Input, Select, Textarea } from '@/components/ui/input';
 import { putWithProgress } from '@/lib/client/upload';
 import { MEDIA_MAX_BYTES } from '@/lib/media-sniff';
 import { DEFAULT_SOUND, MOOD_INFO, MUSIC_MOODS, OWN_AUDIO_MAX_BYTES, hasSound, isMood, type MusicMood, type SoundSettings } from '@/lib/storyboard/audio';
+import { makeBackdrop } from '@/lib/storyboard/backdrop';
 import { MOTIONS, MOTION_LABELS, SHAPES, STORYBOARD, STYLES, blankScene, isMotion, storyboardIssues, totalSeconds, type Scene, type StyleKey } from '@/lib/storyboard/plan';
 import { StoryboardPlayer, estimatedBytes, type ScenePicture } from '@/lib/storyboard/render';
 import type { VideoPlan } from '@/lib/agent/handoff';
@@ -302,9 +303,27 @@ export function StoryboardVideo({ owner, aiReady, picturesReady, dailyLimit, use
     for (let i = 0; i < todo.length; i += 1) {
       if (stopMaking.current) break;
       setMakeNote(`Making picture ${i + 1} of ${todo.length}. The free service allows about one picture every 45 seconds, so this can take a few minutes. Keep this tab open.`);
-      if (!(await makePicture(todo[i]))) break;
+      // A provider that is down or out of credit must not stop the video: fill what is left with plain backgrounds.
+      if (!(await makePicture(todo[i]))) {
+        await fillBackdrops(todo.slice(i));
+        setMakeNote('The picture service did not answer, so the remaining scenes got plain backgrounds. Your video can still be made. You can replace any of them later.');
+        setProblem(null);
+        return;
+      }
     }
     setMakeNote(null);
+  }
+
+  async function fillBackdrops(list: Scene[]) {
+    const [across, down] = shape.split(':').map(Number) as [number, number];
+    const width = across >= down ? 1280 : 720;
+    const height = Math.round((width * down) / across);
+    for (const scene of list) {
+      const blob = await makeBackdrop(scenes.indexOf(scene), width, height);
+      if (!blob) continue;
+      const url = URL.createObjectURL(blob);
+      setPics((all) => { if (all[scene.id]) URL.revokeObjectURL(all[scene.id].url); return { ...all, [scene.id]: { url, blob, width, height, origin: 'upload' } }; });
+    }
   }
 
   function upload(scene: Scene, file: File | undefined) {
@@ -434,6 +453,7 @@ export function StoryboardVideo({ owner, aiReady, picturesReady, dailyLimit, use
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => void makeAll()} disabled={!picturesReady || making !== null || left === 0}><ImagePlus aria-hidden="true" /> Make all missing pictures</Button>
+              <Button variant="outline" onClick={() => { setProblem(null); void fillBackdrops(scenes.filter((s) => !pics[s.id])); }} disabled={making !== null || busy || scenes.every((s) => pics[s.id])}>Use plain backgrounds (instant)</Button>
               {making !== null ? <Button variant="outline" onClick={() => { stopMaking.current = true; }}>Stop after this one</Button> : null}
               <Button variant="ghost" onClick={() => void startOver()} disabled={making !== null || busy}><RotateCcw aria-hidden="true" /> Start over</Button>
             </div>

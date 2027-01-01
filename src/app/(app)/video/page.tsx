@@ -34,12 +34,18 @@ export default async function VideoPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title="Video"
-        description="Turn an idea into a short video: AI plans the scenes, a free service draws a picture for each one (or you upload your own), and your browser animates it, adds free music or your own audio, and records it. Free to use. Your work is saved in this browser, and nothing is posted from here."
+        description="Type an idea and get a short video, free. It is made in your browser and nothing is posted."
       />
-      <div className="mb-8">
-        <AiVideoGenerator ready={generateReady() && Boolean(createAdminClient())} missing={[!generateConfigured() ? 'MUAPI_API_KEY (the video provider key)' : '', !createAdminClient() ? 'SUPABASE_SERVICE_ROLE_KEY (file storage)' : ''].filter(Boolean)} suggestion={clip} images={images} />
-      </div>
       <StoryboardVideo owner={profile.id} aiReady={aiReady()} picturesReady={Boolean(createAdminClient())} dailyLimit={sceneImageDailyLimit()} usedToday={(usage.data as { units: number } | null)?.units ?? 0} initialTopic={initialTopic} initialPlan={plan} planRequested={Boolean(planParam)} />
+      {/* Paid AI clips are optional and folded away: the free maker above does not depend on them. */}
+      {generateReady() && Boolean(createAdminClient()) ? (
+        <details className="mt-8 rounded-lg border border-border bg-card" open={Boolean(clip)}>
+          <summary className="cursor-pointer px-5 py-4 text-sm font-medium">AI video clip (uses paid credits)</summary>
+          <div className="border-t border-border p-1">
+            <AiVideoGenerator ready={generateReady() && Boolean(createAdminClient())} missing={[!generateConfigured() ? 'MUAPI_API_KEY (the video provider key)' : '', !createAdminClient() ? 'SUPABASE_SERVICE_ROLE_KEY (file storage)' : ''].filter(Boolean)} suggestion={clip} images={images} />
+          </div>
+        </details>
+      ) : null}
     </>
   );
 }
