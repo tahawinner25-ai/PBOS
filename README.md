@@ -1,6 +1,6 @@
 # PBOS: Personal Brand Operating System
 
-PBOS is a workspace for one creator. Each day it **scans** your own ideas, posts, deals and invoices, **flags** what
+PBOS is a workspace for one creator. Each day it **scans** your own ideas and posts, **flags** what
 needs attention, **suggests** up to three next actions with the reason and the record behind each, **drafts** the
 highest-value asset, and **learns** from what you accept or ignore. An in-app **agent** can do the preparation work for
 you; you approve anything that changes an existing record, and nothing is ever published, sent or paid without you.

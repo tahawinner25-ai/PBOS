@@ -56,7 +56,7 @@ export const POSTS: readonly Post[] = [
     blocks: [
       { type: 'p', text: 'Each review follows the same five steps. Knowing them tells you what PBOS will and will not do.' },
       { type: 'h2', text: 'Scan and flag' },
-      { type: 'p', text: 'PBOS reads your ideas, posts, deals, invoices and connected accounts, and runs checks on them. The checks are plain rules, not a model’s opinion. One example: a deal that has sat in the same stage for more than a week with no close date set gets flagged. Another: an invoice past its due date.' },
+      { type: 'p', text: 'PBOS reads your ideas, posts and connected accounts, and runs checks on them. The checks are plain rules, not a model’s opinion. One example: a deal that has sat in the same stage for more than a week with no close date set gets flagged. Another: an invoice past its due date.' },
       { type: 'h2', text: 'Suggest and draft' },
       { type: 'p', text: 'You see one to three suggested actions, each with the reason and the record it came from. For the most valuable one, PBOS drafts the asset: a follow-up email, a hook for an idea, a media kit paragraph. Drafts are text for you to edit. Nothing is sent.' },
       { type: 'h2', text: 'Where the AI fits' },
@@ -210,7 +210,7 @@ export const POSTS: readonly Post[] = [
     date: '2026-10-23',
     tags: ['demo', 'product'],
     blocks: [
-      { type: 'p', text: 'The demo opens a sample workspace filled with clearly labelled example ideas, posts, deals and invoices. You can run the daily loop, read the recommendations and see how drafts look. There is no account and nothing you do is saved to a real profile.' },
+      { type: 'p', text: 'The demo opens a sample workspace filled with clearly labelled example ideas and posts. You can run the daily loop, read the recommendations and see how drafts look. There is no account and nothing you do is saved to a real profile.' },
       { type: 'h2', text: 'How the ten minutes work' },
       { type: 'ul', items: [
         'The clock starts when you open the workspace. A timer on screen shows what is left.',

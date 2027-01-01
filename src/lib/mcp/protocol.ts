@@ -7,7 +7,7 @@ import { MCP_PROMPTS, getPrompt } from './prompts';
 export const SUPPORTED_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
 export const SERVER_INFO = { name: 'pbos', title: 'PBOS', version: '1.1.0' } as const;
 export const INSTRUCTIONS =
-  'PBOS is the creator\'s own workspace. Read tools show their ideas, posts, deals and invoices. Create tools make private drafts. ' +
+  'PBOS is the creator\'s own workspace. Read tools show their ideas and posts. Create tools make private drafts. ' +
   'Ready-made prompts (daily brief, weekly plan, hooks, repurpose, deal follow-ups, edit plan) are listed under prompts. ' +
   'ask_pbos_agent and ask_studio_agent hand a whole job to the creator\'s PBOS agents. ' +
   'Anything that changes an existing record, sends an email or publishes a post is only QUEUED and marked WAITING: it has NOT happened. ' +
