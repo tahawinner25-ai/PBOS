@@ -1,5 +1,6 @@
 import { getCreatorContext } from '@/lib/auth';
-import { checkGenerateRequest, isRequestId } from '@/lib/studio/generate';
+import { checkGenerateRequest } from '@/lib/studio/generate';
+import { openClipId, sealClipId } from '@/lib/server/clip-id';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
@@ -57,7 +58,9 @@ export async function POST(request: Request) {
     const msg = started.code === 'timeout' ? 'The video provider took too long to answer. Try again.' : started.code === 'rejected' ? 'The video provider did not accept this model or these settings. Try another model, and tell the site owner if it keeps happening.' : 'The video provider could not start this clip. Nothing was added.';
     return json({ error: msg, code: started.code }, 502);
   }
-  return json({ id: started.id });
+  const sealed = sealClipId(started.id, ctx.profile.id);
+  if (!sealed) return json({ error: 'Clip generation is not set up on this server.' }, 503);
+  return json({ id: sealed });
 }
 
 /** Status of a started clip: running, done or failed. The video itself comes from /api/studio/generate/file. */
@@ -65,8 +68,8 @@ export async function GET(request: Request) {
   if (!sameOrigin(request)) return json({ error: 'Cross-origin requests are not allowed.' }, 403);
   const ctx = await getCreatorContext();
   if (!ctx) return json({ error: 'Sign in to generate clips.' }, 401);
-  const id = new URL(request.url).searchParams.get('id');
-  if (!isRequestId(id)) return json({ error: 'That request id is not valid.' }, 400);
+  const id = openClipId(new URL(request.url).searchParams.get('id'), ctx.profile.id);
+  if (!id) return json({ error: 'That request id is not valid.' }, 400);
   const burst = rateLimit(`studio-gen-poll:${ctx.profile.id}`, 40, 60_000);
   if (!burst.allowed) return json({ error: 'Slow down.' }, 429, { 'Retry-After': String(burst.retryAfterSec) });
   const out = await pollGeneration(id);

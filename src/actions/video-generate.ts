@@ -3,8 +3,9 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { dbFail, fail, withCreator } from '@/lib/action-helpers';
+import { openClipId } from '@/lib/server/clip-id';
 import { sniffMedia } from '@/lib/media-sniff';
-import { checkGenerateRequest, isRequestId } from '@/lib/studio/generate';
+import { checkGenerateRequest } from '@/lib/studio/generate';
 import { downloadVideo, generateReady, pollGeneration } from '@/lib/server/studio-generate';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/lib/types';
@@ -18,13 +19,14 @@ const touch = () => ['/library', '/publish', '/video'].forEach((p) => revalidate
 export async function saveGeneratedVideo(input: { id: string; prompt: string; model: string; aspect: string; duration: number; imageAssetId?: string }): Promise<ActionResult<{ id: string }>> {
   return withCreator<{ id: string }>(async ({ supabase, profile, user }) => {
     if (!generateReady()) return fail('Clip generation is not set up on this server yet.');
-    if (!isRequestId(input.id)) return fail('That clip id is not valid.');
+    const clipId = openClipId(input.id, profile.id);
+    if (!clipId) return fail('That clip id is not valid.');
     const checked = checkGenerateRequest({ model: input.model, prompt: input.prompt, aspect: input.aspect, duration: input.duration, imageAssetId: input.imageAssetId });
     if (!checked.ok) return fail(checked.error);
     const db = createAdminClient();
     if (!db) return fail('File storage is not set up on this deployment yet (SUPABASE_SERVICE_ROLE_KEY is missing).');
 
-    const outcome = await pollGeneration(input.id);
+    const outcome = await pollGeneration(clipId);
     if (outcome.state === 'running') return fail('The clip is not finished yet. Try again in a moment.');
     if (outcome.state === 'failed') return fail(outcome.message);
     const bytes = await downloadVideo(outcome.url);
