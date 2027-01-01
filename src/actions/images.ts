@@ -8,7 +8,9 @@ import { generateImageChain } from '@/lib/images/chain';
 import { callLlm, aiReady } from '@/lib/server/ai';
 import { cleanImproved, isStyleId, styledPrompt } from '@/lib/images/styles';
 import { ASPECTS, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN, type Aspect, type ImageResult, type Quality } from '@/lib/images/openai';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
+import { aiBudgetBlock } from '@/lib/server/ai-budget';
+import { explainAiError } from '@/lib/agent/ai-errors';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/lib/types';
 import { checkAllowance } from '@/lib/server/allowance';
@@ -42,11 +44,13 @@ export async function generateImage(formData: FormData): Promise<ActionResult<{ 
 
     const db = createAdminClient();
     if (!db) return fail('File storage is not set up on this deployment yet (SUPABASE_SERVICE_ROLE_KEY is missing).');
-    if (!rateLimit(`image:${profile.id}`, 4, 60_000).allowed) return fail('Too many images in a minute. Wait a moment.');
+    if (!(await sharedRateLimit(`image:${profile.id}`, 4, 60_000)).allowed) return fail('Too many images in a minute. Wait a moment.');
 
     if (!(await underGlobalLimit(db))) return fail(GLOBAL_LIMIT_MESSAGE);
     const gate = await checkAllowance(db, profile.id, 'image');
     if (!gate.allowed) return fail(gate.message);
+    const blocked = await aiBudgetBlock();
+    if (blocked) return fail(explainAiError(blocked)!);
     // Reserve one unit of today's allowance atomically before calling the provider.
     const day = new Date().toISOString().slice(0, 10);
     const bumped = await db.rpc('bump_api_usage', { p_creator: profile.id, p_provider: 'image', p_bucket: 'generate', p_day: day, p_units: 1 });
@@ -97,7 +101,7 @@ export async function improveImagePrompt(formData: FormData): Promise<ActionResu
     if (prompt.length < 3) return fail('Write a few words about the image first.');
     if (prompt.length > 600) return fail('Keep the starting description under 600 characters.');
     if (!aiReady()) return fail('The description helper is not switched on for this site yet.');
-    if (!rateLimit(`image-improve:${profile.id}`, 6, 60_000).allowed) return fail('Too many requests in a minute. Wait a moment.');
+    if (!(await sharedRateLimit(`image-improve:${profile.id}`, 6, 60_000)).allowed) return fail('Too many requests in a minute. Wait a moment.');
     const db = createAdminClient();
     if (db) {
       const day = new Date().toISOString().slice(0, 10);

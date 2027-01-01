@@ -8,7 +8,9 @@ import { planStoryboard } from '@/lib/storyboard/generate';
 import { sceneImageDailyLimit } from '@/lib/storyboard/limits';
 import { STORYBOARD, SHAPES, isShape, isStyle, picturePrompt, type PlannedStoryboard } from '@/lib/storyboard/plan';
 import { callLlm } from '@/lib/server/ai';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
+import { aiBudgetBlock } from '@/lib/server/ai-budget';
+import { explainAiError } from '@/lib/agent/ai-errors';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/lib/types';
 import { checkAllowance } from '@/lib/server/allowance';
@@ -23,7 +25,7 @@ export async function planVideo(formData: FormData): Promise<ActionResult<Planne
     if (topic.length > STORYBOARD.topicMax) return fail(`Keep the topic under ${STORYBOARD.topicMax} characters.`, { topic: `Keep it under ${STORYBOARD.topicMax} characters.` });
     if (!isShape(shape)) return fail('Choose a video shape.', { shape: 'Choose a video shape.' });
     if (!Number.isInteger(count) || count < STORYBOARD.minScenes || count > STORYBOARD.maxScenes) return fail(`Choose ${STORYBOARD.minScenes} to ${STORYBOARD.maxScenes} scenes.`, { scenes: `Choose ${STORYBOARD.minScenes} to ${STORYBOARD.maxScenes}.` });
-    if (!rateLimit(`video-plan:${profile.id}`, 8, 10 * 60_000).allowed) return fail('Too many storyboards in a short time. Wait a few minutes.');
+    if (!(await sharedRateLimit(`video-plan:${profile.id}`, 8, 10 * 60_000)).allowed) return fail('Too many storyboards in a short time. Wait a few minutes.');
 
     const res = await planStoryboard(callLlm, profile, { topic, shape, scenes: count });
     if (!res.ok) return fail(res.message);
@@ -49,12 +51,14 @@ export async function makeScenePicture(formData: FormData): Promise<ActionResult
 
     const db = createAdminClient();
     if (!db) return fail('Picture limits are not set up on this deployment yet (SUPABASE_SERVICE_ROLE_KEY is missing).');
-    if (!rateLimit(`video-pic:${profile.id}`, 6, 60_000).allowed) return fail('Too many pictures in a minute. Wait a moment.');
+    if (!(await sharedRateLimit(`video-pic:${profile.id}`, 6, 60_000)).allowed) return fail('Too many pictures in a minute. Wait a moment.');
 
     if (!(await underGlobalLimit(db))) return fail(GLOBAL_LIMIT_MESSAGE);
     const day = new Date().toISOString().slice(0, 10);
     const gate = await checkAllowance(db, profile.id, 'scene_picture');
     if (!gate.allowed) return fail(gate.message);
+    const blocked = await aiBudgetBlock();
+    if (blocked) return fail(explainAiError(blocked)!);
     const bumped = await db.rpc('bump_api_usage', { p_creator: profile.id, p_provider: 'image', p_bucket: 'storyboard', p_day: day, p_units: 1 });
     if (bumped.error) return dbFail('makeScenePicture.quota', bumped.error);
     if (Number(bumped.data ?? 0) > sceneImageDailyLimit()) return fail(`You have used today's ${sceneImageDailyLimit()} scene pictures. The allowance resets at midnight UTC.`);

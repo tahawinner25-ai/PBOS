@@ -4,7 +4,7 @@ import { callLlm } from '@/lib/server/ai';
 import { persistRun } from '@/lib/server/agent-store';
 import { loadAgentData } from '@/lib/server/data';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { rules } from '@/lib/validation';
 
 // Cookie-authenticated and personalised: never statically cached. The LLM call needs the Node runtime.
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     creatorId = parsed.value;
   }
 
-  const burst = rateLimit(`daily:${creatorId}`, 1, MIN_INTERVAL_MS);
+  const burst = await sharedRateLimit(`daily:${creatorId}`, 1, MIN_INTERVAL_MS);
   if (!burst.allowed) {
     return json(
       { error: `The loop just ran. Wait ${burst.retryAfterSec}s before refreshing.`, retry_after_seconds: burst.retryAfterSec },
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       { 'Retry-After': String(burst.retryAfterSec) },
     );
   }
-  const hourly = rateLimit(`daily-hour:${creatorId}`, 20, 3_600_000);
+  const hourly = await sharedRateLimit(`daily-hour:${creatorId}`, 20, 3_600_000);
   if (!hourly.allowed) {
     return json({ error: 'Hourly limit reached for the daily loop. Try again later.', retry_after_seconds: hourly.retryAfterSec }, 429, {
       'Retry-After': String(hourly.retryAfterSec),
