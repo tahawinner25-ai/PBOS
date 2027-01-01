@@ -1,4 +1,5 @@
 import 'server-only';
+import { loadPreferences } from '@/lib/server/agent-preferences';
 import { computeInsights } from '@/lib/agent/insights';
 import { verifyRecord } from '@/lib/agent/verify';
 import { createAd, createDealFor, createDraftJob, createIdeaFor, createImageFor, createInvoiceFor, createPostFor, planClipFor, planEditFor, queueStudioOrderFor, renderEditFor, planVideoFor, saveIdeaScript, saveIdeaVariants } from './agent-create';
@@ -223,6 +224,30 @@ export function buildRuntimeTools(env: ToolEnv): RuntimeTool[] {
     update_idea: refuse,
     update_deal: refuse,
     remember: refuse,
+    update_profile: refuse,
+    update_agent_settings: refuse,
+    add_task: refuse,
+    set_task: refuse,
+    set_background_goal: refuse,
+    cancel_post: refuse,
+    get_settings: async () => {
+      const [prefs, tasks, goal, posts] = await Promise.all([
+        loadPreferences(supabase, profile.id),
+        supabase.from('agent_tasks').select('id, instruction, repeat, status, run_hour').eq('creator_id', profile.id).order('created_at', { ascending: false }).limit(15),
+        supabase.from('agent_autopilot').select('goal, level, paused').eq('creator_id', profile.id).maybeSingle(),
+        supabase.from('publish_jobs').select('id, platform, status, scheduled_for').eq('creator_id', profile.id).in('status', ['draft', 'scheduled', 'failed']).limit(15),
+      ]);
+      if (tasks.error || goal.error || posts.error) return bad(DB_ERROR);
+      const goals = (profile.goals ?? {}) as { primary?: string; secondary?: string };
+      return {
+        ok: true,
+        text: JSON.stringify({
+          profile: { name: profile.name, niche: profile.niche, positioning: profile.positioning, voice: profile.voice, main_goal: goals.primary, next_goal: goals.secondary, audience_notes: profile.audience_notes },
+          agent_settings: { name: prefs.name, tone: prefs.tone, length: prefs.length, language: prefs.language, initiative: prefs.initiative },
+          tasks: tasks.data, background: goal.data, posts: posts.data,
+        }),
+      };
+    },
   };
 
   /**

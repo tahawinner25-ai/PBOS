@@ -11,28 +11,23 @@ export type NavGroup = { label: string; items: NavItem[]; collapsed?: boolean };
 
 export const APP_NAV: NavGroup[] = [
   {
-    label: 'Home',
+    label: 'Main',
     items: [
       { href: '/agent', label: 'Home', icon: 'agent' },
-      { href: '/dashboard', label: 'Today', icon: 'dashboard' },
-      { href: '/ideas', label: 'Ideation', icon: 'ideas' },
+      { href: '/ideas', label: 'Ideas', icon: 'ideas' },
+      { href: '/studio', label: 'Studio', icon: 'studio' },
       { href: '/publish', label: 'Posting', icon: 'publish' },
       { href: '/analytics', label: 'Analytics', icon: 'analytics' },
     ],
   },
   {
-    label: 'More tools',
+    label: 'More',
     collapsed: true,
     items: [
-      { href: '/library', label: 'AI images', icon: 'images' },
+      { href: '/dashboard', label: 'Today', icon: 'dashboard' },
       { href: '/video', label: 'Video', icon: 'video' },
-      { href: '/studio', label: 'Studio', icon: 'studio' },
+      { href: '/library', label: 'AI images', icon: 'images' },
       { href: '/ads', label: 'Ad drafts', icon: 'ads' },
-    ],
-  },
-  {
-    label: 'Account',
-    items: [
       { href: '/agent/automations', label: 'Automations', icon: 'automations' },
       { href: '/agent/settings', label: 'Agent settings', icon: 'persona' },
       { href: '/connections', label: 'Connections', icon: 'connections' },

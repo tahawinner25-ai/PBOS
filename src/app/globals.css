@@ -658,3 +658,10 @@ html[data-motion='reduce'] .msg-in, html[data-motion='reduce'] .typing-dots > i 
 .typing-dots { display: inline-flex; align-items: center; gap: 3px; }
 .typing-dots > i { width: 5px; height: 5px; border-radius: 9999px; background: currentColor; opacity: 0.7; }
 @keyframes typing-dot { 0%, 60%, 100% { translate: 0 0; opacity: 0.35; } 30% { translate: 0 -3px; opacity: 1; } }
+
+/* Touch screens: 16px text stops iPhones zooming into a field, and controls get a 44px target. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  select { font-size: 16px !important; }
+}

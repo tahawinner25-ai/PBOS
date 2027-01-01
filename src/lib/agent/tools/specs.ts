@@ -5,6 +5,9 @@ import { BODY_MAX, BODY_MIN, SUBJECT_MAX, SUBJECT_MIN, isEmailAddress } from '..
 import { DESTINATIONS } from '../../publish-form';
 import { ASPECTS, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN } from '../../images/openai';
 import { parse, rules } from '../../validation';
+import { cleanGoal } from '../autopilot';
+import { INITIATIVE, LANGUAGES, LENGTHS, NAME_MAX, TONES } from '../preferences';
+import { REPEATS, TASK_MAX, TASK_MIN, cleanHour, cleanInstruction, isRepeat, type Repeat } from '../tasks';
 import { CLIP_PLAN_KEYS, EDIT_PLAN_KEYS, VIDEO_PLAN_KEYS, cleanClipPlan, cleanEditPlan, cleanVideoPlan, type ClipPlan, type EditPlan, type VideoPlan } from '../handoff';
 import { MOTIONS, STORYBOARD, STYLES } from '../../storyboard/plan';
 import { COLORS, LIMITS as EDIT_LIMITS, POSITIONS, SIZES } from '../../studio/edl';
@@ -37,7 +40,7 @@ export type ToolName =
   | 'get_overview' | 'list_records' | 'get_record' | 'get_connections' | 'get_usage' | 'get_insights' | 'web_search' | 'search_youtube' | 'search_emails'
   | 'create_idea' | 'write_script' | 'add_hook_variants' | 'create_publish_draft' | 'generate_image' | 'draft_ad' | 'write_draft' | 'log_post'
   | 'plan_video' | 'plan_edit' | 'plan_clip' | 'queue_studio_order' | 'add_deal' | 'add_invoice'
-  | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit' | 'search_records' | 'remember';
+  | 'issue_stripe_invoice' | 'move_deal' | 'set_invoice_status' | 'set_idea_status' | 'schedule_idea' | 'log_metrics' | 'send_email' | 'publish_post' | 'update_idea' | 'update_deal' | 'render_edit' | 'get_settings' | 'update_profile' | 'update_agent_settings' | 'add_task' | 'set_task' | 'set_background_goal' | 'cancel_post' | 'search_records' | 'remember';
 
 /** What a tool's validation may consult. `allowedNumbers` grows as the run reads more data. */
 export type ToolCtx = {
@@ -825,6 +828,114 @@ const searchEmails: ToolSpec<SearchEmailsArgs> = {
   summary: (a) => `Searched your email: “${short(a.query, 70)}”`,
 };
 
+/* ── control of the app itself: every one of these is a card the creator allows ─────────── */
+
+const getSettings: ToolSpec<Record<string, never>> = {
+  name: 'get_settings', tier: 'read', href: '/settings',
+  description: 'Read the creator’s profile, your own settings (name, tone, reply length, language), their background tasks with ids, the background goal, and scheduled or draft posts with ids. Call this before changing any of them.',
+  input: { type: 'object', properties: {}, additionalProperties: false },
+  parse: (raw) => withSchema(raw ?? {}, [], () => good({} as Record<string, never>)),
+  summary: () => 'Read your settings and schedule',
+};
+
+export const PROFILE_FIELDS = { name: 80, niche: 120, positioning: 200, voice: 120, goal_primary: 200, goal_secondary: 200, audience_notes: 1000 } as const;
+const PROFILE_LABEL: Record<keyof typeof PROFILE_FIELDS, string> = { name: 'name', niche: 'niche', positioning: 'positioning', voice: 'voice', goal_primary: 'main goal', goal_secondary: 'next goal', audience_notes: 'audience notes' };
+export type UpdateProfileArgs = Partial<Record<keyof typeof PROFILE_FIELDS, string>>;
+const updateProfile: ToolSpec<UpdateProfileArgs> = {
+  name: 'update_profile', tier: 'change', href: '/settings',
+  description: 'Change the creator’s profile (the fields you give; the others stay). Needs approval.',
+  input: { type: 'object', properties: Object.fromEntries(Object.entries(PROFILE_FIELDS).map(([k, max]) => [k, { type: 'string', description: `up to ${max} characters` }])), additionalProperties: false },
+  parse: (raw) => withSchema(raw, Object.keys(PROFILE_FIELDS), (o) => {
+    const out: UpdateProfileArgs = {};
+    for (const key of Object.keys(PROFILE_FIELDS) as Array<keyof typeof PROFILE_FIELDS>) {
+      if (isBlankValue(o[key])) continue;
+      const v = text(1, PROFILE_FIELDS[key])(o[key], key);
+      if (!v.ok) return err(v.error);
+      out[key] = v.value;
+    }
+    return Object.keys(out).length ? good(out) : err('Give at least one profile field to change.');
+  }),
+  summary: (a) => `Change your profile: ${Object.entries(a).map(([k, v]) => `${PROFILE_LABEL[k as keyof typeof PROFILE_FIELDS]} → “${short(String(v), 120)}”`).join('; ')}`,
+};
+
+const AGENT_CHOICES = { tone: Object.keys(TONES), length: Object.keys(LENGTHS), language: Object.keys(LANGUAGES), initiative: Object.keys(INITIATIVE) } as const;
+export type UpdateAgentSettingsArgs = { name?: string; tone?: string; length?: string; language?: string; initiative?: string };
+const updateAgentSettings: ToolSpec<UpdateAgentSettingsArgs> = {
+  name: 'update_agent_settings', tier: 'change', href: '/agent/settings',
+  description: 'Change how you sound: your name, tone, reply length, language, or whether you suggest next steps. Needs approval.',
+  input: { type: 'object', properties: { name: { type: 'string' }, ...Object.fromEntries(Object.entries(AGENT_CHOICES).map(([k, v]) => [k, { type: 'string', enum: [...v] }])) }, additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['name', ...Object.keys(AGENT_CHOICES)], (o) => {
+    const out: UpdateAgentSettingsArgs = {};
+    if (!isBlankValue(o.name)) {
+      const v = text(1, NAME_MAX)(o.name, 'name');
+      if (!v.ok) return err(v.error);
+      out.name = v.value;
+    }
+    for (const [key, options] of Object.entries(AGENT_CHOICES) as Array<[keyof typeof AGENT_CHOICES, string[]]>) {
+      if (isBlankValue(o[key])) continue;
+      if (!options.includes(o[key] as string)) return err(`${key} must be one of: ${options.join(', ')}.`);
+      out[key] = o[key] as string;
+    }
+    return Object.keys(out).length ? good(out) : err('Give at least one setting to change.');
+  }),
+  summary: (a) => `Change the agent’s settings: ${Object.entries(a).map(([k, v]) => `${k} → ${v}`).join(', ')}`,
+};
+
+export type AddTaskArgs = { instruction: string; repeat: Repeat; hour: number | null };
+const addTask: ToolSpec<AddTaskArgs> = {
+  name: 'add_task', tier: 'change', href: '/agent/automations',
+  description: 'Give yourself a background task: once, daily or weekly, optionally at an hour (0 to 23, UTC). Needs approval. Repeating or timed tasks need a paid plan.',
+  input: { type: 'object', properties: { instruction: { type: 'string', description: `${TASK_MIN} to ${TASK_MAX} characters` }, repeat: { type: 'string', enum: [...REPEATS] }, hour: { type: 'integer', minimum: 0, maximum: 23 } }, required: ['instruction', 'repeat'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['instruction', 'repeat', 'hour'], (o) => {
+    const i = text(TASK_MIN, TASK_MAX)(o.instruction, 'instruction');
+    if (!i.ok) return err(i.error);
+    if (!isRepeat(o.repeat)) return err('repeat must be once, daily or weekly.');
+    const hour = isBlankValue(o.hour) ? null : cleanHour(o.hour);
+    if (!isBlankValue(o.hour) && hour === null) return err('hour must be a whole number from 0 to 23.');
+    return good({ instruction: cleanInstruction(i.value), repeat: o.repeat, hour });
+  }),
+  summary: (a) => `Add a ${a.repeat} background task${a.hour === null ? '' : ` at ${a.hour}:00 UTC`}: “${short(a.instruction, 200)}”`,
+};
+
+export type SetTaskArgs = { task_id: string; active: boolean };
+const setTask: ToolSpec<SetTaskArgs> = {
+  name: 'set_task', tier: 'change', href: '/agent/automations',
+  description: 'Pause or resume one background task (id from get_settings). Needs approval.',
+  input: { type: 'object', properties: { task_id: { type: 'string' }, active: { type: 'boolean' } }, required: ['task_id', 'active'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['task_id', 'active'], (o) => {
+    const id = UUID(o.task_id, 'task_id');
+    if (!id.ok) return err(id.error);
+    return typeof o.active === 'boolean' ? good({ task_id: id.value, active: o.active }) : err('active must be true or false.');
+  }),
+  summary: (a) => (a.active ? 'Resume a background task' : 'Pause a background task'),
+};
+
+export type SetGoalArgs = { goal: string; level: 'off' | 'prepare' };
+const setBackgroundGoal: ToolSpec<SetGoalArgs> = {
+  name: 'set_background_goal', tier: 'change', href: '/agent/automations',
+  description: 'Set the goal you work toward in the background and whether that is on (prepare) or off. Background work only prepares; it never posts. Needs approval.',
+  input: { type: 'object', properties: { goal: { type: 'string' }, level: { type: 'string', enum: ['off', 'prepare'] } }, required: ['level'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['goal', 'level'], (o) => {
+    if (o.level !== 'off' && o.level !== 'prepare') return err('level must be off or prepare.');
+    const goal = isBlankValue(o.goal) ? '' : cleanGoal(String(o.goal));
+    if (o.level === 'prepare' && goal.length < 10) return err('Write the goal (at least a sentence) to turn background work on.');
+    return good({ goal, level: o.level });
+  }),
+  summary: (a) => (a.level === 'off' ? 'Turn background work off' : `Turn background work on, goal: “${short(a.goal, 200)}”`),
+};
+
+export type CancelPostArgs = { job_id: string };
+const cancelPost: ToolSpec<CancelPostArgs> = {
+  name: 'cancel_post', tier: 'change', href: '/publish',
+  description: 'Cancel a draft or scheduled post before it goes out (id from get_settings or list_records publish_jobs). Needs approval.',
+  input: { type: 'object', properties: { job_id: { type: 'string' } }, required: ['job_id'], additionalProperties: false },
+  parse: (raw) => withSchema(raw, ['job_id'], (o) => {
+    const id = UUID(o.job_id, 'job_id');
+    return id.ok ? good({ job_id: id.value }) : err(id.error);
+  }),
+  summary: () => 'Cancel a post so it does not go out',
+};
+
 /** Deals and revenue were removed from the product, so these are never offered to the model or to connected apps. */
 const RETIRED: ReadonlySet<string> = new Set(['add_deal', 'add_invoice', 'move_deal', 'set_invoice_status', 'update_deal', 'issue_stripe_invoice']);
 
@@ -833,6 +944,7 @@ export const TOOLS: ReadonlyArray<ToolSpec<any>> = [
   createIdea, writeScript, addHookVariants, createPublishDraft, generateImage, renderEdit, draftAd, writeDraft, logPost,
   planVideo, planEdit, planClip, queueStudioOrder, addDeal, addInvoice,
   moveDeal, setInvoiceStatus, setIdeaStatus, scheduleIdea, logMetrics, sendEmail, publishPost, updateIdea, updateDeal, searchRecords, remember,
+  getSettings, updateProfile, updateAgentSettings, addTask, setTask, setBackgroundGoal, cancelPost,
 ];
 
 /** What the model and connected apps are actually given. */

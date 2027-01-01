@@ -72,21 +72,22 @@ export default async function AgentHomePage({ searchParams }: { searchParams: Pr
         <Link href="/agent/settings" className="text-sm underline underline-offset-4">Agent settings</Link>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="mx-auto max-w-3xl space-y-4">
         <AgentWorkspace owner={profile.id} aiReady={aiReady()} initialFeed={feed} initialAsk={ask} opening={opening} prefs={prefs} />
 
-        <aside aria-label="Agent activity" className="space-y-3">
-          <Panel title="Waiting for you" count={waiting.length} open={waiting.length > 0}>
-            {waiting.length === 0 ? <p className="text-muted-foreground">Nothing needs your approval.</p> : (
-              <>
-                <ul className="space-y-2">{waiting.slice(0, 5).map((x) => <li key={x.id}>{x.summary}</li>)}</ul>
-                <p className="text-xs text-muted-foreground">Allow or deny each one in the chat.</p>
-              </>
-            )}
-          </Panel>
-          <Panel title="Scheduled work" count={tasks.length} open>
-            {tasks.length === 0 ? <p className="text-muted-foreground">Nothing is scheduled.</p> : (
-              <ul className="space-y-2">
+        {/* One folded panel keeps the screen about the chat; it opens itself only when something needs you. */}
+        <Panel title="Your agent’s work" count={waiting.length} open={waiting.length > 0}>
+          {waiting.length > 0 ? (
+            <section>
+              <h2 className="font-medium">Waiting for you</h2>
+              <ul className="mt-1 space-y-2">{waiting.slice(0, 5).map((x) => <li key={x.id}>{x.summary}</li>)}</ul>
+              <p className="text-xs text-muted-foreground">Allow or deny each one in the chat.</p>
+            </section>
+          ) : null}
+          <section>
+            <h2 className="font-medium">Scheduled</h2>
+            {tasks.length === 0 ? <p className="text-muted-foreground">Nothing is scheduled. Ask the agent to do something every day or week.</p> : (
+              <ul className="mt-1 space-y-2">
                 {tasks.map((t) => (
                   <li key={t.id}>
                     <p>{truncate(t.instruction, 90)}</p>
@@ -96,15 +97,15 @@ export default async function AgentHomePage({ searchParams }: { searchParams: Pr
               </ul>
             )}
             {beatState.state === 'ok' ? null : <p role="status" className="text-xs text-destructive">{beatState.text}</p>}
-            <Link href="/agent/automations" className="block underline underline-offset-4">Set up background work</Link>
-          </Panel>
-          <Panel title="Recent activity">
-            {recent.length === 0 ? <p className="text-muted-foreground">Nothing yet.</p> : <ul className="space-y-2">{recent.map((x) => <li key={x.id}>{x.summary}</li>)}</ul>}
-          </Panel>
-          <Panel title="Today">
-            <Link href="/dashboard" className="underline underline-offset-4">See what needs you today</Link>
-          </Panel>
-        </aside>
+          </section>
+          {recent.length > 0 ? (
+            <section>
+              <h2 className="font-medium">Recent</h2>
+              <ul className="mt-1 space-y-2">{recent.map((x) => <li key={x.id}>{x.summary}</li>)}</ul>
+            </section>
+          ) : null}
+          <p className="flex gap-4"><Link href="/agent/automations" className="underline underline-offset-4">Background work</Link><Link href="/dashboard" className="underline underline-offset-4">Today</Link></p>
+        </Panel>
       </div>
     </>
   );

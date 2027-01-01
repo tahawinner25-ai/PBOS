@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { siteUrl } from '@/lib/env';
 import { json, clientIp, readJsonObject, sameOrigin } from '@/lib/server/http';
 import { mailer, sendMail } from '@/lib/server/mailer';
+import { captureServer } from '@/lib/server/analytics';
 import { sharedRateLimit } from '@/lib/server/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { confirmedOnly, standing } from '@/lib/server/waitlist-standing';
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
 
   const config = mailer();
   const fresh = (added?.[0] as Row | undefined) ?? null;
+  // The one action that matters most. Only a hash of the row id is sent: no email, no name.
+  if (fresh) after(() => captureServer('waitlist_joined', fresh.id));
   if (config) {
     after(async () => {
       const row = fresh ?? ((await admin.from('waitlist').select(COLUMNS).eq('email', email).maybeSingle()).data as Row | null);

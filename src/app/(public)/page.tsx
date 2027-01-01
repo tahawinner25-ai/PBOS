@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: { absolute: 'PBOS: one operating system for one creator' },
   description: SUMMARY,
   alternates: { canonical: '/' },
-  openGraph: { type: 'website', siteName: 'PBOS', title: 'PBOS: one operating system for one creator', description: SUMMARY, url: '/' },
+  openGraph: { images: ['/opengraph-image'], type: 'website', siteName: 'PBOS', title: 'PBOS: one operating system for one creator', description: SUMMARY, url: '/' },
   twitter: { card: 'summary_large_image', title: 'PBOS: one operating system for one creator', description: SUMMARY },
 };
 

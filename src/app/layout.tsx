@@ -10,7 +10,7 @@ const sans = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600'], 
 const serif = Newsreader({ subsets: ['latin'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap', adjustFontFallback: false });
 
 const DESCRIPTION =
-  'PBOS is an operating system for one creator: it scans your ideas, posts, deals and invoices, tells you what needs attention, and drafts the next asset for you to approve.';
+  'PBOS is an operating system for one creator: it reads your ideas and posts, tells you what needs attention, and drafts the next piece of content for you to approve.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: 'PBOS',
   appleWebApp: { capable: true, title: 'PBOS', statusBarStyle: 'black-translucent' },
-  icons: { apple: '/pwa-icon/180' },
+  icons: { icon: '/icon.svg', apple: '/pwa-icon/180' },
   openGraph: {
     type: 'website',
     siteName: 'PBOS',

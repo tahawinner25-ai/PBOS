@@ -5,10 +5,15 @@ import { deleteAdDraft } from '@/actions/ads';
 import { deleteDeal, moveDeal } from '@/actions/deals';
 import { deleteIdea, setIdeaStatus, updateIdea } from '@/actions/ideas';
 import { deletePost } from '@/actions/posts';
-import { approveJob, deleteJob, deleteMedia } from '@/actions/publish';
+import { approveJob, cancelJob, deleteJob, deleteMedia } from '@/actions/publish';
+import { saveAgentPreferences } from '@/actions/agent-preferences';
+import { addAgentTask, setAgentTaskActive } from '@/actions/agent-tasks';
+import { saveAutopilot } from '@/actions/autopilot';
+import { updateProfile } from '@/actions/profile';
+import { loadPreferences } from '@/lib/server/agent-preferences';
 import { deleteInvoice, setInvoiceStatus } from '@/actions/revenue';
 import type { ActionRow } from '@/lib/agent/activity';
-import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, RememberArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type IssueInvoiceArgs } from '@/lib/agent/tools/specs';
+import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, RememberArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type IssueInvoiceArgs, type UpdateProfileArgs, type UpdateAgentSettingsArgs, type AddTaskArgs, type SetTaskArgs, type SetGoalArgs, type CancelPostArgs } from '@/lib/agent/tools/specs';
 import type { CreatorContext } from '@/lib/auth';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { sendEmailAs } from '@/lib/integrations/gmail';
@@ -46,6 +51,29 @@ export async function applyChange(ctx: CreatorContext, tool: string, args: any):
       const a = args as MoveDealArgs;
       return from(await moveDeal(a.deal_id, a.stage), `Moved to ${a.stage}.`);
     }
+    case 'update_profile': {
+      const a = args as UpdateProfileArgs;
+      const goals = (profile.goals ?? {}) as { primary?: string; secondary?: string };
+      // The form replaces every field, so start from what is there now and overwrite only what was asked.
+      const now = { name: profile.name, niche: profile.niche, positioning: profile.positioning, voice: profile.voice, goal_primary: goals.primary, goal_secondary: goals.secondary, audience_notes: profile.audience_notes };
+      return from(await updateProfile(form({ ...now, ...a })), 'Your profile is updated.');
+    }
+    case 'update_agent_settings': {
+      const a = args as UpdateAgentSettingsArgs;
+      const prefs = { ...(await loadPreferences(supabase, profile.id)), ...a };
+      return from(await saveAgentPreferences(form({ ...prefs, rate: String(prefs.rate), voiceInput: prefs.voiceInput ? 'on' : '', voiceOutput: prefs.voiceOutput ? 'on' : '' })), 'Saved. This applies from your next message.');
+    }
+    case 'add_task': return from(await addAgentTask(args as AddTaskArgs), 'Task added.');
+    case 'set_task': {
+      const a = args as SetTaskArgs;
+      return from(await setAgentTaskActive(a.task_id, a.active), a.active ? 'Task resumed.' : 'Task paused.');
+    }
+    case 'set_background_goal': {
+      const a = args as SetGoalArgs;
+      const current = await supabase.from('agent_autopilot').select('goal').eq('creator_id', profile.id).maybeSingle();
+      return from(await saveAutopilot({ goal: a.goal || (current.data as { goal?: string } | null)?.goal || '', level: a.level, paused: false }), 'Saved.');
+    }
+    case 'cancel_post': return from(await cancelJob((args as CancelPostArgs).job_id), 'Cancelled. Nothing was posted.');
     case 'remember': {
       const a = args as RememberArgs;
       const { count, error } = await supabase.from('agent_memories').select('id', { count: 'exact', head: true }).eq('creator_id', profile.id);
