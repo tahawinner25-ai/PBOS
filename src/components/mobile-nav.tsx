@@ -3,14 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Bot, Film, LayoutDashboard, Menu, Send, X } from 'lucide-react';
+import { Bot, Film, Menu, Send, X } from 'lucide-react';
 import { FeedbackButton } from '@/components/feedback-button';
 import { NavLinks } from '@/components/nav-links';
 import { cn } from '@/lib/utils';
 
 const PRIMARY = [
   { href: '/agent', label: 'Home', Icon: Bot },
-  { href: '/dashboard', label: 'Today', Icon: LayoutDashboard },
   { href: '/studio', label: 'Studio', Icon: Film },
   { href: '/publish', label: 'Posting', Icon: Send },
 ] as const;
@@ -39,7 +38,7 @@ export function MobileNav({ waiting = 0 }: { waiting?: number }) {
         </div>
       ) : null}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <ul className="mx-auto grid max-w-md grid-cols-5">
+        <ul className="mx-auto grid max-w-md grid-cols-4">
           {PRIMARY.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link href={href} aria-current={active(href) ? 'page' : undefined} className={cn('flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem]', active(href) ? 'font-medium text-primary' : 'text-muted-foreground')}>
