@@ -20,6 +20,7 @@ export const PRIVATE_PATHS = [
   '/library',
   '/video',
   '/ads',
+  '/desk',
   '/studio',
   '/sponsors',
   '/connections',
