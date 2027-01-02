@@ -3,7 +3,9 @@ import { checkGenerateRequest } from '@/lib/studio/generate';
 import { openClipId, sealClipId } from '@/lib/server/clip-id';
 import { GLOBAL_LIMIT_MESSAGE, underGlobalLimit } from '@/lib/server/budget';
 import { json, readJsonObject, sameOrigin } from '@/lib/server/http';
-import { rateLimit } from '@/lib/server/rate-limit';
+import { rateLimit, sharedRateLimit } from '@/lib/server/rate-limit';
+import { aiBudgetBlock } from '@/lib/server/ai-budget';
+import { explainAiError } from '@/lib/agent/ai-errors';
 import { generateDailyLimit, generateReady, imageLinkFor, pollGeneration, submitGeneration } from '@/lib/server/studio-generate';
 import { createAdminClient } from '@/lib/supabase/admin';
 
@@ -30,7 +32,7 @@ export async function POST(request: Request) {
   // Starting from a picture sends that picture (not only text) to the provider, so it needs its own agreement.
   if (checked.request.imageAssetId && body.consentImage !== true) return json({ error: 'Confirm that the chosen picture may be sent to the video provider.', code: 'consent_required' }, 400);
 
-  const burst = rateLimit(`studio-gen:${ctx.profile.id}`, 2, 60_000);
+  const burst = await sharedRateLimit(`studio-gen:${ctx.profile.id}`, 2, 60_000);
   if (!burst.allowed) return json({ error: `Too many requests in a minute. Wait ${burst.retryAfterSec}s.` }, 429, { 'Retry-After': String(burst.retryAfterSec) });
 
   const admin = createAdminClient();
@@ -48,6 +50,8 @@ export async function POST(request: Request) {
     if (!link) return json({ error: 'That picture was not found in your library.' }, 400);
     imageUrl = link;
   }
+  const blocked = await aiBudgetBlock();
+  if (blocked) return json({ error: explainAiError(blocked) }, 429);
   const started = await submitGeneration(checked.request, imageUrl);
   if (!started.ok) {
     if (started.code === 'no_credits' || started.code === 'unauthorized') {
