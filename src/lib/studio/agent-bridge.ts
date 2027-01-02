@@ -20,6 +20,8 @@ export const AGENT_ABILITIES: Array<{ id: string; label: string; tools: string[]
   { id: 'image', label: 'Make a picture', tools: ['generate_image'] },
 ];
 
+const HANDOFF_MAX_WORDS = 25;
+
 /** A short list of what the Studio can do on its own, for the Agent's prompt. */
 export function studioAbilitiesForAgent(): string {
   const groups = (Object.keys(TOOL_GROUPS) as ToolGroup[]).map((g) => {
@@ -35,6 +37,8 @@ export function studioAbilitiesForAgent(): string {
  */
 export function detectAgentRequest(text: string): { id: string; ask: string } | null {
   const t = cleanText(text);
+  // Only a short, direct ask is handed over. Long pasted advice that merely mentions hashtags or posting is for the editor's AI.
+  if (t.split(/\s+/).length > HANDOFF_MAX_WORDS) return null;
   if (/\b(captions?|subtitles?)\b/i.test(t) && /\b(from (the )?(speech|audio|voice)|on[- ]screen|burn|auto)\b/i.test(t)) return null; // that is the Studio's speech captions
   if (/\b(hashtags?|post (it|this|the video)|publish|upload (it|this|to)|schedule|when (should|to) (i )?post|best time to post)\b/i.test(t)) {
     if (/\b(hashtags?)\b/i.test(t) && !/\bpost\b/i.test(t)) return { id: 'caption', ask: 'Write a caption and hashtags for the video I just edited.' };
