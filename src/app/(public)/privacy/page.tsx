@@ -128,6 +128,9 @@ export default function PrivacyPage() {
           <h2>Why we use your data (legal bases)</h2>
           <ul>
             <li>To provide the service you asked for, including connecting accounts and publishing what you approve (performance of a contract).</li>
+            <li>
+              <strong>Google Calendar and voice.</strong> If you connect Google Calendar, upcoming event titles and times are sent to the AI provider when you ask the agent about your schedule, and PBOS adds only events you approve. If you use voice, your browser turns speech into text (some browsers send the audio to their maker to do it); PBOS receives only the words.
+            </li>
             <li>To keep the service secure, prevent abuse and apply usage limits (our legitimate interests).</li>
             <li>To run optional analytics on public pages, to email people on the waitlist when accounts open, and to connect your accounts at Google and Meta (your consent, which you can withdraw).</li>
             <li>To meet legal obligations.</li>

@@ -3,7 +3,7 @@
  * Every destination is its own page: nothing is hidden behind an anchor on a long page.
  */
 export type NavIcon =
-  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'agent' | 'connections' | 'settings' | 'billing' | 'automations' | 'persona';
+  | 'dashboard' | 'ideas' | 'images' | 'video' | 'studio' | 'ads' | 'publish' | 'analytics' | 'agent' | 'connections' | 'settings' | 'billing' | 'automations' | 'persona' | 'sponsors';
 
 export type NavItem = { href: string; label: string; icon: NavIcon };
 /** `collapsed` groups stay folded in the sidebar until opened or until you are on one of their pages. */
@@ -17,6 +17,7 @@ export const APP_NAV: NavGroup[] = [
       { href: '/ideas', label: 'Ideas', icon: 'ideas' },
       { href: '/studio', label: 'Studio', icon: 'studio' },
       { href: '/publish', label: 'Posting', icon: 'publish' },
+      { href: '/sponsors', label: 'Sponsors', icon: 'sponsors' },
       { href: '/analytics', label: 'Analytics', icon: 'analytics' },
     ],
   },

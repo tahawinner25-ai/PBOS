@@ -27,6 +27,7 @@ export function platformsConfigured(): Record<ConnectionPlatform, boolean> {
   return {
     youtube: google,
     gmail: google, // the same Google app serves YouTube and Gmail
+    calendar: google,
     instagram: false, // Instagram is switched off in the product; the dormant backend cannot be started
   };
 }
@@ -66,6 +67,7 @@ export function loadIntegrations(): IntegrationSetup {
     events: new SupabaseEventSink(db),
     google,
     gmail: google ? { ...google, redirectUri: callbackUrl('gmail') } : null,
+    calendar: google ? { ...google, redirectUri: callbackUrl('calendar') } : null,
     meta,
     quotaConfig: quotaConfigFromEnv(process.env),
   };

@@ -42,8 +42,8 @@ async function markNeedsReauth(c: Common, platform: ConnectionPlatform, reason: 
   throw new ReauthRequiredError(platform, reason);
 }
 
-/** Shared by YouTube and Gmail: both are Google grants with a one-hour access token and a long-lived refresh token. */
-async function getGoogleToken(args: Common & { google: GoogleClient; platform: 'youtube' | 'gmail'; label: string }): Promise<{ token: string; conn: ConnectionSecrets }> {
+/** Shared by YouTube, Gmail and Calendar: both are Google grants with a one-hour access token and a long-lived refresh token. */
+async function getGoogleToken(args: Common & { google: GoogleClient; platform: 'youtube' | 'gmail' | 'calendar'; label: string }): Promise<{ token: string; conn: ConnectionSecrets }> {
   const { platform, label } = args;
   const conn = await args.conns.get(args.creatorId, platform);
   if (!conn) throw new NotConnectedError(label);
@@ -73,6 +73,7 @@ async function getGoogleToken(args: Common & { google: GoogleClient; platform: '
 
 export const getYouTubeToken = (args: Common & { google: GoogleClient }) => getGoogleToken({ ...args, platform: 'youtube', label: 'YouTube' });
 export const getGmailToken = (args: Common & { google: GoogleClient }) => getGoogleToken({ ...args, platform: 'gmail', label: 'Gmail' });
+export const getCalendarToken = (args: Common & { google: GoogleClient }) => getGoogleToken({ ...args, platform: 'calendar', label: 'Google Calendar' });
 
 export type InstagramCreds = { pageToken: string; igUserId: string; conn: ConnectionSecrets; ctx: MetaCtx };
 

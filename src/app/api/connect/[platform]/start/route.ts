@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCreatorContext } from '@/lib/auth';
-import { buildGoogleAuthUrl, GMAIL_SCOPES, YOUTUBE_SCOPES } from '@/lib/integrations/google';
+import { buildGoogleAuthUrl, CALENDAR_SCOPES, GMAIL_SCOPES, YOUTUBE_SCOPES } from '@/lib/integrations/google';
 import { buildMetaAuthUrl } from '@/lib/integrations/meta';
 import { createOAuthState, OAUTH_COOKIE } from '@/lib/integrations/oauth-state';
 import { loadIntegrations } from '@/lib/integrations/config';
@@ -40,6 +40,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ plat
     if (!env.gmail) return back(request, 'gmail_not_configured');
     // Exactly the Gmail scopes: `includeGranted: false` so this token never carries YouTube access, and vice versa.
     target = buildGoogleAuthUrl({ client: env.gmail, scopes: GMAIL_SCOPES, state: created.state, codeChallenge: created.codeChallenge, includeGranted: false });
+  } else if (platform === 'calendar') {
+    if (!env.calendar) return back(request, 'calendar_not_configured');
+    target = buildGoogleAuthUrl({ client: env.calendar, scopes: CALENDAR_SCOPES, state: created.state, codeChallenge: created.codeChallenge, includeGranted: false });
   } else {
     if (!env.meta) return back(request, 'instagram_not_configured');
     target = buildMetaAuthUrl({ app: env.meta, state: created.state });

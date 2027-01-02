@@ -121,6 +121,8 @@ export type Env = {
   google: GoogleClient | null;
   /** The same Google app, with the Gmail redirect URI. Optional so older callers and tests need not set it. */
   gmail?: GoogleClient | null;
+  /** The same again, with the Calendar redirect URI. */
+  calendar?: GoogleClient | null;
   meta: MetaApp | null;
   quotaConfig: QuotaConfig;
 };

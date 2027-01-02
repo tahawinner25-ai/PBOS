@@ -43,7 +43,7 @@ const nextConfig = {
   },
   // Deals and revenue were removed; old links and bookmarks land on the dashboard.
   async redirects() {
-    return ['/deals', '/revenue', '/demo/workspace/deals', '/demo/workspace/revenue'].map((source) => ({ source, destination: source.startsWith('/demo') ? '/demo/workspace' : '/dashboard', permanent: false }));
+    return ['/deals', '/revenue', '/demo/workspace/deals', '/demo/workspace/revenue'].map((source) => ({ source, destination: source.startsWith('/demo') ? '/demo/workspace' : source === '/deals' ? '/sponsors' : '/dashboard', permanent: false }));
   },
   async headers() {
     return [

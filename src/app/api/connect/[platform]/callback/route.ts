@@ -3,7 +3,7 @@ import { getCreatorContext } from '@/lib/auth';
 import { syncCreator } from '@/lib/integrations/analytics-sync';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { IntegrationError } from '@/lib/integrations/errors';
-import { exchangeGoogleCode, getGoogleUser, GMAIL_SEND_SCOPE, missingScopes, revokeGoogleToken, YOUTUBE_SCOPES } from '@/lib/integrations/google';
+import { CALENDAR_SCOPE, exchangeGoogleCode, getGoogleUser, GMAIL_SEND_SCOPE, missingScopes, revokeGoogleToken, YOUTUBE_SCOPES } from '@/lib/integrations/google';
 import {
   exchangeForLongLived, exchangeMetaCode, getGrantedPermissions, getMetaUser, listInstagramCandidates, revokeMetaPermissions, META_SCOPES, type MetaCtx,
 } from '@/lib/integrations/meta';
@@ -106,6 +106,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       });
       await env.events.record(creatorId, 'gmail', 'connected', {});
       return finish(request, 'connected=gmail');
+    }
+
+    if (platform === 'calendar') {
+      if (!env.calendar) return finish(request, 'error=calendar_not_configured');
+      const tokens = await exchangeGoogleCode(env.deps, env.calendar, code, verified.codeVerifier);
+      if (missingScopes(tokens.scopes, [CALENDAR_SCOPE]).length > 0) {
+        await revokeGoogleToken(env.deps, tokens.refreshToken ?? tokens.accessToken).catch(() => undefined);
+        return finish(request, 'error=calendar_scopes');
+      }
+      const user = await getGoogleUser(env.deps, tokens.accessToken);
+      await saveConnection(db, ring, {
+        creatorId, platform, externalAccountId: user.sub, displayName: user.name ?? user.email, username: user.email, avatarUrl: user.picture,
+        scopes: tokens.scopes, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, accessTokenExpiresAt: tokens.expiresAt, meta: { email: user.email },
+      });
+      await env.events.record(creatorId, 'calendar', 'connected', {});
+      return finish(request, 'connected=calendar');
     }
 
     if (!env.meta) return finish(request, 'error=instagram_not_configured');

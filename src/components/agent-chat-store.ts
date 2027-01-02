@@ -107,6 +107,13 @@ export async function sendMessage(raw: string): Promise<void> {
   }
 }
 
+/** The creator's own "approved" in the chat: recorded as their message, like any other. */
+export function addUserMessage(text: string) {
+  const next: StoredMessage = { id: `u-${Date.now()}-${state.messages.length}`, role: 'user', text, itemIds: [] };
+  set({ draft: '', messages: [...state.messages, next].slice(-CHAT_LIMITS.messages) });
+  save();
+}
+
 export function clearChat() {
   if (!state.owner) return;
   try { window.localStorage.removeItem(chatKey(state.owner)); } catch { /* ignore */ }

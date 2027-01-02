@@ -32,6 +32,7 @@ export const STUDIO_TOOLS: StudioTool[] = [
   { id: 'reel', group: 'build', label: 'Fast 15s reel', description: 'A quick, energetic cut.', prompt: 'Fast 15s reel', needsAi: false, needsClips: false },
   { id: 'film', group: 'build', label: 'Calm cinematic film', description: 'Slower pacing for a calmer feel.', prompt: 'Calm cinematic film', needsAi: false, needsClips: false },
   { id: 'free_edit', group: 'build', label: 'Describe an edit', description: 'Type any edit in your own words; the AI planner proposes it.', prompt: '', needsAi: true, needsClips: true },
+  { id: 'short', group: 'build', label: 'Make it a Short', description: 'Vertical, vivid colour, a slow push-in and fades, as one plan.', prompt: 'Make it a Short', needsAi: false, needsClips: true },
   { id: 'target_length', group: 'cut', label: 'Shorten to 30 seconds', description: 'Drops and trims clips from the end to fit a length.', prompt: 'Make it 30 seconds', needsAi: false, needsClips: true },
   { id: 'silences', group: 'cut', label: 'Remove silences', description: 'Cuts pauses longer than 0.8 seconds.', prompt: 'Remove silences', needsAi: false, needsClips: true },
   { id: 'fillers', group: 'cut', label: 'Remove the ums', description: 'Finds ums and uhs with a speech model in your browser.', prompt: 'Remove the ums', needsAi: false, needsClips: true },

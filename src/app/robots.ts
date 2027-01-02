@@ -21,6 +21,7 @@ export const PRIVATE_PATHS = [
   '/video',
   '/ads',
   '/studio',
+  '/sponsors',
   '/connections',
   '/billing',
   '/demo/workspace',
