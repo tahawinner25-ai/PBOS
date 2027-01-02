@@ -648,7 +648,7 @@ html[data-motion='reduce'] main#main > *, html[data-motion='reduce'] main#main d
 
 /* Chat: new messages ease in, and a small pulse shows the agent is working. Still for people who asked for less motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .msg-in { animation: page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .msg-in { animation: page-in 560ms var(--spring) both; }
   .typing-dots > i { animation: typing-dot 1.2s ease-in-out infinite; }
   .typing-dots > i:nth-child(2) { animation-delay: 0.15s; }
   .typing-dots > i:nth-child(3) { animation-delay: 0.3s; }
@@ -667,18 +667,16 @@ html[data-motion='reduce'] .msg-in, html[data-motion='reduce'] .typing-dots > i 
 }
 
 /* ── Motion: soft entrances, press feedback and the voice orb. All of it stops with reduced motion. ── */
-.pressable { transition: transform 160ms cubic-bezier(.2,.8,.2,1), background-color 160ms, border-color 160ms, color 160ms, opacity 160ms; }
+.pressable { transition: transform 420ms var(--spring), background-color 160ms, border-color 160ms, color 160ms, opacity 160ms; }
 .pressable:active:not(:disabled) { transform: scale(.94); }
-@keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.page-in > * { animation: page-in 420ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.page-in > * { animation: page-in 640ms var(--spring) both; }
 .page-in > *:nth-child(2) { animation-delay: 60ms; }
 .page-in > *:nth-child(3) { animation-delay: 120ms; }
 .page-in > *:nth-child(n+4) { animation-delay: 170ms; }
-.lift { transition: transform 200ms cubic-bezier(.2,.8,.2,1), border-color 200ms, box-shadow 200ms; }
+.lift { transition: transform 480ms var(--spring), border-color 200ms, box-shadow 200ms; }
 @media (hover: hover) { .lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -18px hsl(var(--primary) / .55); } }
-.voice-dialog[open] { animation: page-in 260ms cubic-bezier(.2,.8,.2,1); }
-.voice-dialog::backdrop { background: rgb(8 4 18 / .7); backdrop-filter: blur(6px); }
-.voice-orb { position: relative; width: 7rem; height: 7rem; }
+.voice-orb { position: relative; width: 2.5rem; height: 2.5rem; transition: transform 500ms var(--spring); }
 .voice-orb i { position: absolute; inset: 0; border-radius: 9999px; background: radial-gradient(circle at 35% 30%, hsl(var(--primary)), hsl(var(--primary) / .15) 70%); }
 .voice-orb i:nth-child(n+2) { opacity: .35; }
 .voice-orb[data-phase='listening'] i:nth-child(2) { animation: orb 1.6s ease-out infinite; }
@@ -687,11 +685,25 @@ html[data-motion='reduce'] .msg-in, html[data-motion='reduce'] .typing-dots > i 
 .voice-orb[data-phase='speaking'] i:first-child { animation: breathe .55s ease-in-out infinite alternate; }
 @keyframes orb { from { transform: scale(1); opacity: .45; } to { transform: scale(1.55); opacity: 0; } }
 @keyframes breathe { from { transform: scale(.9); } to { transform: scale(1.08); } }
-html[data-motion='reduce'] .page-in > *, html[data-motion='reduce'] .voice-orb i, html[data-motion='reduce'] .voice-dialog[open] { animation: none; }
+html[data-motion='reduce'] .page-in > *, html[data-motion='reduce'] .voice-orb i { animation: none; }
 html[data-motion='reduce'] .pressable, html[data-motion='reduce'] .lift { transition: none; transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .page-in > *, .voice-orb i, .voice-dialog[open] { animation: none; }
+  .page-in > *, .voice-orb i { animation: none; }
   .pressable, .lift { transition: none; }
   .pressable:active, .lift:hover { transform: none; }
 }
 .page-in:has([data-wide-page]) > * { animation: none; }
+
+/* A spring without a library: used for entrances, presses and hovers. */
+:root { --spring: cubic-bezier(.22, 1, .36, 1); }
+@supports (animation-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+}
+@keyframes panel-in { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+.voice-panel { display: grid; grid-template-rows: 1fr; animation: panel-in 320ms cubic-bezier(.22, 1, .36, 1) both; }
+.voice-panel > div { min-height: 0; overflow: hidden; }
+a, button, summary, input, textarea, select { transition-timing-function: cubic-bezier(.22, 1, .36, 1); }
+nav a { transition: background-color 220ms, color 220ms, transform 420ms var(--spring); }
+@media (hover: hover) { nav a:hover { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .voice-panel, nav a { animation: none; transition: none; } nav a:hover { transform: none; } }
+html[data-motion='reduce'] .voice-panel, html[data-motion='reduce'] nav a { animation: none; transition: none; transform: none; }
