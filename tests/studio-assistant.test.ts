@@ -1,3 +1,4 @@
+import { MAX_REQUEST_CHARS } from '../src/lib/studio/edit-proposal';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -48,7 +49,7 @@ test('privacy: only the request and timeline numbers reach the model, never file
 
 test('bad requests and unsupported timelines never reach the model', async () => {
   const { llm, calls } = fake(reply(good));
-  for (const request of [undefined, '', '  ', 'hi', 'x'.repeat(601)]) assert.equal((await proposeEdit({ request, snapshot: snapshot(), llm })).ok, false);
+  for (const request of [undefined, '', '  ', 'hi', 'x'.repeat(MAX_REQUEST_CHARS + 1)]) assert.equal((await proposeEdit({ request, snapshot: snapshot(), llm })).ok, false);
   assert.equal((await proposeEdit({ request: 'do it please', snapshot: { ...snapshot(), complex: true }, llm })).ok, false);
   assert.equal((await proposeEdit({ request: 'do it please', snapshot: { ...snapshot(), clips: [] }, llm })).ok, false);
   assert.equal((await proposeEdit({ request: 'do it please', snapshot: 'nope', llm })).ok, false);
