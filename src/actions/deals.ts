@@ -9,7 +9,7 @@ import { deliverablesFromText } from '@/lib/profile-text';
 import type { ActionResult, Inquiry } from '@/lib/types';
 import { parse, rules } from '@/lib/validation';
 
-const touch = () => ['/dashboard'].forEach((p) => revalidatePath(p));
+const touch = () => ['/dashboard', '/sponsors'].forEach((p) => revalidatePath(p));
 
 const dealFields = {
   brand: rules.text({ max: 120 }),

@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bot, Clapperboard, Film, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, PlugZap, Send, Settings, Repeat, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, Bot, Clapperboard, Film, ImageIcon, LayoutDashboard, Lightbulb, Megaphone, CreditCard, Handshake, PlugZap, Send, Settings, Repeat, SlidersHorizontal } from 'lucide-react';
 import { APP_NAV, type NavGroup, type NavIcon } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<NavIcon, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard, ideas: Lightbulb, images: ImageIcon, video: Clapperboard, studio: Film, ads: Megaphone, publish: Send,
-  analytics: BarChart3, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard, automations: Repeat, persona: SlidersHorizontal,
+  analytics: BarChart3, agent: Bot, connections: PlugZap, settings: Settings, billing: CreditCard, automations: Repeat, persona: SlidersHorizontal, sponsors: Handshake,
 };
 
 /**

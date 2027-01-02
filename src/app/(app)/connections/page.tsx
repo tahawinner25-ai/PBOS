@@ -30,6 +30,7 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
   const rows = (data ?? []) as unknown as PublicConnection[];
   const youtube = rows.find((r) => r.platform === 'youtube') ?? null;
   const gmail = rows.find((r) => r.platform === 'gmail') ?? null;
+  const calendar = rows.find((r) => r.platform === 'calendar') ?? null;
 
   const status = buildSystemStatus({
     aiKey: Boolean(aiConfig() || process.env.ANTHROPIC_API_KEY),
@@ -78,6 +79,7 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
       <div className="space-y-5">
         <ConnectionCard platform="youtube" connection={youtube} configured={setup.ok && apps.youtube} />
         <ConnectionCard platform="gmail" connection={gmail} configured={setup.ok && apps.gmail} />
+        <ConnectionCard platform="calendar" connection={calendar} configured={setup.ok && apps.calendar} />
         <TikTokImport />
         {stripeKey?.data ? (
           <div className="rounded-lg border border-border bg-card p-4 text-sm">
@@ -114,6 +116,7 @@ export default async function ConnectionsPage({ searchParams: searchParamsPromis
           <li>Your sign-in tokens are encrypted before they are stored and are never sent to your browser.</li>
           <li>YouTube numbers can lag by a couple of days. When a number is not available it is left out, not estimated.</li>
           <li>While the Google app is still in test mode, sign-ins expire sooner (7 days) and only approved test accounts can connect. PBOS will tell you here when a connection needs refreshing.</li>
+          <li>Google Calendar: PBOS reads upcoming events when you ask the agent, and adds an event only when you approve it. It never edits or deletes events and invites nobody.</li>
           <li>Gmail: PBOS can send what you approve and search your inbox when you ask the agent to. A search returns only sender, subject, date and a short preview of a few emails; nothing is stored, nothing is changed or deleted, and each email PBOS sends needs your Approve on the exact text and recipient. Google treats these permissions as sensitive, so until the Google app is verified only the app owner and listed test users can connect Gmail. If you connected Gmail before this update, reconnect it once to allow search.</li>
           <li>You can disconnect at any time. You can also remove PBOS from your <a className="underline" href="https://myaccount.google.com/permissions" rel="noreferrer noopener" target="_blank">Google account</a> .</li>
         </ul>

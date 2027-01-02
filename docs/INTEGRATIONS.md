@@ -59,10 +59,10 @@ Things to know *(verify)*:
 ## Gmail (same Google Cloud project as YouTube)
 
 Gmail lets the agent send an email **as you**, only after you click Approve on its card. PBOS asks for one permission,
-`gmail.send`: it can send, it cannot read, list or delete your mail.
+`gmail.send` to send, and `gmail.readonly` so the agent can search when asked. It cannot change or delete your mail.
 
 1. In the same Google Cloud project, enable the **Gmail API** (APIs & Services -> Library).
-2. On the OAuth consent screen add the scope `https://www.googleapis.com/auth/gmail.send`. While the app is in Testing,
+2. On the OAuth consent screen add the scopes `https://www.googleapis.com/auth/gmail.send` and `https://www.googleapis.com/auth/gmail.readonly`. While the app is in Testing,
    add your own address under Test users. For other people the scope needs Google's verification (it is a sensitive scope).
 3. Add a second authorized redirect URI to the same OAuth client:
    `https://YOUR-DOMAIN/api/connect/gmail/callback` (exactly, no trailing slash).
@@ -72,6 +72,15 @@ Gmail lets the agent send an email **as you**, only after you click Approve on i
 How sending is kept safe: one recipient per email (taken from your own deal or inquiry record, or an address you typed in
 the chat, never from a web page), plain text only, a single attempt (a timeout is reported as "check your Sent folder"
 instead of being retried, so nothing is sent twice), and the event log keeps only Gmail's message id.
+
+## Google Calendar (same Google Cloud project)
+
+1. Enable the **Google Calendar API**.
+2. On the OAuth consent screen add the scope `https://www.googleapis.com/auth/calendar.events` (sensitive: test users only until verified).
+3. Add the redirect URI `https://YOUR-DOMAIN/api/connect/calendar/callback` to the same OAuth client.
+4. No new variables. Apply migration `0039_google_calendar.sql`.
+
+PBOS reads upcoming events when asked and adds an event only after the creator approves it. It never edits, deletes or invites.
 
 ## AI provider (free option)
 

@@ -46,6 +46,9 @@ export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
  */
 export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const GMAIL_SCOPES: string[] = ['openid', 'email', GMAIL_SEND_SCOPE, GMAIL_READ_SCOPE];
+/** Calendar: see events and add the ones the creator approves. Google classes it as sensitive, like Gmail sending. */
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+export const CALENDAR_SCOPES: string[] = ['openid', 'email', CALENDAR_SCOPE];
 export const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
 export type GoogleClient = { clientId: string; clientSecret: string; redirectUri: string };

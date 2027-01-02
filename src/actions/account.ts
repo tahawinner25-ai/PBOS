@@ -35,7 +35,7 @@ export async function deleteAccount(confirmation: string): Promise<ActionResult>
     if (!admin) return fail('Account deletion is not available on this deployment because the server key is not set. Contact the site operator.');
 
     // 1. Platform grants. Errors are ignored here: a platform that already dropped the grant is fine.
-    for (const platform of ['youtube', 'instagram'] as const) {
+    for (const platform of ['youtube', 'instagram', 'gmail', 'calendar'] as const) {
       try {
         await disconnectPlatform(platform, true);
       } catch {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { addAgentMessage, openChat, sendMessage, setDraft, useChat } from '@/components/agent-chat-store';
+import { addAgentMessage, addUserMessage, openChat, sendMessage, setDraft, useChat } from '@/components/agent-chat-store';
 import { decisionMessage } from '@/lib/agent/chat-store';
 import { Send } from 'lucide-react';
 import { ActionButton } from '@/components/action-button';
@@ -16,6 +16,8 @@ import type { FeedItem } from '@/lib/agent/activity';
 import { MESSAGE_MAX } from '@/lib/agent/request';
 import type { StoredMessage } from '@/lib/agent/chat-store';
 import type { Opening } from '@/lib/agent/opening';
+import { cardsFor, spokenVerdict } from '@/lib/agent/spoken-approval';
+import { VoiceButton, VoiceMode, voiceModeOpen } from '@/components/voice-mode';
 
 const EXAMPLES = [
   'Give me my daily brief: what should I do today?',
@@ -117,7 +119,7 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
     const first = heard.current === null;
     if (heard.current === last.id) return;
     heard.current = last.id;
-    if (first || !prefs.voiceOutput || last.role !== 'agent') return;
+    if (first || !prefs.voiceOutput || voiceModeOpen() || last.role !== 'agent') return;
     setSpeaking(last.id);
     speak(last.text, prefs, () => setSpeaking(null));
   }, [last, prefs]);
@@ -134,6 +136,8 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
   }, [initialAsk]);
   const [overrides, setOverrides] = useState<Record<string, FeedItem['status']>>({});
   const scroller = useRef<HTMLDivElement>(null);
+  const deciding = useRef(false);
+  const [talking, setTalking] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
   // Cards made in this session, then the stored ones; a card's status is whatever the creator last decided on this page.
@@ -152,7 +156,25 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
   function send(raw: string) {
     stopSpeaking();
     setSpeaking(null);
+    const verdict = spokenVerdict(raw);
+    const covered = verdict ? cardsFor(verdict, feed.filter((x) => x.canApprove).map((x) => x.id), messages) : [];
+    // "approved" with something waiting runs exactly what the buttons run. With nothing waiting it is an ordinary message.
+    if (verdict && covered.length > 0 && !pending && !deciding.current) { void decide(verdict.kind, covered, raw.trim()); return; }
     void sendMessage(raw).then(() => field.current?.focus());
+  }
+
+  /** One card after another, each through the same server action as its button; a failure is said and does not stop the rest. */
+  async function decide(kind: 'approve' | 'deny', ids: string[], words: string) {
+    deciding.current = true;
+    addUserMessage(words);
+    try {
+      for (const id of ids) {
+        const summary = feed.find((x) => x.id === id)?.summary ?? 'that';
+        const r = await (kind === 'approve' ? approveAgentAction(id) : dismissAgentAction(id)).catch(() => ({ ok: false as const, error: 'I could not reach the server.' }));
+        if (r.ok) settle(id, kind === 'approve' ? 'approved' : 'dismissed', summary, r.message);
+        else addAgentMessage(`I could not ${kind === 'approve' ? 'do' : 'dismiss'} “${summary}”: ${r.error ?? 'try again.'}`, [], true);
+      }
+    } finally { deciding.current = false; }
   }
 
   /** Records the decision, and has the agent say in the chat what it did. */
@@ -220,6 +242,8 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
           ) : null}
         </div>
 
+        {talking ? <VoiceMode prefs={prefs} messages={messages} busy={pending} waiting={waitingNow} typing={text.trim().length > 0} onSay={send} onClose={() => setTalking(false)} /> : null}
+
         <div className="border-t border-border p-3">
           {opening && opening.suggestions.length > 0 && !pending ? (
             <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Suggested next steps">
@@ -249,6 +273,7 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
               disabled={!aiReady}
               className="max-h-40 min-h-[2.75rem] flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             />
+            <VoiceButton active={talking} onClick={() => setTalking((on) => !on)} />
             {prefs.voiceInput ? <MicButton language={prefs.language} base={text} onText={setDraft} /> : null}
             <button
               type="submit"
@@ -260,7 +285,7 @@ export function AgentWorkspace({ owner, aiReady, initialFeed, initialAsk = '', o
               <Send aria-hidden="true" className="size-4" />
             </button>
           </form>
-          <p className="mt-2 text-[0.7rem] text-muted-foreground">Enter to send, Shift + Enter for a new line. Nothing is sent, posted or changed until you press Allow. Your chat stays here when you switch tabs.</p>
+          <p className="mt-2 text-[0.7rem] text-muted-foreground">Type or talk. Enter to send, Shift + Enter for a new line. Nothing is sent, posted or changed until you press Allow or say “approved”. Your chat stays here when you switch tabs.</p>
         </div>
       </div>
     </div>

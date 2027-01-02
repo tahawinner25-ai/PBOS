@@ -33,6 +33,7 @@ import { toolsByGroup } from "@/lib/studio/tools-catalog";
 import { fitToDuration } from "@/lib/studio/fit-duration";
 import { findFillers, toSourceRanges } from "@/lib/studio/fillers";
 import { formatSeconds, type EditOperation } from "@/lib/studio/edit-proposal";
+import { comboEdit } from "@/lib/studio/combo-edits";
 import { asksForWording, isCompoundRequest, quickEdit } from "@/lib/studio/quick-edits";
 import { detectAgentRequest } from "@/lib/studio/agent-bridge";
 
@@ -175,6 +176,11 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 
 			if (!local) {
 				// Things Studio does itself, with no AI needed. Each still shows a plan and waits for Apply (captions wait for a click).
+				const combo = hasClips ? comboEdit(t, view.snapshot.clips) : null;
+				if (combo) {
+					const answer = proposalFromOperations(host, combo.summary, combo.operations);
+					if (answer.ok) { push({ role: "assistant", text: answer.shown.proposal.summary, proposal: answer.shown, proposalState: "open" }); return; }
+				}
 				if (isSpeechCaptionRequest(t)) {
 					if (!hasClips) { push({ role: "assistant", text: "Put your video on the timeline first (import it, then Edit it for me), and then I can write captions from what is said." }); return; }
 					captionPrefs.current = detectCaptionPrefs(t);
@@ -620,8 +626,8 @@ export function StudioAgentPanel({ library, plan, planRequested }: { library: Li
 			<ProposalPanel host={host} />
 
 			{orders.length > 0 ? (
-				<details className="border-t px-3 py-2 text-xs">
-					<summary className="cursor-pointer font-medium">Work orders from your agent ({orders.length})</summary>
+				<details open className="border-t bg-primary/5 px-3 py-2 text-xs">
+					<summary className="cursor-pointer font-medium">Your agent asked me for this ({orders.length})</summary>
 					<ul className="mt-2 max-h-32 space-y-1 overflow-y-auto">
 						{orders.map((o) => (
 							<li key={o.id} className="flex items-center justify-between gap-2">

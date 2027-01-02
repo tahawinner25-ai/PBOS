@@ -14,7 +14,7 @@ const parseTool = (name: string, raw: unknown, c = ctx()) => toolByName(name)!.p
 test('every tool has a schema the model can read, and a unique name', () => {
   const schemas = toolSchemas();
   assert.equal(new Set(schemas.map((s) => s.name)).size, TOOLS.filter((t) => offered(t.name)).length);
-  for (const gone of ['add_deal', 'add_invoice', 'move_deal', 'set_invoice_status', 'update_deal', 'issue_stripe_invoice']) assert.ok(!schemas.some((s) => s.name === gone), `${gone} is no longer offered`);
+  for (const gone of ['add_invoice', 'set_invoice_status', 'issue_stripe_invoice']) assert.ok(!schemas.some((s) => s.name === gone), `${gone} is no longer offered`);
   for (const s of schemas) {
     assert.match(s.description, /^\[(read|create|change)\] /);
     assert.equal(s.input_schema.type, 'object');
@@ -30,7 +30,7 @@ test('read tools: kinds and limits are validated', () => {
   assert.equal(parseTool('list_records', { kind: 'ideas', limit: 0 }).ok, false);
   assert.equal(parseTool('get_record', { kind: 'ideas', id: 'not-a-uuid' }).ok, false);
   assert.ok(parseTool('get_record', { kind: 'ideas', id: ID }).ok);
-  assert.equal(parseTool('get_record', { kind: 'deals', id: ID }).ok, false, 'deals were removed from the product');
+  assert.ok(parseTool('get_record', { kind: 'deals', id: ID }).ok, 'sponsor deals are readable');
   assert.equal(parseTool('list_records', { kind: 'invoices' }).ok, false);
   assert.equal(parseTool('get_overview', { sneaky: true }).ok, false);
 });

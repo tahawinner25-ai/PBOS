@@ -9,7 +9,7 @@ export const isPlatform = (value: unknown): value is Platform => PLATFORMS.inclu
  * Everything that can be connected. Gmail is a connection (send email as the creator) but not a publishing or
  * analytics platform, so it is kept out of `Platform`, which drives jobs, quotas and analytics.
  */
-export const CONNECTION_PLATFORMS = ['youtube', 'instagram', 'gmail'] as const;
+export const CONNECTION_PLATFORMS = ['youtube', 'instagram', 'gmail', 'calendar'] as const;
 export type ConnectionPlatform = (typeof CONNECTION_PLATFORMS)[number];
 export const isConnectionPlatform = (value: unknown): value is ConnectionPlatform => CONNECTION_PLATFORMS.includes(value as ConnectionPlatform);
 

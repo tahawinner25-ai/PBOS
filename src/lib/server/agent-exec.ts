@@ -13,10 +13,11 @@ import { updateProfile } from '@/actions/profile';
 import { loadPreferences } from '@/lib/server/agent-preferences';
 import { deleteInvoice, setInvoiceStatus } from '@/actions/revenue';
 import type { ActionRow } from '@/lib/agent/activity';
-import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, RememberArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type IssueInvoiceArgs, type UpdateProfileArgs, type UpdateAgentSettingsArgs, type AddTaskArgs, type SetTaskArgs, type SetGoalArgs, type CancelPostArgs } from '@/lib/agent/tools/specs';
+import { METRIC_KEYS, type IdeaStatusArgs, type InvoiceStatusArgs, RememberArgs, type UpdateDealArgs, type UpdateIdeaArgs, type LogMetricsArgs, type MoveDealArgs, type PublishPostArgs, type ScheduleIdeaArgs, type SendEmailArgs, type CalendarEventArgs, type IssueInvoiceArgs, type UpdateProfileArgs, type UpdateAgentSettingsArgs, type AddTaskArgs, type SetTaskArgs, type SetGoalArgs, type CancelPostArgs } from '@/lib/agent/tools/specs';
 import type { CreatorContext } from '@/lib/auth';
 import { loadIntegrations } from '@/lib/integrations/config';
 import { sendEmailAs } from '@/lib/integrations/gmail';
+import { addEventAs } from '@/lib/integrations/google-calendar';
 import { issueStripeInvoice } from '@/lib/server/stripe-invoicing';
 import { form } from './agent-create';
 import { hasAnyMetric } from '@/lib/metrics';
@@ -143,8 +144,18 @@ export async function applyChange(ctx: CreatorContext, tool: string, args: any):
       const up = await supabase.from('deals').update(patch).eq('id', a.deal_id).eq('creator_id', profile.id).select('id');
       if (up.error) return bad(DB);
       if (!up.data?.length) return bad('That deal no longer exists.');
-      touch('/deals', '/revenue', '/dashboard');
+      touch('/sponsors', '/dashboard');
       return good('Deal updated.');
+    }
+    case 'add_calendar_event': {
+      // Runs only from Approve, with the event stored on the card.
+      const setup = loadIntegrations();
+      if (!setup.ok) return bad('Google Calendar is not set up on this deployment yet, so nothing was added.');
+      const a = args as CalendarEventArgs;
+      const added = await addEventAs(setup.env, profile.id, a);
+      if (!added.ok) return bad(added.message);
+      touch('/agent', '/connections');
+      return good(`Added “${a.title}” to your Google Calendar on ${a.date}.`);
     }
     case 'send_email': {
       // Runs only from the Approve button, with the recipient and text stored on the card the creator was shown.
